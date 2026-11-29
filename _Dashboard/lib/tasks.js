@@ -44,15 +44,13 @@ async function collectTodos(find = findTodos) {
   for (const project of await listProjects()) {
     if (isArchived(project)) continue;
     const active = project.name.startsWith('+');
-    // The focus only ever lists projects with milestones.
-    const focused = active && !project.ongoing ? await focusNames(project, focus, tentacles) : null;
+    const focused = await folderFocusNames(project.folder, focus, tentacles);
     const tentacleName = topTentacleName(tentacles, await projectTentacleId(project, tentacles));
     for (const file of project.files) {
       const content = await readProjectFile(project, file);
-      const milestones = new Map(milestoneRows(content, statuses).map((row) => [row.line, row.milestone]));
+      const highlightOf = focusHighlighter(focused, content, statuses);
       for (const item of find(content, match)) {
-        const named = focused && [item.editText, milestones.get(item.line)].some((name) => name && focused.has(focusKey(name)));
-        const highlight = !active ? 'inactive' : named ? 'milestone' : focused ? 'project' : null;
+        const highlight = active ? highlightOf(item) : 'inactive';
         items.push(Object.assign(item, { folder: project.folder, file, highlight, tentacleName }));
       }
     }
@@ -65,9 +63,9 @@ async function collectTodos(find = findTodos) {
     const focused = tentacleFocusNames(row, tentacles.find((o) => o.id === place.chain[0]), focus);
     for (const file of await tentacleFiles(place.dir)) {
       const content = await readText(path.join(place.dir, file));
+      const highlightOf = focusHighlighter(focused, content, statuses);
       for (const item of find(content, match)) {
-        const named = focused && focused.has(focusKey(item.editText || ''));
-        items.push(Object.assign(item, { folder: TENTACLE_PREFIX + row.id, file, highlight: focused ? (named ? 'milestone' : 'project') : null, tentacle, tentacleName: topTentacleName(tentacles, row.id) }));
+        items.push(Object.assign(item, { folder: TENTACLE_PREFIX + row.id, file, highlight: highlightOf(item), tentacle, tentacleName: topTentacleName(tentacles, row.id) }));
       }
     }
   }
@@ -110,6 +108,27 @@ async function focusNames(project, focus, tentacles) {
   const tentacle = focusKey(await projectTentacleName(project, tentacles));
   const matching = sameTitle.filter((entry) => entry.tentacle !== null && focusKey(entry.tentacle) === tentacle);
   return matching.length ? new Set(matching.flatMap((entry) => entry.items.map(focusKey))) : null;
+}
+
+// The focus names for a document's folder (an active project with milestones, or a tentacle),
+// or null when it isn't in the latest focus.
+async function folderFocusNames(folder, focus, tentacles) {
+  if (folder.startsWith(TENTACLE_PREFIX)) {
+    const row = tentacles.find((t) => t.id === folder.slice(TENTACLE_PREFIX.length));
+    const place = row && tentaclePlace(tentacles, row.id);
+    return place ? tentacleFocusNames(row, tentacles.find((t) => t.id === place.chain[0]), focus) : null;
+  }
+  const project = (await listProjects()).find((p) => p.folder === folder);
+  // The focus only ever lists projects with milestones.
+  return project && project.name.startsWith('+') && !project.ongoing ? focusNames(project, focus, tentacles) : null;
+}
+
+// How the focus colours a file's items: 'milestone' when the item, or the milestone it's in,
+// is named, and 'project' for the rest of a project or tentacle in the focus.
+function focusHighlighter(focused, content, statuses) {
+  if (!focused) return () => null;
+  const milestones = new Map(milestoneRows(content, statuses).map((row) => [row.line, row.milestone]));
+  return (item) => ([item.editText, milestones.get(item.line)].some((name) => name && focused.has(focusKey(name))) ? 'milestone' : 'project');
 }
 
 async function changeStatus({ folder, file, line, from, to }) {
@@ -220,6 +239,8 @@ module.exports = {
   collectTodos,
   focusKey,
   readLatestFocus,
+  folderFocusNames,
+  focusHighlighter,
   changeStatus,
   checkBox,
   liveProjectFiles,

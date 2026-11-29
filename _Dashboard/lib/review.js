@@ -21,7 +21,8 @@ const {
 } = require('./store');
 const {
   taskScope, networkingScope, collectTodos, focusKey, readLatestFocus, liveProjectFiles, taskDue,
-  isIncomplete, isOpenTask, runningTimeframes, allTentacleFiles, networkingFiles,
+  isIncomplete, isOpenTask, runningTimeframes, allTentacleFiles, networkingFiles, folderFocusNames,
+  focusHighlighter,
 } = require('./tasks');
 const { waitingIdeas } = require('./documents');
 const { timelineEvents } = require('./timeline');
@@ -316,12 +317,15 @@ async function reviewableFiles() {
 const doneRows = (content, match, sourceOf) => findTodos(content, match).filter((item) => item.type === 'DONE' && (!sourceOf || sourceOf(item.line) !== null));
 
 // Every DONE type item a review would archive, with the date from its CLOSED line, if any.
-async function doneItems(statuses) {
+// With `highlight`, each also has how the latest focus colours it, as in the Todos sidebar.
+async function doneItems(statuses, highlight = false) {
+  const [focus, tentacles] = highlight ? await Promise.all([readLatestFocus(), readTentacles()]) : [[], []];
   const found = [];
   for (const { folder, file, content, sourceOf, scope } of await reviewableFiles()) {
+    const highlightOf = focusHighlighter(highlight ? await folderFocusNames(folder, focus, tentacles) : null, content, statuses);
     for (const item of doneRows(content, createMatcher(statuses, scope), sourceOf)) {
       const stamp = item.dates.find((d) => d.kind === 'CLOSED');
-      found.push({ item, folder, file, closed: stamp ? stamp.value.slice(0, 10) : null, source: sourceOf ? sourceOf(item.line) : undefined });
+      found.push({ item, folder, file, closed: stamp ? stamp.value.slice(0, 10) : null, source: sourceOf ? sourceOf(item.line) : undefined, highlight: highlightOf(item) });
     }
   }
   return found;
@@ -345,9 +349,9 @@ async function collectWeeklyReview() {
   const doneStatuses = statuses.filter((s) => s.type === 'DONE');
 
   const groups = new Map(doneStatuses.map((s) => [s.name, []]));
-  const done = await doneItems(statuses);
-  for (const { item, folder, file, closed, source } of done) {
-    if (closedSince(closed, lastReview)) groups.get(item.status).push({ text: item.text, folder, file, closed, source });
+  const done = await doneItems(statuses, true);
+  for (const { item, folder, file, closed, source, highlight } of done) {
+    if (closedSince(closed, lastReview)) groups.get(item.status).push({ text: item.text, folder, file, closed, source, highlight });
   }
   return {
     lastReview,

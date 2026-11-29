@@ -170,8 +170,21 @@
     openDialog(dialog);
   }
 
+  // Done items outlined by the latest focus, in the Todos sidebar's colours.
+  const FOCUS_NOTES = {
+    milestone: 'Named in the latest focus',
+    project: 'Its project is in the latest focus',
+  };
+
   function itemRow(item) {
-    return component('review-done-item', { text: md.inline(item.text), project: item.source || parseFolder(item.folder).title, closed: item.closed ? displayDate(item.closed) : '' });
+    const tint = FOCUS_NOTES[item.highlight] ? item.highlight : null;
+    return component('review-done-item', {
+      text: md.inline(item.text),
+      project: item.source || parseFolder(item.folder).title,
+      closed: item.closed ? displayDate(item.closed) : '',
+      tint,
+      note: tint ? FOCUS_NOTES[tint] : '',
+    });
   }
 
   function box(group, index) {
