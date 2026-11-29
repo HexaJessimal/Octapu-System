@@ -238,7 +238,7 @@ Below those boxes are the cards from your review agenda, if you've set one up. S
 
 ## Document your wins for this period
 
-Further down the Review page, finished tasks since your last review are grouped by status. These come from your projects, including Ongoing ones, your tentacles, and any tasks under a contact or event in Networking.
+Further down the Review page, finished tasks since your last review are grouped by status. These come from your projects, including Ongoing ones, your tentacles, and any tasks under a contact or event in Networking. Tasks from your latest Plan are outlined in the same colours as the Todos sidebar, so you can see how much of the plan got done.
 
 1. Select **Add to wins** on a box to copy its tasks into the **Wins** text box.
 2. Edit the text or add anything else you're proud of.
