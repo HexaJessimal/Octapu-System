@@ -97,4 +97,5 @@ module.exports = {
   parseCatalog,
   nextCatalogNumber,
   editCatalogCsv,
+  catalogText,
 };

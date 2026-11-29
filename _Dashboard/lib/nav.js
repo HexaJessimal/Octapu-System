@@ -16,7 +16,7 @@ const {
   taskScope, collectTodos, liveProjectFiles, taskDue, isIncomplete, isOpenTask, runningTimeframes,
   currentPlan, allTentacleFiles, networkingFiles,
 } = require('./tasks');
-const { incompatibleEvents, incompatibleProjects, incompatibleCoreFiles, incompatibleTentacles } = require('./compatibility');
+const { incompatibleEvents, incompatibleProjects, incompatibleCoreFiles, incompatibleTentacles, incompatibleInventory } = require('./compatibility');
 const { collectToReview, waitingTasks, collectFlaggedSections, readLastReview, doneSinceReview } = require('./review');
 
 // The name of the logo in _Images/, whatever capitals it's written with, or null.
@@ -59,6 +59,7 @@ async function collectNav() {
       projects: (await incompatibleProjects()).rows.length,
       events: (await incompatibleEvents()).rows.length,
       core: (await incompatibleCoreFiles()).rows.length,
+      inventory: (await incompatibleInventory()).rows.length,
     },
   };
 }

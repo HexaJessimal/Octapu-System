@@ -196,6 +196,17 @@
     return result;
   }
 
+  // Inventory money in pounds: £1,234.56, with a true minus sign for money out. A unit cost
+  // keeps up to three decimal places, as materials bought in bulk can cost fractions of a penny.
+  function formatMoney(n, unit) {
+    if (n === null || n === undefined || !Number.isFinite(n)) return '';
+    const text = Math.abs(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: unit ? 3 : 2 });
+    return (n < 0 && Math.abs(n) >= (unit ? 0.0005 : 0.005) ? '−' : '') + '£' + text;
+  }
+
+  // A quantity without trailing zeros: 20, 1.5, -3.
+  const formatQuantity = (n) => (n === null || n === undefined || !Number.isFinite(n) ? '' : String(Number(n.toFixed(3))).replace('-', '−'));
+
   return {
     CHECKBOX_ROW,
     PRIORITY,
@@ -218,5 +229,7 @@
     MILESTONE_HEADING,
     indentOf,
     parseMilestones,
+    formatMoney,
+    formatQuantity,
   };
 });

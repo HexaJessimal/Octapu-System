@@ -34,12 +34,13 @@ function parse(answer) {
 }
 
 const FIXED = [
-  '/api/nav', '/api/home', '/api/todos', '/api/options', '/api/reports', '/api/catalogs', '/api/timeline',
+  '/api/nav', '/api/home', '/api/todos', '/api/options', '/api/reports', '/api/catalogs', '/api/timeline', '/api/inventory-overview',
   '/api/history?page=review', '/api/history?page=focus', '/api/tags.js', '/api/components.js',
-  '/api/compatibility?type=projects', '/api/compatibility?type=tentacles', '/api/compatibility?type=events', '/api/compatibility?type=core',
+  '/api/compatibility?type=projects', '/api/compatibility?type=tentacles', '/api/compatibility?type=events', '/api/compatibility?type=core', '/api/compatibility?type=inventory',
   '/api/networking?page=contacts', '/api/networking?page=events', '/api/setup', '/api/status-table', '/api/leader-table',
   '/api/entity-table', '/api/task-archive', '/api/agenda-table', '/api/colour-table', '/api/colours.css', '/api/help',
   '/api/archive', '/api/incubator', '/api/weekly-plan', '/api/weekly-review', '/api/project-options', '/api/projects', '/api/login-info',
+  ...['suppliers', 'materials', 'products', 'recipes', 'transactions'].map((table) => '/api/inventory?table=' + table),
 ];
 
 async function snapshot() {

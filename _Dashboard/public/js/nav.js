@@ -9,6 +9,14 @@
   const STORAGE_KEY = 'pms.nav';
   const OPEN_KEY = 'pms.nav.open'; // tentacles opened to show those under them
   const DUE_SOON_DAYS = 2; // how long before its due date a roundup page turns yellow
+  // The Inventory group's pages, after its Overview: each is one CSV in _Inventory.
+  const INVENTORY_TABLES = [
+    ['suppliers', 'Suppliers'],
+    ['materials', 'Materials'],
+    ['products', 'Products'],
+    ['recipes', 'Recipes'],
+    ['transactions', 'Transactions'],
+  ];
 
   // Groups are open until closed, and tentacles closed until opened.
   const closed = new Set(storedList(STORAGE_KEY));
@@ -174,6 +182,14 @@
         ),
         ''
       ) +
+      group(
+        'inventory',
+        'Inventory',
+        [{ href: 'inventory-overview.html', label: 'Overview', className: 'nav-all' }].concat(
+          INVENTORY_TABLES.map(([table, label]) => ({ href: 'inventory.html?table=' + table, label }))
+        ),
+        ''
+      ) +
       link({ href: 'networking.html?page=contacts', label: 'Contacts' }) +
       link({ href: 'networking.html?page=events', label: 'Events' }) +
       group('compatibility', 'Compatibility', [
@@ -181,6 +197,7 @@
         compatibilityLink('projects', 'Projects', data.compatibility),
         compatibilityLink('events', 'Events', data.compatibility),
         compatibilityLink('core', 'Core files', data.compatibility),
+        compatibilityLink('inventory', 'Inventory', data.compatibility),
       ], '') +
       link({ href: 'options.html', label: 'Options' }) +
       link({ href: 'help.html', label: 'Help Guide', className: data.helpUnread ? 'nav-unread' : '' }) +

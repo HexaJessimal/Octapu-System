@@ -1,0 +1,135 @@
+// The Inventory pages: reading and writing the CSVs in an entity's _Inventory folder. The rules
+// and figures are in ../inventory.js.
+'use strict';
+
+const path = require('path');
+const { toStoredDate, formatDate, STORAGE_FORMAT } = require('../todos');
+const { TABLES, TABLE_NAMES, parseTable, records, nextId, editInventoryCsv, inventoryFigures } = require('../inventory');
+const { at, disk, readIfExists } = require('./context');
+const { readTentacles, tentacleTree, readDateFormat, writeFileSafely } = require('./store');
+
+const tablePath = (name) => path.join(at().INVENTORY_DIR, TABLES[name].file);
+
+// Every table as its file has it. A missing file has no rows, and is made on the first add.
+async function readTables() {
+  const texts = await Promise.all(TABLE_NAMES.map((name) => readIfExists(tablePath(name))));
+  return Object.fromEntries(TABLE_NAMES.map((name, i) => [name, Object.assign(parseTable(texts[i], name), { missing: texts[i] === null })]));
+}
+
+// What each dropdown offers. Items are labelled with their names, so M1 reads "M1 · Sand Buns".
+function choicesOf(tables, tentacles) {
+  const list = (name, idName) =>
+    records(tables[name], name).filter((r) => r[idName]).map((r) => ({ value: r[idName], label: r.Name ? `${r[idName]} · ${r.Name}` : r[idName] }));
+  return {
+    suppliers: list('suppliers', 'Supplier ID'),
+    materials: list('materials', 'Mat ID'),
+    products: list('products', 'Cat ID'),
+    tentacles: tentacleTree(tentacles).map((t) => ({ value: t.id, label: `${t.id} · ${t.name}`, level: t.level })),
+  };
+}
+
+// The columns a table page shows after the file's own, worked out from the transactions and
+// recipes, one value per row (null when there's nothing to work it out from).
+const COMPUTED = {
+  materials: [
+    { key: 'lastSpend', label: 'Last order', kind: 'money' },
+    { key: 'lastQuantity', label: 'Last order quantity', kind: 'quantity' },
+    { key: 'unitCost', label: 'Cost per unit', kind: 'unit' },
+    { key: 'stock', label: 'Stock', kind: 'quantity' },
+    { key: 'onOrder', label: 'On order', kind: 'quantity' },
+  ],
+  products: [
+    { key: 'unitCost', label: 'Cost per unit', kind: 'unit' },
+    { key: 'stock', label: 'Stock', kind: 'quantity' },
+    { key: 'onOrder', label: 'On order', kind: 'quantity' },
+  ],
+};
+
+// One table for its page: the file's headings and rows, the table's own columns (with kinds),
+// the worked-out columns and the dropdowns' choices.
+async function readInventory(name) {
+  if (!Object.hasOwn(TABLES, name)) return null;
+  const [tables, tentacles, dateFormat] = await Promise.all([readTables(), readTentacles(), readDateFormat()]);
+  const table = tables[name];
+  const figures = inventoryFigures(tables, tentacleTree(tentacles));
+  const computed = COMPUTED[name] || [];
+  // Each row's figures, by its place in the file, as IDs can repeat in a file edited by hand.
+  const byRow = figures[name] || [];
+  const { title, noun, file, grouped } = TABLES[name];
+  return {
+    name,
+    title,
+    noun,
+    file,
+    grouped: Boolean(grouped),
+    missing: table.missing,
+    columns: table.columns,
+    schema: TABLES[name].columns,
+    rows: table.rows,
+    computed: computed.map(({ label, kind }) => ({ label, kind })),
+    figures: byRow.map((f) => Object.assign({ values: computed.map((c) => f[c.key]) }, f.incomplete ? { incomplete: true } : {})),
+    choices: choicesOf(tables, tentacles),
+    next: nextId(name, table),
+    dateFormat,
+  };
+}
+
+async function inventoryOverview() {
+  const [tables, tentacles, dateFormat] = await Promise.all([readTables(), readTentacles(), readDateFormat()]);
+  return Object.assign(inventoryFigures(tables, tentacleTree(tentacles)), {
+    dateFormat,
+    files: TABLE_NAMES.map((name) => ({ name, title: TABLES[name].title, count: tables[name].rows.length })),
+  });
+}
+
+// Adds, changes or deletes a row. A date is typed in DATEFORMAT and stored as YYYY-MM-DD, and a
+// new row's Date Added is today unless one is typed.
+async function saveInventoryRow(body) {
+  const name = body.table;
+  const [tables, tentacles, format] = await Promise.all([readTables(), readTentacles(), readDateFormat()]);
+  const text = await readIfExists(tablePath(name));
+  const dateColumns = TABLES[name].columns.filter((c) => c.kind === 'date').map((c) => c.name);
+  const stored = (value) => {
+    const v = String(value).trim();
+    return !v || /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : toStoredDate(v, format);
+  };
+  const badDate = (heading) => ({ code: 400, body: { error: `${heading} needs a date written as ${format}.` } });
+  let edit = body;
+  if (body.action === 'add' || body.action === 'line') {
+    const values = Object.assign({}, body.values);
+    for (const heading of dateColumns) {
+      const value = stored(values[heading] || '');
+      if (value === null) return badDate(heading);
+      values[heading] = value || formatDate(new Date(), STORAGE_FORMAT);
+    }
+    edit = Object.assign({}, body, { values });
+  } else if (body.action === 'update' && dateColumns.includes(body.column)) {
+    const to = stored(body.to);
+    if (to === null) return badDate(body.column);
+    edit = Object.assign({}, body, { to });
+  }
+  const tentacleIds = tentacles.map((t) => t.id);
+  const result = editInventoryCsv(text, name, edit, tables, tentacleIds);
+  if (result.error) return { code: result.code || 400, body: { error: result.error } };
+  if (text !== null) {
+    await writeFileSafely(tablePath(name), result.text);
+    return { code: 200, body: { ok: true } };
+  }
+  // The first row of a table whose file isn't there yet makes the file.
+  await disk.mkdir(at().INVENTORY_DIR, { recursive: true });
+  try {
+    await disk.writeFile(tablePath(name), result.text, { encoding: 'utf8', flag: 'wx' });
+  } catch (err) {
+    if (err.code === 'EEXIST') return { code: 409, body: { error: `${TABLES[name].file} was made by something else meanwhile. Try again.` } };
+    throw err;
+  }
+  return { code: 200, body: { ok: true } };
+}
+
+module.exports = {
+  readTables,
+  tablePath,
+  readInventory,
+  inventoryOverview,
+  saveInventoryRow,
+};

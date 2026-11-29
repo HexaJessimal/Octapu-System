@@ -6,7 +6,7 @@
 **Date Closed**:
 **Active Timeframe**: 2026-02-01 to 2026-02-28 (Write songs), 2026-03-01 to 2026-05-31 (record), 2026-06-01 to 2026-08-31 (release)
 **Project Dependency**: LABEL Design A New Logo
-**Owner** : #Hexajessimal
+**Leader** : #Hexajessimal
 
 ## Notes
 

@@ -5,7 +5,7 @@
 **Date Closed**: 2026-11-17
 **Active Timeframe**: 2026-11-10 to 2026-11-30
 **Project Dependency**:
-**Owner** : #Hexajessimal
+**Leader** : #Hexajessimal
 
 ## Notes
 

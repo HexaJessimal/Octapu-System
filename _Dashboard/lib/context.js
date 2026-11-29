@@ -53,6 +53,7 @@ function dataPaths(root) {
     TASK_ARCHIVE_FILE: path.join(root, '_Task_Archive.md'),
     NETWORKING_DIR: path.join(root, '_Networking'),
     CATALOGS_DIR: path.join(root, '_Catalogs'), // a CSV per catalog
+    INVENTORY_DIR: path.join(root, '_Inventory'), // suppliers, materials, products, recipes and transactions
     OPTIONS_DIR: optionsDir,
     STATUS_FILE: path.join(optionsDir, 'Status.csv'),
     TENTACLES_FILE: path.join(optionsDir, 'Tentacles.csv'),
