@@ -64,7 +64,7 @@
     const tasks = documentView.taskRows(org);
     const done = tasks.filter((t) => t.mark === 'x').length;
     const created = meta.fields['date created'] || meta.fields.created;
-    const known = ['leader', 'date created', 'created', 'date reviewed', 'date closed', 'flagged for review'];
+    const known = ['leader', 'date created', 'created', 'date reviewed', 'date closed', 'flagged for review', 'task list'];
     return component('summary-card', {
       corner: documentView.folderButton(org),
       title: org.title ? titleSpan(org, true) : window.PMS.escapeHtml(org.name),
@@ -162,6 +162,7 @@
     drawTabs();
     draw();
     const target = list !== -1 ? contentEl.querySelector('#task-list-' + list) : contentEl.querySelectorAll('.scratch-block')[index];
+    if (list === -1) documentView.showBlock(target);
     if (target) {
       target.classList.add('is-target');
       target.scrollIntoView({ block: 'start' });

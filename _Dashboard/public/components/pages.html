@@ -163,16 +163,17 @@
 <template name="legend-depends"><span><b class="legend-arrow" aria-hidden="true"></b>Depends on</span><span><b class="legend-arrow is-met" aria-hidden="true"></b>Dependency met</span></template>
 
 <!-- A flagged milestone, block, event, contact or idea, with where it is and a button to mark it reviewed. -->
+<!-- The Review page's rows open in the review overlay wherever they're clicked: data-row is
+     their place in weekly-review.js's list of what each row opens. -->
 <template name="review-section-entry">
-  <li class="review-section">
-    <div><a href="{{href}}">{{title}}</a><div class="review-meta">{{kind}} · {{source}}</div></div>
-    <button type="button" class="plain-button" data-section-reviewed="{{{index}}}">Mark as reviewed</button>
+  <li class="is-clickable" data-row="{{{index}}}">
+    <a href="{{href}}">{{title}}</a><div class="review-meta">{{kind}} · {{source}}</div>
   </li>
 </template>
 
 <template name="review-entry">
-  <li>
-    <a href="{{href}}" data-review="{{{index}}}">{{name}}</a>
+  <li class="is-clickable" data-row="{{{index}}}">
+    <a href="{{href}}">{{name}}</a>
     {{#if detail}}<div class="review-meta">{{detail}}</div>{{/if}}
   </li>
 </template>
@@ -193,7 +194,7 @@
     <footer>
       <p class="form-error" role="alert" hidden></p>
       <button type="button" class="plain-button" data-cancel>Close</button>
-      <button type="button" class="primary-button" data-mark>Mark as reviewed and close</button>
+      {{#if mark}}<button type="button" class="primary-button" data-mark>Mark as reviewed and close</button>{{/if}}
     </footer>
   </dialog>
 </template>
@@ -234,21 +235,21 @@
 </template>
 
 <template name="agenda-entry">
-  <li{{#if done}} class="is-reviewed"{{/if}}>
-    <a href="{{href}}" data-review="{{{index}}}">{{name}}</a>
+  <li class="is-clickable{{#if done}} is-reviewed{{/if}}" data-row="{{{index}}}">
+    <a href="{{href}}">{{name}}</a>
     {{#if meta}}<div class="review-meta">{{meta}}</div>{{/if}}
   </li>
 </template>
 
 <template name="agenda-link">
-  <li>
+  <li class="is-clickable{{#if done}} is-reviewed{{/if}}" data-row="{{{index}}}">
     <a href="{{href}}">{{label}}</a>
     {{#if meta}}<div class="review-meta">{{meta}}</div>{{/if}}
   </li>
 </template>
 
 <template name="agenda-text-item">
-  <li class="agenda-text{{#if checked}} is-checked{{/if}}">{{{check}}}<div class="todo-text">{{{text}}}</div></li>
+  <li class="agenda-text is-clickable{{#if checked}} is-checked{{/if}}">{{{check}}}<div class="todo-text">{{{text}}}</div></li>
 </template>
 
 <template name="review-page">
@@ -264,10 +265,12 @@
   </form>
 </template>
 
+<!-- Plan rows are indented by how deeply they're nested (--depth). A subtask whose parent
+     isn't in the same list says which task it's under. -->
 <template name="plan-pick">
-  <li>
+  <li class="plan-pick-row plan-row{{#if sub}} is-subtask{{/if}}" style="--depth:{{{depth}}}">
     <button type="button" class="plan-item{{#if last}} is-last-item{{/if}}" data-focus-add="{{{index}}}"{{#if last}} title="The last unfinished item in this milestone"{{/if}}>
-      {{{badge}}}<span>{{{text}}}</span><small>{{milestone}}</small>
+      {{{badge}}}<span>{{{text}}}</span><small>{{#if parent}}Subtask of {{parent}} · {{/if}}{{milestone}}</small>
     </button>
   </li>
 </template>
@@ -288,7 +291,7 @@
 <template name="plan-badge"><span class="{{{className}}}">{{status}}</span> </template>
 
 <template name="plan-focus-row">
-  <li>
+  <li class="plan-row{{#if sub}} is-subtask{{/if}}" style="--depth:{{{depth}}}">
     <div class="todo-head">
       {{{checkbox}}}
       {{{control}}}
@@ -296,7 +299,7 @@
       {{{menu}}}
     </div>
     <div class="todo-text">{{{text}}}</div>
-    <div class="review-meta">{{milestone}}</div>
+    <div class="review-meta">{{#if parent}}Subtask of {{parent}} · {{/if}}{{milestone}}</div>
   </li>
 </template>
 

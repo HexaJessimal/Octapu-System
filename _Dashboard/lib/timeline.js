@@ -84,7 +84,8 @@ async function timelineEvents() {
       const progress = eventProgress(entry);
       const date = parseEventDate(eventValue(entry, 'Event Date')) || {};
       const deadline = progress === 'open' ? (parseEventDate(eventValue(entry, 'Application Deadline'), false) || {}).start : null;
-      return { title: entry.title, start: date.start || null, end: date.end || null, deadline: deadline || null, booked: progress === 'booked' };
+      // The heading's line and own review date let the Review page's agenda mark it reviewed.
+      return { title: entry.title, line: entry.line, reviewed: entry.reviewed || null, start: date.start || null, end: date.end || null, deadline: deadline || null, booked: progress === 'booked' };
     })
     .filter((e) => e.start || e.deadline);
 }

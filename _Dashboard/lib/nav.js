@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { createMatcher, scanLines, formatDate, STORAGE_FORMAT } = require('../todos');
-const { parseBlocks, milestoneRows, lastReviewDate, addReview } = require('../document-edits');
+const { parseBlocks, milestoneRows, lastReviewDate, addReview, rowParents, focusOutline } = require('../document-edits');
 const { HELP_FILE, IMAGES_DIR, disk, at, readIfExists, currentRoot } = require('./context');
 const {
   TENTACLE_PREFIX, NETWORKING_PREFIX, isArchived, readProjectDirs, listDirectory, listProjects,
@@ -166,6 +166,12 @@ function headingAbove(lines, lineNo) {
 // What the Plan page offers: each active project's milestone rows, then the rows of every
 // tentacle and tentacle, and those under a contact or an Events entry. A project in a timeframe today is `suggested`, and so is the last incomplete
 // row of a milestone, marked `lastInMilestone`.
+// Each row's `depth` and `parentLine`, so the page can show subtasks under their parents.
+function withNesting(rows, content) {
+  const nesting = rowParents(content, rows);
+  return rows.map((row) => Object.assign(row, nesting.get(row.line)));
+}
+
 async function collectWeeklyPlan() {
   const statuses = await readStatuses();
   const today = formatDate(new Date(), STORAGE_FORMAT);
@@ -176,7 +182,7 @@ async function collectWeeklyPlan() {
     const incomplete = new Map();
     found.filter(isIncomplete).forEach((row) => incomplete.set(row.milestone, (incomplete.get(row.milestone) || 0) + 1));
     const rows = found.map((row) => Object.assign(planRow(row, folder, file), { lastInMilestone: isIncomplete(row) && incomplete.get(row.milestone) === 1 }));
-    projects.push({ folder, file, rows, suggested: runningTimeframes(content, today).length > 0 });
+    projects.push({ folder, file, rows: withNesting(rows, content), suggested: runningTimeframes(content, today).length > 0 });
   }
   // A timeframe is only in one of a folder's files, but it's the whole project that's suggested.
   const running = new Set(projects.filter((p) => p.suggested).map((p) => p.folder));
@@ -189,13 +195,13 @@ async function collectWeeklyPlan() {
   for (const { folder, file, name, content } of await allTentacleFiles()) {
     const lines = content.split(/\r\n?|\n/);
     const rows = rowsOf(content).map((row) => Object.assign(planRow(row, folder, file), { source: name, milestone: headingAbove(lines, row.line) }));
-    if (rows.length) projects.push({ folder, file, name, rows, suggested: false });
+    if (rows.length) projects.push({ folder, file, name, rows: withNesting(rows, content), suggested: false });
   }
   for (const { folder, file, name, content, entryAt } of await networkingFiles()) {
     const rows = rowsOf(content)
       .filter((row) => entryAt(row.line))
       .map((row) => Object.assign(planRow(row, folder, file), { source: name, milestone: entryAt(row.line).title }));
-    if (rows.length) projects.push({ folder, file, name, rows, suggested: false });
+    if (rows.length) projects.push({ folder, file, name, rows: withNesting(rows, content), suggested: false });
   }
   // Each box says which file its items are from, relative to the entity's folder.
   for (const p of projects) {
@@ -219,28 +225,23 @@ async function focusHeading(folder, projects, tentacles) {
   return project ? { tentacle: await projectTentacleName(project, tentacles), project: projectTitle(project.name) } : null;
 }
 
-// Logs the focus under today's date as an outline: tentacle, then project, then items.
+// Logs the focus under today's date as an outline: tentacle, then project, then items, with
+// subtasks under their parents (`depth` counts the focused rows above them).
 async function submitWeeklyFocus({ items }) {
   if (!items.length) return { code: 400, body: { error: 'Add at least one item first.' } };
   const projects = await listProjects('milestone');
   const tentacles = await readTentacles();
   const outline = new Map(); // tentacle name -> project -> items, in the order they were picked
-  for (const { folder, text } of items) {
+  for (const { folder, text, depth = 0 } of items) {
     const clean = text.trim();
     const heading = await focusHeading(folder, projects, tentacles);
     if (!heading || !clean || /[\r\n]/.test(clean)) return { code: 400, body: { error: 'Invalid request' } };
     if (!outline.has(heading.tentacle)) outline.set(heading.tentacle, new Map());
     const owned = outline.get(heading.tentacle);
     if (!owned.has(heading.project)) owned.set(heading.project, []);
-    owned.get(heading.project).push(clean);
+    owned.get(heading.project).push({ text: clean, depth });
   }
-  const lines = [];
-  for (const [tentacle, owned] of outline) {
-    lines.push(`- ${tentacle}`);
-    for (const [project, texts] of owned) {
-      lines.push(`    - ${project}:`, ...texts.map((t) => `        - ${t}`));
-    }
-  }
+  const lines = focusOutline(outline);
 
   const today = formatDate(new Date(), STORAGE_FORMAT);
   const existing = await readIfExists(at().FOCUS_FILE);

@@ -3,7 +3,7 @@
 
 // The rules the pages share: priority tokens, checkbox rows, timeframes, cancelled rows.
 const { RENAMED_COLOURS } = require('./lib/renames');
-const { PRIORITY_TOKEN, RECUR_VALUE, CHECKBOX_ROW, isCancelled, indentOf, timeframeEntries, splitTimeframe, timeframeText, dependencyEntries, dependencyText } = require('./public/js/rules');
+const { PRIORITY_TOKEN, RECUR_VALUE, CHECKBOX_ROW, isCancelled, indentOf, timeframeEntries, splitTimeframe, timeframeText, dependencyEntries, dependencyText, isTaskListSection } = require('./public/js/rules');
 
 // The status types are fixed. Status names always come from _Options/Status.csv.
 const TYPE_MARKS = { UNASSIGNED: ' ', ASSIGNED: '/', WAITING: '-', DONE: 'x', ARCHIVED: 'x' };
@@ -401,10 +401,9 @@ function createMatcher(statuses, scope) {
 }
 
 // The lines of a project or tentacle file where a status counts: checkbox rows under a ###
-// milestone in ## Milestones, or under a ## heading named in TASKLISTS (`taskLists`).
-function taskBlockLines(markdown, taskLists) {
+// milestone in ## Milestones, or under a ## heading marked **Task List**: Yes.
+function taskBlockLines(markdown) {
   const lines = stripComments(markdown);
-  const named = (title) => taskLists.some((name) => name.trim().toLowerCase() === title.trim().toLowerCase());
   const allowed = new Set();
   let area = null; // 'milestones' or 'list' while inside one
   let inMilestone = false;
@@ -413,7 +412,7 @@ function taskBlockLines(markdown, taskLists) {
     if (heading) {
       const level = heading[1].length;
       if (level <= 2) {
-        area = level === 2 && /^milestones?$/i.test(heading[2]) ? 'milestones' : level === 2 && named(heading[2]) ? 'list' : null;
+        area = level === 2 && /^milestones?$/i.test(heading[2]) ? 'milestones' : level === 2 && isTaskListSection(lines, i) ? 'list' : null;
         inMilestone = false;
       } else if (area === 'milestones' && level === 3) {
         inMilestone = true;
@@ -837,15 +836,15 @@ function projectTitleError(title, noun = 'title') {
 }
 
 // The starting content for a new tentacle's markdown file.
-function newTentacleFile({ name, today, taskLists }) {
-  return `# ${name}\n**Date Created**: ${today}\n**Date Reviewed**:\n\n## Notes\n\n${taskListHeadings(taskLists)}`;
+function newTentacleFile({ name, today }) {
+  return `# ${name}\n**Date Created**: ${today}\n**Date Reviewed**:\n\n## Notes\n\n${NEW_TASK_LIST}`;
 }
 
-// The empty sections a new file starts with, one per task list.
-const taskListHeadings = (taskLists) => taskLists.map((name) => `## ${name}\n`).join('\n');
+// The empty task list a new tentacle or Ongoing project file starts with.
+const NEW_TASK_LIST = '## Tasks\n**Task List**: Yes\n';
 
 // The folder name, file name and starting content for a new active project.
-function newProjectFiles({ tentacleId, leaderTag, title, notes, today, projectType, taskLists }) {
+function newProjectFiles({ tentacleId, leaderTag, title, notes, today, projectType }) {
   const ongoing = projectType === 'Ongoing';
   const body = notes ? `\n${notes}\n` : '';
   return {
@@ -860,7 +859,7 @@ function newProjectFiles({ tentacleId, leaderTag, title, notes, today, projectTy
       (ongoing ? '' : '**Active Timeframe**:\n**Project Dependency**:\n') +
       `**${LEADER_FIELD}** : ${leaderTag}\n\n` +
       `## Notes\n${body}\n` +
-      (ongoing ? taskListHeadings(taskLists) : '## Milestones\n'),
+      (ongoing ? NEW_TASK_LIST : '## Milestones\n'),
   };
 }
 
@@ -917,8 +916,8 @@ function appendTentacleCsv(csvText, tentacle) {
 }
 
 // The Options.csv a new install starts with.
-function newOptionsCsv({ dateFormat, roundup, projects, taskLists }) {
-  return ['Option,Value', `DATEFORMAT,"${dateFormat}"`, `ROUNDUP,${roundup}`, `PROJECTS,"${projects}"`, `TASKLISTS,"${taskLists}"`, 'SHOWARCHIVED,"FALSE"'].join('\r\n') + '\r\n';
+function newOptionsCsv({ dateFormat, roundup, projects }) {
+  return ['Option,Value', `DATEFORMAT,"${dateFormat}"`, `ROUNDUP,${roundup}`, `PROJECTS,"${projects}"`, 'SHOWARCHIVED,"FALSE"'].join('\r\n') + '\r\n';
 }
 
 // The Status.csv a new install starts with: one status per type, with the ASSIGNED one named
@@ -935,6 +934,12 @@ function newStatusCsv(person) {
     ['ARCHIVED', 'ARCHIVED', ''],
   ];
   return rows.map((row) => row.map(csvField).join(',')).join('\r\n') + '\r\n';
+}
+
+// Options.csv without the row for `key`, keeping every other line as it is.
+function removeOptionRow(csvText, key) {
+  const lines = csvText.split(/(?<=\n)/);
+  return lines.filter((line) => line.split(',')[0].replace(/^﻿/, '').replace(/"/g, '').trim().toUpperCase() !== key).join('');
 }
 
 // Returns Options.csv text with new values for the given keys. Everything else is kept,
@@ -1245,6 +1250,7 @@ module.exports = {
   projectTitleError,
   newProjectFiles,
   newOptionsCsv,
+  removeOptionRow,
   newStatusCsv,
   leaderTag,
   PROJECT_TYPES,

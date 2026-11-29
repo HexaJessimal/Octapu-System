@@ -13,7 +13,7 @@ const {
 } = require('../document-edits');
 const { readText, disk, at, readIfExists } = require('./context');
 const {
-  AGENDA_HEADER, ARCHIVE_FOLDER, INCUBATOR_FOLDER, TENTACLE_PREFIX, NETWORKING_PREFIX, field,
+  AGENDA_HEADER, ARCHIVE_FOLDER, INCUBATOR_FOLDER, TENTACLE_PREFIX, NETWORKING_PREFIX, NETWORKING, field,
   isArchived, readProjectDirs, listProjects, primaryFile, readProjectFile, projectTitle,
   projectName, dependencyKey, readStatuses, readTentacles, readRoundupDays, readDateFormat,
   shiftDate, tentaclePlace, primaryTentacleFile, tentacleFiles, writeFileSafely, recordCreated,
@@ -121,7 +121,15 @@ function agendaAllTitle(rule, tentacles) {
 // { title, links } (pages to look at, with an optional date or note) or { title, error }.
 // `live` is every non-archived project with its main file's content.
 async function agendaCard(rule, { tentacles, live, dirs, events, today }) {
-  const eventLink = (title, date, end) => ({ label: title, href: 'networking.html?page=events#' + encodeURIComponent(title), date, end: end || null });
+  // An event can be marked reviewed from the overlay, which sets its own Date Reviewed.
+  const eventLink = (e, date, end) => ({
+    label: e.title,
+    href: 'networking.html?page=events#' + encodeURIComponent(e.title),
+    date,
+    end: end || null,
+    reviewed: e.reviewed,
+    review: { folder: NETWORKING_PREFIX + 'events', file: NETWORKING.events.file, line: e.line, title: e.title },
+  });
   if (rule.kind === 'review' && isAgendaPage(rule)) return { title: 'Review Dashboard', links: [{ label: 'Dashboard', href: 'home.html' }] };
   const projectEntry = ({ project, file, content }) => ({ entry: { folder: project.folder, file }, content });
   const tentacleEntries = async (list) => (await Promise.all(list.map((o) => tentacleEntry(tentacles, o)))).filter(Boolean);
@@ -156,15 +164,16 @@ async function agendaCard(rule, { tentacles, live, dirs, events, today }) {
     case 'Scheduled':
       return { title, entries: live.filter(({ project, content }) => !project.ongoing && runningTimeframes(content, today).length).map(projectEntry) };
     case 'Deadlines':
-      return { title, links: events.filter((e) => e.deadline && e.deadline >= today).map((e) => eventLink(e.title, e.deadline)) };
+      return { title, links: events.filter((e) => e.deadline && e.deadline >= today).map((e) => eventLink(e, e.deadline)) };
     case 'Bookings':
-      return { title, links: events.filter((e) => e.booked && (e.end || e.start) >= today).map((e) => eventLink(e.title, e.start, e.end)) };
+      return { title, links: events.filter((e) => e.booked && (e.end || e.start) >= today).map((e) => eventLink(e, e.start, e.end)) };
     case 'Incubator':
       return { title, links: waitingIdeas(await readIfExists(at().INCUBATOR_FILE)).map((idea) => ({ label: idea.title, href: 'incubator.html' })) };
     case 'Catalogs':
       return {
         title,
-        links: (await collectCatalogs()).catalogs.map((c) => ({ label: c.name, href: 'catalog.html?file=' + encodeURIComponent(c.file), meta: c.count + (c.count === 1 ? ' record' : ' records') })),
+        // A catalog opens in the overlay, but has nowhere to keep a review date.
+        links: (await collectCatalogs()).catalogs.map((c) => ({ label: c.name, href: 'catalog.html?file=' + encodeURIComponent(c.file), meta: c.count + (c.count === 1 ? ' record' : ' records'), overlay: true })),
       };
     default: {
       const dir = dirs.find((d) => d.name.toLowerCase() === rule.group.toLowerCase());
@@ -202,7 +211,9 @@ async function collectAgenda(lastReview) {
       const reviewed = parseHeader(content, []).dates.reviewed.value || '';
       return Object.assign({}, entry, { reviewed, done: Boolean(reviewed) && (!lastReview || reviewed >= lastReview) });
     });
-    cards.push(Object.assign(row, { title: card.title, error: card.error || null, entries, links: card.links || [] }));
+    // Reviewed since the last logged review, as for entries. Only events have a review date.
+    const links = (card.links || []).map((link) => (link.review ? Object.assign(link, { done: Boolean(link.reviewed) && (!lastReview || link.reviewed >= lastReview) }) : link));
+    cards.push(Object.assign(row, { title: card.title, error: card.error || null, entries, links }));
   }
   return { exists, text, cards };
 }

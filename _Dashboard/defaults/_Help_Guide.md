@@ -69,6 +69,8 @@ On the Overview, select the plus button beside **Tasks**. A blank task opens at 
 
 Each task you add appears in the Tasks box. The summary above it shows how many are incomplete and how much is done.
 
+You can have more than one task list. Any Scratchpad block can become one: select **Make task list** beside its title, and it moves to the Overview with a plus button of its own. **Move to Scratchpad** beside a task list's title turns it back into an ordinary block. In the file, a task list is just a `##` heading with `**Task List**: Yes` on the line under it.
+
 [[IMAGE#Screenshots/07-TaskList.png]]
 
 ## Assign a task to yourself and select a priority
@@ -120,6 +122,10 @@ Select the plus button beside **Scratchpad** and give the block a title.
 Then double-click the new block to fill it in.
 
 [[IMAGE#Screenshots/15-BlockFill.png]]
+
+A **Contents** card at the top of the Scratchpad links to every block. Blocks start folded to their titles, unless they're flagged for review, so a long Scratchpad stays easy to scan. Select the arrow beside a title, or its link in the contents, to open it, and the page remembers which ones you opened. To delete a block, select the minus button beside its title and confirm. **Notes** can't be deleted.
+
+On any long page, a round arrow button appears at the bottom right once you scroll down. Select it to go back to the top.
 
 ## View the raw markdown for any tentacle or project page
 
@@ -214,11 +220,11 @@ Under **Time Management** in the left menu, Review and Plan are outlined when th
 
 [[IMAGE#Screenshots/30-TimeManagement.png]]
 
-Open **Review**. The yellow box at the top lists every task with a WAITING type status, such as **REVIEW**, with its status button so you can move it on. Below it, the cyan and purple boxes list every project and tentacle that hasn't been reviewed yet, or that has been flagged for review.
+Open **Review**. The yellow box at the top lists every task with a WAITING type status, such as **REVIEW**, with its status button so you can move it on. Select anywhere else on its row to open the task's page in an overlay, then **Close** when you're done. Below it, the cyan and purple boxes list every project and tentacle that hasn't been reviewed yet, or that has been flagged for review.
 
 To flag one, select the flag in the **Reviewed** box at the top of its page. It turns the colour of the box it puts the page in, cyan on a project and purple on a tentacle, and says **Flagged for review**, and the page is listed on Review whatever its review date. Reviewing it again updates the date and takes the flag away. Select the flag again to take it away yourself.
 
-Milestones, Scratchpad blocks, events, contacts and Incubator ideas have flags of their own, beside their titles, and each shows when it was last reviewed in small text under its title. A flagged one has a yellow border, and is listed in the **Flagged sections** box on the Review page. **Mark as reviewed** there takes its flag away and sets its date to today. For a milestone or block it also sets the Date Reviewed of the project or tentacle it's in. In the file, the date and flag are written straight under the section's heading:
+Milestones, Scratchpad blocks, events, contacts and Incubator ideas have flags of their own, beside their titles, and each shows when it was last reviewed in small text under its title. A flagged one has a yellow border, and is listed in the **Flagged sections** box on the Review page. Select one to open it in an overlay at that section, and **Mark as reviewed and close** takes its flag away and sets its date to today. For a milestone or block it also sets the Date Reviewed of the project or tentacle it's in. In the file, the date and flag are written straight under the section's heading:
 
 ```
 ### Record
@@ -230,7 +236,7 @@ Milestones, Scratchpad blocks, events, contacts and Incubator ideas have flags o
 
 [[IMAGE#Screenshots/31-Review.png]]
 
-Select one to open it in an overlay, where you can read and edit it as normal. Select **Mark as reviewed and close** when you're done, or **Close** to leave it on the list.
+Select anywhere on a row to open it in an overlay, where you can read and edit it as normal. Select **Mark as reviewed and close** when you're done, or **Close** to leave it on the list. Rows you can select light up as you point at them.
 
 [[IMAGE#Screenshots/32-ReviewAndClose.png]]
 
@@ -263,6 +269,8 @@ Open **Plan**. The top boxes list everything that hasn't been assigned yet: task
 - A task that's the last one unfinished in its milestone is outlined too.
 
 [[IMAGE#Screenshots/33-PlanScreen.png]]
+
+Subtasks are indented under the task they belong to. Selecting a task brings its subtasks along with it, and removing it from the Focus takes them out too, though you can still add or remove a subtask on its own. If a subtask's parent isn't in the same list, it says **Subtask of** that task.
 
 Select tasks to move them into **Focus** below, then set a status and priority for each. Anything already assigned is in the Focus automatically. When you're happy, select **Submit focus**.
 
@@ -365,7 +373,7 @@ These work anywhere you can write notes:
 - `[[Contacts#Name|the text to show]]` links with your own wording. This works for every kind of `[[ ]]` link.
 - `[[#Name]]` looks for that name on the Networking page you're on, then the other one.
 - `[[ID]]` opens that tentacle's page, for example `[[LABEL]]`.
-- `[[ID#Tasks]]` opens that tentacle's task list. Use any heading from `TASKLISTS`.
+- `[[ID#Tasks]]` opens that tentacle's task list. Use the heading of any of its task lists.
 - `[[ID#Any other heading]]` opens that tentacle's Scratchpad at that section.
 - `[[ID Project Title]]` opens that project, for example `[[LABEL Design A New Logo]]`. It's the project's name, as used for a Project Dependency.
 - `[[ID Project Title#Milestone]]` opens the project's Overview at that milestone, and `[[ID Project Title#Any other heading]]` opens its Scratchpad at that section.
@@ -387,7 +395,6 @@ Open **Options** at the bottom of the left menu. The **General** tab holds:
 - `DATEFORMAT`: how dates are shown and typed. They're always stored as `YYYY-MM-DD`.
 - `ROUNDUP`: how many days between each Review and Plan.
 - `PROJECTS`: the folders that hold projects, separated by commas.
-- `TASKLISTS`: the task list headings on tentacles and Ongoing projects, separated by commas.
 - `SHOWARCHIVED`: tick it to keep archived tasks visible on project and tentacle pages.
 - `SYNCCONFLICTS`: tick it to be warned about Syncthing conflicts, as described in [Work together as a team](#work-together-as-a-team).
 - `MULTIUSER`: tick it to log in and keep a Changelog of who changed what, as described in [Work together as a team](#work-together-as-a-team).
@@ -453,7 +460,7 @@ Changing the Type of a rule picks the first item in its new list, which you can 
 
 [[IMAGE#Screenshots/84-AgendaOptions.png]]
 
-On the Review page, each project or tentacle on a card opens in the same overlay, with **Mark as reviewed and close**. Ones reviewed since your last logged review are dimmed and show the date, so you can see how far you've got. Everything else is a link: events to their entry on the Events page, ideas to the Incubator, catalogs to their table, and Dashboard to the Overview.
+On the Review page, each project or tentacle on a card opens in the same overlay, with **Mark as reviewed and close**. So do the events on **Deadlines** and **Bookings** cards, which sets the event's own review date. Ones reviewed since your last logged review are dimmed and show the date, so you can see how far you've got. A catalog opens in the overlay too, with just **Close**. Ideas go to the Incubator, and Dashboard to the Overview. Selecting an additional agenda item's row ticks it.
 
 Each card, and each text item, has a tick box to mark it done. The ticks are saved in the file's **Checked** column, which isn't shown on the Agenda tab, and they're all cleared when you submit the review.
 
@@ -482,7 +489,7 @@ On the **Events** page, Fix issues changes dates you typed yourself, such as `25
 
 [[IMAGE#Screenshots/67-CompatibilityEvents.png]]
 
-The **Core files** page lists files and folders the dashboard relies on that have been given a new name. The folder of tentacles in each entity was called `_Entities`, and is now `_Tentacles`, and the folder behind the Options page was called `_Labels`, and is now `_Options`. The list of tentacles was called `Owners.csv`, and is now `Tentacles.csv`. The Leads page is now called **Contacts**, so contacts still in `_Networking/Leads.md` are listed too. The dashboard doesn't read the old names, so until they're renamed your settings, tentacles or contacts won't show. Fix issues renames them. Close anything that has the folder open first. `Leads.md` keeps its change logs, and Leads becomes Contacts in its `#` title. If both names exist, move anything you still need into the new one and delete the old one yourself. Old `[[Leads#Name]]` links no longer open Contacts.
+The **Core files** page lists files and folders the dashboard relies on that have been given a new name. The folder of tentacles in each entity was called `_Entities`, and is now `_Tentacles`, and the folder behind the Options page was called `_Labels`, and is now `_Options`. The list of tentacles was called `Owners.csv`, and is now `Tentacles.csv`. The Leads page is now called **Contacts**, so contacts still in `_Networking/Leads.md` are listed too. The dashboard doesn't read the old names, so until they're renamed your settings, tentacles or contacts won't show. Fix issues renames them. Close anything that has the folder open first. `Leads.md` keeps its change logs, and Leads becomes Contacts in its `#` title. If both names exist, move anything you still need into the new one and delete the old one yourself. Old `[[Leads#Name]]` links no longer open Contacts. Core files also lists an old `TASKLISTS` setting, which used to name the task list headings. Fix issues marks those headings as task lists in all your project and tentacle files and removes the setting.
 
 [[IMAGE#Screenshots/87-CoreFiles.png]]
 
@@ -654,7 +661,7 @@ Once a project has been archived, rename its folder **on the NAS** from `+TENTAC
 
 An Ongoing project is for work that doesn't end, such as social media or admin. Choose **Ongoing** as the Project Type when you create it, or switch an existing project with the **Project Type** dropdown at the top of its page.
 
-Its Overview shows the leader and dates, then a box for each task list named in `TASKLISTS`, which is **Tasks** to begin with. Use a box's plus button to add a task, just as on a tentacle.
+Its Overview shows the leader and dates, then a box for each of its task lists, starting with **Tasks**. Use a box's plus button to add a task, just as on a tentacle.
 
 [[IMAGE#Screenshots/74-OngoingProject.png]]
 

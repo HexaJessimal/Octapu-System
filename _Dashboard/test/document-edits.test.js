@@ -14,7 +14,32 @@ const STATUSES = [
 
 test('sectionMeta reads the review lines straight under a heading', () => {
   const visible = stripComments('## Notes\n**Date Reviewed**: 2026-11-01\n**Flagged for Review**: Yes\ntext');
-  assert.deepEqual(edits.sectionMeta(visible, 0), { reviewed: '2026-11-01', flagged: true, reviewedLine: 2, flagLine: 3, end: 3 });
+  assert.deepEqual(edits.sectionMeta(visible, 0), { reviewed: '2026-11-01', flagged: true, taskList: false, reviewedLine: 2, flagLine: 3, taskListLine: null, end: 3 });
+  const list = stripComments('## Chores\n**Task List**: Yes\n**Date Reviewed**:\n- [ ] x');
+  assert.deepEqual(edits.sectionMeta(list, 0), { reviewed: null, flagged: false, taskList: true, reviewedLine: 3, flagLine: null, taskListLine: 2, end: 3 });
+});
+
+test('a block made a task list and back, and removed', () => {
+  const md = '# T\n\n## Notes\ntext\n\n## Chores\n- [ ] a\n\n## Last\nbody\n';
+  const listed = edits.setSectionTaskList(md, 6, 'Chores', true);
+  assert.equal(listed, '# T\n\n## Notes\ntext\n\n## Chores\n**Task List**: Yes\n- [ ] a\n\n## Last\nbody\n');
+  assert.deepEqual(
+    edits.parseBlocks(listed).map((b) => [b.title, b.taskList, b.body]),
+    [['Notes', false, 'text'], ['Chores', true, '- [ ] a'], ['Last', false, 'body']]
+  );
+  assert.equal(edits.setSectionTaskList(listed, 6, 'Chores', false), md);
+  assert.equal(edits.setSectionTaskList(md, 3, 'Notes', true), null, 'Notes keeps its own section');
+  assert.equal(edits.setSectionTaskList(md, 6, 'Renamed', true), null);
+  assert.equal(edits.removeBlock(md, 6, 'Chores'), '# T\n\n## Notes\ntext\n\n## Last\nbody\n');
+  assert.equal(edits.removeBlock(md, 9, 'Last'), '# T\n\n## Notes\ntext\n\n## Chores\n- [ ] a\n');
+  assert.equal(edits.markTaskLists(md, ['chores', 'Notes']), listed, 'old TASKLISTS names, never Notes');
+});
+
+test('switching project type swaps Milestones and a Tasks task list', () => {
+  const md = '# T\n**Project Type:** Milestone\n\n## Milestones\n### M\n- [ ] a\n';
+  const ongoing = edits.setProjectType(md, 'Ongoing');
+  assert.equal(ongoing, '# T\n**Project Type:** Ongoing\n\n## Tasks\n**Task List**: Yes\n### M\n- [ ] a\n');
+  assert.equal(edits.setProjectType(ongoing, 'Milestone'), md);
 });
 
 test('flagging and reviewing a section', () => {
@@ -122,4 +147,36 @@ test('insertRow adds a first subtask after the date lines, or a row after the wh
   const first = edits.insertRow(md, 5, 'next', 'only child', 'child', STATUSES);
   assert.equal(first.markdown.split('\n')[5], '  - [ ] only child');
   assert.equal(edits.insertRow(md, 2, 'changed', 'x', 'child', STATUSES), null);
+});
+
+test('rowParents finds each row parent and depth, past planning lines', () => {
+  const md = [
+    '## Milestones',
+    '### M',
+    '- [ ] TODO parent',
+    '  SCHEDULED: <2026-12-01>',
+    '  - [ ] child a',
+    '    - [ ] grandchild',
+    '  - [ ] child b',
+    '- [ ] top two',
+    '',
+    '### N',
+    '  - [ ] indented, but the heading cuts it off',
+  ].join('\n');
+  const found = edits.rowParents(md, [3, 5, 6, 7, 8, 11].map((line) => ({ line })));
+  assert.deepEqual(Object.fromEntries(found), {
+    3: { parentLine: null, depth: 0 },
+    5: { parentLine: 3, depth: 1 },
+    6: { parentLine: 5, depth: 2 },
+    7: { parentLine: 3, depth: 1 },
+    8: { parentLine: null, depth: 0 },
+    11: { parentLine: null, depth: 0 },
+  });
+});
+
+test('focusOutline nests subtasks, and parseFocus still reads every item', () => {
+  const outline = new Map([['Label', new Map([['Album', [{ text: 'Record', depth: 0 }, { text: 'Drums', depth: 1 }, { text: 'Bass', depth: 1 }]]])]]);
+  const lines = edits.focusOutline(outline);
+  assert.deepEqual(lines, ['- Label', '    - Album:', '        - Record', '            - Drums', '            - Bass']);
+  assert.deepEqual(edits.parseFocus(lines.join('\n')), [{ tentacle: 'Label', project: 'Album', items: ['Record', 'Drums', 'Bass'] }]);
 });

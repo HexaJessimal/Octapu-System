@@ -5,38 +5,44 @@
 
   const contentEl = document.getElementById('content');
   let groups = [];
-  let toReview = []; // the rows in the two "to review" boxes, indexed by data-review
+
+  // What each clickable row opens, indexed by its data-row: { href, name, mark } opens the
+  // review overlay, where `mark` is the [url, body] its Mark as reviewed button sends, or null
+  // for only a Close button. { href, link: true } just goes to the page.
+  let rows = [];
+  const addRow = (row) => {
+    rows.push(row);
+    return String(rows.length - 1); // a string, so the first row's 0 still counts in templates
+  };
 
   const pageOf = (entry) => (entry.root ? tentacleHref(entry.root, entry.id) : 'project.html?folder=' + encodeURIComponent(entry.folder));
 
   const nameOf = (entry) => (entry.root ? entry.name : parseFolder(entry.folder).title);
   const detailOf = (entry) => (entry.root ? entry.parentName || '' : parseFolder(entry.folder).tentacle);
+  // A project or tentacle: reviewing it sets its file's Date Reviewed.
+  const entryRow = (entry) => addRow({ href: pageOf(entry), name: nameOf(entry), mark: ['api/mark-reviewed', { folder: entry.folder, file: entry.file }] });
 
   // `kind` matches the colour of this list's number beside Review in the menu.
   function reviewBox(heading, entries, kind) {
-    const rows = entries.map((entry) => {
-      toReview.push(entry);
-      return component('review-entry', { href: pageOf(entry), index: toReview.length - 1, name: nameOf(entry), detail: detailOf(entry) });
-    });
+    const items = entries.map((entry) => component('review-entry', { href: pageOf(entry), index: entryRow(entry), name: nameOf(entry), detail: detailOf(entry) }));
     return component('review-queue-box', {
       kind,
       heading,
       count: entries.length,
-      body: rows.length ? component('review-items', { items: rows.join('') }) : component('no-tasks', { message: 'Nothing to review.' }),
+      body: items.length ? component('review-items', { items: items.join('') }) : component('no-tasks', { message: 'Nothing to review.' }),
     });
   }
 
-  function reviewBoxes(data) {
-    toReview = [];
-    return reviewBox('Projects to review', data.projects, 'projects') + reviewBox('Tentacles to review', data.tentacles, 'tentacles');
-  }
+  const reviewBoxes = (data) => reviewBox('Projects to review', data.projects, 'projects') + reviewBox('Tentacles to review', data.tentacles, 'tentacles');
 
   // Tasks with a WAITING type status, in yellow like their status, each with its status
-  // control and menu as in the Todos sidebar.
+  // control and menu as in the Todos sidebar. A task isn't reviewed as such, so its overlay
+  // only has Close: it's moved on with its status.
   function waitingBox(items) {
-    const rows = items.map((item) => {
+    const list = items.map((item) => {
       const { label, href } = status.itemLink(item);
       return component('todo-item', {
+        row: addRow({ href, name: label, mark: null }),
         ticked: false,
         checkbox: item.mark === null ? '' : status.checkbox(item),
         control: status.control(item),
@@ -52,64 +58,66 @@
       kind: 'waiting',
       heading: 'Waiting tasks',
       count: items.length,
-      body: rows.length ? component('review-items', { items: rows.join('') }) : component('no-tasks', { message: 'No tasks waiting.' }),
+      body: list.length ? component('review-items', { items: list.join('') }) : component('no-tasks', { message: 'No tasks waiting.' }),
     });
   }
 
-  // Milestones, blocks, events, contacts and ideas flagged for review, in their own yellow
-  // box while there are any.
-  let sections = [];
+  // A milestone, block, event, contact or idea with its own review lines. Reviewing it sets
+  // its own Date Reviewed and takes its flag away.
+  const sectionMark = (s) => ['api/section-reviewed', { folder: s.folder, file: s.file, line: s.line, title: s.title }];
+
+  // Sections flagged for review, in their own yellow box while there are any.
   function sectionsBox(list) {
-    sections = list;
     if (!list.length) return '';
-    const rows = list.map((s, index) => component('review-section-entry', { href: s.href, title: s.title, kind: s.kind, source: s.source || '', index }));
-    return component('review-queue-box', { kind: 'sections', heading: 'Flagged sections', count: list.length, body: component('review-items', { items: rows.join('') }) });
+    const items = list.map((s) =>
+      component('review-section-entry', { href: s.href, title: s.title, kind: s.kind, source: s.source || '', index: addRow({ href: s.href, name: s.title, mark: sectionMark(s) }) })
+    );
+    return component('review-queue-box', { kind: 'sections', heading: 'Flagged sections', count: list.length, body: component('review-items', { items: items.join('') }) });
   }
 
-  async function markSectionReviewed(index) {
-    const s = sections[index];
-    try {
-      const result = await postJson('api/section-reviewed', { folder: s.folder, file: s.file, line: s.line, title: s.title });
-      if (!result.ok) status.toast(result.error || 'Could not mark that as reviewed.');
-    } catch (_) {
-      status.toast(UNREACHABLE);
-    }
-    status.refresh();
+  // The yellow boxes come first, then the projects and tentacles to review. The rows are
+  // numbered afresh here, as the agenda is always drawn straight after.
+  function queueHtml(data) {
+    rows = [];
+    return waitingBox(data.waiting) + sectionsBox(data.sections || []) + reviewBoxes(data.toReview);
   }
-
-  // The yellow boxes come first, then the projects and tentacles to review.
-  const queueHtml = (data) => waitingBox(data.waiting) + sectionsBox(data.sections || []) + reviewBoxes(data.toReview);
 
   // ---------- the agenda (AgendaItems.csv) ----------
 
   const agendaCheck = (row) => component('agenda-check', { index: row.index, item: row.item, checked: row.checked });
 
   // A project or tentacle on a rule card. Reviewed since the last logged review shows as done.
+  const reviewedText = (date) => (date ? 'Reviewed ' + displayDate(date) : 'Not reviewed yet');
+
   function agendaEntry(entry) {
-    toReview.push(entry);
-    const reviewed = entry.reviewed ? 'Reviewed ' + displayDate(entry.reviewed) : 'Not reviewed yet';
     return component('agenda-entry', {
       href: pageOf(entry),
-      index: toReview.length - 1,
+      index: entryRow(entry),
       name: nameOf(entry),
       done: entry.done,
-      meta: [detailOf(entry), reviewed].filter(Boolean).join(' · '),
+      meta: [detailOf(entry), reviewedText(entry.reviewed)].filter(Boolean).join(' · '),
     });
   }
 
-  // A page to look at, such as an event, a catalog or the Dashboard, with its date or a note.
+  // A page to look at, with its date or a note. An event can be marked reviewed in the
+  // overlay, a catalog only looked at there, and the Incubator and Dashboard are just opened.
   function agendaLink(link) {
     const date = link.date ? displayDate(link.date) + (link.end && link.end !== link.date ? ' to ' + displayDate(link.end) : '') : '';
-    return component('agenda-link', { href: link.href, label: link.label, meta: date || link.meta || '' });
+    let row = { href: link.href, link: true };
+    if (link.review) row = { href: link.href, name: link.label, mark: ['api/section-reviewed', link.review] };
+    else if (link.overlay) row = { href: link.href, name: link.label, mark: null };
+    const meta = [date || link.meta || '', link.review ? reviewedText(link.reviewed) : ''].filter(Boolean).join(' · ');
+    return component('agenda-link', { href: link.href, label: link.label, meta, done: link.done, index: addRow(row) });
   }
 
   // The number shows how many have been reviewed, or how many links there are.
   function agendaCard(card) {
-    const rows = card.entries.map(agendaEntry).concat(card.links.map(agendaLink));
+    const items = card.entries.map(agendaEntry).concat(card.links.map(agendaLink));
     let body = component('no-tasks', { message: card.error || 'Nothing to review.' });
-    if (!card.error && rows.length) body = component('review-items', { items: rows.join('') });
-    const done = card.entries.filter((e) => e.done).length;
-    const count = card.error ? '' : card.entries.length ? done + '/' + card.entries.length : String(card.links.length);
+    if (!card.error && items.length) body = component('review-items', { items: items.join('') });
+    const reviewable = card.entries.concat(card.links.filter((link) => link.review));
+    const done = reviewable.filter((e) => e.done).length;
+    const count = card.error ? '' : reviewable.length ? done + '/' + reviewable.length : String(card.links.length);
     return component('agenda-card', { check: agendaCheck(card), checked: card.checked, title: card.title, count, body });
   }
 
@@ -149,19 +157,22 @@
     refreshReviewBoxes();
   }
 
-  function openReview(entry) {
-    const dialog = element('review-overlay', { href: pageOf(entry), name: nameOf(entry) });
+  // A row's page in an overlay, so it can be looked at and edited without leaving the review.
+  function openOverlay({ href, name, mark }) {
+    const dialog = element('review-overlay', { href, name, mark: Boolean(mark) });
     const error = dialog.querySelector('.form-error');
-    dialog.querySelector('[data-mark]').addEventListener('click', async () => {
-      error.hidden = true;
-      try {
-        const result = await postJson('api/mark-reviewed', { folder: entry.folder, file: entry.file });
-        if (result.ok) dialog.close();
-        else showFormError(error, result.error || 'Could not mark that as reviewed.');
-      } catch (_) {
-        showFormError(error, UNREACHABLE);
-      }
-    });
+    if (mark) {
+      dialog.querySelector('[data-mark]').addEventListener('click', async () => {
+        error.hidden = true;
+        try {
+          const result = await postJson(mark[0], mark[1]);
+          if (result.ok) dialog.close();
+          else showFormError(error, result.error || 'Could not mark that as reviewed.');
+        } catch (_) {
+          showFormError(error, UNREACHABLE);
+        }
+      });
+    }
     // Anything may have been edited in the overlay, so the rest of the page catches up.
     dialog.addEventListener('close', () => {
       refreshReviewBoxes();
@@ -210,16 +221,29 @@
     });
   }
 
+  // A click on a row's own controls (status, menu, tick box) does their job instead, and a
+  // link in a task's text still goes where it points.
+  const CONTROLS = 'button, input, select, textarea, [role="checkbox"], [role="menu"], details, .status-control';
+  const isOwnLink = (anchor, row) => anchor.parentElement === row || anchor.classList.contains('todo-project');
+
   contentEl.addEventListener('click', (e) => {
-    const sectionButton = e.target.closest('[data-section-reviewed]');
-    if (sectionButton) return markSectionReviewed(Number(sectionButton.dataset.sectionReviewed));
     const check = e.target.closest('[data-agenda-check]');
     if (check) return toggleAgenda(check);
-    const link = e.target.closest('[data-review]');
-    if (link) {
-      if (e.ctrlKey || e.metaKey || e.shiftKey) return; // opening it in a new tab still works
+    // An Additional Agenda Item ticks wherever its row is clicked.
+    const textRow = e.target.closest('.agenda-text');
+    if (textRow && !e.target.closest('a')) {
+      const box = textRow.querySelector('[data-agenda-check]');
+      if (box) toggleAgenda(box);
+      return;
+    }
+    const rowEl = e.target.closest('[data-row]');
+    const anchor = e.target.closest('a');
+    if (rowEl && !e.target.closest(CONTROLS) && (!anchor || isOwnLink(anchor, rowEl))) {
+      if (anchor && (e.ctrlKey || e.metaKey || e.shiftKey)) return; // opening it in a new tab still works
       e.preventDefault();
-      openReview(toReview[Number(link.dataset.review)]);
+      const row = rows[Number(rowEl.dataset.row)];
+      if (row.link) location.href = row.href;
+      else openOverlay(row);
       return;
     }
     const button = e.target.closest('[data-add-wins]');

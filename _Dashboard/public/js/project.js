@@ -108,8 +108,7 @@
     status.setMilestones(ms.milestones.map((m) => ({ line: m.headingLine, title: m.title })));
 
     // ----- key details -----
-    // Projects written before tentacles call their leader Owner.
-    const leader = meta.fields.leader || meta.fields.owner;
+    const leader = meta.fields.leader;
     const milestonesDone = ms.milestones.filter((m) => m.state === 'done').length;
     // In grid order: Leader and Project Dependency, Created and Reviewed, Milestones and
     // Closed, with Active Timeframe down the right of all three rows.
@@ -122,10 +121,11 @@
       ['Closed', project.dates.closed.value, 'closed'],
       ['Active Timeframe', '', 'timeframe'],
     ];
-    // Any other **Key**: value fields in the file also appear here.
+    // Any other **Key**: value fields in the file also appear here, apart from the lines that
+    // belong to a section (review and task list).
     meta.order.forEach((key) => {
       const k = key.toLowerCase();
-      if (!['leader', 'date created', 'created', 'date reviewed', 'date closed', 'active timeframe', 'project dependency', 'project type', 'flagged for review'].includes(k)) facts.push([key, meta.fields[k]]);
+      if (!['leader', 'date created', 'created', 'date reviewed', 'date closed', 'active timeframe', 'project dependency', 'project type', 'flagged for review', 'task list'].includes(k)) facts.push([key, meta.fields[k]]);
     });
 
     if (project.ongoing) {
@@ -253,6 +253,7 @@
       : list !== -1
         ? contentEl.querySelector('#task-list-' + list)
         : contentEl.querySelectorAll('.scratch-block')[block];
+    if (block !== -1 && !milestone && list === -1) documentView.showBlock(target);
     if (target) {
       target.classList.add('is-target');
       target.scrollIntoView({ block: 'start' });
