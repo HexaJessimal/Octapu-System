@@ -234,6 +234,7 @@
       const target = entry
         ? contentEl.querySelector('.is-target')
         : Array.from(contentEl.querySelectorAll('.scratch-title')).find((el) => el.textContent.trim() === block);
+      if (!entry && target) documentView.showBlock(target.closest('.scratch-block'));
       if (target) target.scrollIntoView({ block: 'start' });
       return;
     }

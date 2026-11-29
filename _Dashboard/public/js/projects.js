@@ -127,6 +127,25 @@
     return holder.content.firstElementChild;
   }
 
+  // ---------- back to top ----------
+
+  // A small button on every page that appears once it's scrolled down a little.
+  const SHOW_BACK_TO_TOP = 200; // pixels scrolled
+  document.addEventListener('DOMContentLoaded', () => {
+    const button = element('back-to-top');
+    // In the page grid it can sit just left of the Todos sidebar, whatever its width.
+    (document.querySelector('.shell') || document.body).appendChild(button);
+    const update = () => {
+      button.hidden = global.scrollY < SHOW_BACK_TO_TOP;
+    };
+    global.addEventListener('scroll', update, { passive: true });
+    button.addEventListener('click', () => {
+      const still = global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      global.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
+    });
+    update();
+  });
+
   // ---------- server requests ----------
 
   const UNREACHABLE = 'Could not reach the dashboard server.';

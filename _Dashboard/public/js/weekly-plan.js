@@ -28,17 +28,54 @@
 
   const allRows = () => projects.flatMap((p) => p.rows);
   const inFocus = (row) => focus.some((entry) => sameRow(entry, row));
+  const pick = (row) => ({ folder: row.folder, file: row.file, milestone: row.milestone, text: row.editText });
 
-  function pickableRow(row) {
+  // ---------- subtasks ----------
+
+  // Within one load a row is known by its file and line; the server sends each row's parent's line.
+  const sameFile = (a, b) => a.folder === b.folder && a.file === b.file;
+  const rowKey = (row) => row.folder + '|' + row.file + '|' + row.line;
+  const parentOf = (row) => (row.parentLine ? allRows().find((r) => sameFile(r, row) && r.line === row.parentLine) || null : null);
+
+  // Every row nested under `row`, at any depth.
+  function descendants(row) {
+    const inFile = allRows().filter((r) => sameFile(r, row));
+    const found = [];
+    const under = (line) =>
+      inFile.filter((r) => r.parentLine === line).forEach((r) => {
+        found.push(r);
+        under(r.line);
+      });
+    under(row.line);
+    return found;
+  }
+
+  // How to show a row among `shown`: indented once for each of its ancestors that's also
+  // shown, and naming its parent when that isn't, so a subtask is never mistaken for a task
+  // of its own.
+  function nesting(shown) {
+    const keys = new Set(shown.map(rowKey));
+    return (row) => {
+      let depth = 0;
+      for (let up = parentOf(row); up; up = parentOf(up)) if (keys.has(rowKey(up))) depth++;
+      const parent = parentOf(row);
+      return { depth: String(depth), sub: depth > 0, parent: parent && !keys.has(rowKey(parent)) ? parent.editText : '' };
+    };
+  }
+
+  function pickableRow(row, nest) {
     available.push(row);
-    return component('plan-pick', {
-      index: available.length - 1,
-      last: row.lastInMilestone,
-      badge: row.status ? component('plan-badge', { className: badgeClass(row.type), status: row.status }) : '',
-      // Formatted as in the Focus list, so links show as links rather than markdown.
-      text: md.inline(displayDates(row.editText)),
-      milestone: row.milestone,
-    });
+    return component(
+      'plan-pick',
+      Object.assign(nest(row), {
+        index: available.length - 1,
+        last: row.lastInMilestone,
+        badge: row.status ? component('plan-badge', { className: badgeClass(row.type), status: row.status }) : '',
+        // Formatted as in the Focus list, so links show as links rather than markdown.
+        text: md.inline(displayDates(row.editText)),
+        milestone: row.milestone,
+      })
+    );
   }
 
   function planBox({ key, suggested, title, path, count, items }) {
@@ -51,16 +88,17 @@
     const boxes = projects
       .map((project) => ({ project, rows: project.rows.filter((row) => row.available && !inFocus(row)) }))
       .filter((group) => group.rows.length)
-      .map(({ project, rows }) =>
-        planBox({
+      .map(({ project, rows }) => {
+        const nest = nesting(rows);
+        return planBox({
           key: 'pick:' + project.folder,
           suggested: project.suggested,
           title: project.name || parseFolder(project.folder).title,
           path: project.path,
           count: rows.length,
-          items: rows.map(pickableRow).join(''),
-        })
-      );
+          items: rows.map((row) => pickableRow(row, nest)).join(''),
+        });
+      });
     return boxes.length ? component('card-stack', { items: boxes.join('') }) : component('empty-card', { message: 'Nothing left to assign.' });
   }
 
@@ -72,36 +110,53 @@
   }
 
   // An assigned row stays in the focus until its status changes, so it has no Remove button.
-  function focusRow({ row, index }) {
-    return component('plan-focus-row', {
-      checkbox: row.mark === null ? '' : status.checkbox(row),
-      control: row.status ? status.control(row) : '',
-      menu: status.rowMenu(row),
-      removable: !row.assigned,
-      index,
-      text: md.inline(row.editText),
-      milestone: row.milestone,
+  function focusRow({ row, index }, nest) {
+    return component(
+      'plan-focus-row',
+      Object.assign(nest(row), {
+        checkbox: row.mark === null ? '' : status.checkbox(row),
+        control: row.status ? status.control(row) : '',
+        menu: status.rowMenu(row),
+        removable: !row.assigned,
+        index,
+        text: md.inline(row.editText),
+        milestone: row.milestone,
+      })
+    );
+  }
+
+  // The focus by project or tentacle, in the order each was first picked. Within one, rows
+  // are in file order, so subtasks sit under their parents.
+  function focusGroups() {
+    const groups = new Map();
+    focusEntries().forEach((entry) => {
+      if (!groups.has(entry.row.folder)) groups.set(entry.row.folder, []);
+      groups.get(entry.row.folder).push(entry);
+    });
+    const byPlace = (a, b) => (a.row.file === b.row.file ? a.row.line - b.row.line : a.row.file < b.row.file ? -1 : 1);
+    return [...groups].map(([folder, entries]) => {
+      entries.sort(byPlace);
+      return { folder, entries, nest: nesting(entries.map((entry) => entry.row)) };
     });
   }
 
   function focusList() {
-    const groups = new Map();
-    const titles = new Map();
+    const groups = focusGroups();
+    if (!groups.length) return component('empty-card', { message: 'Click an item above to add it to the focus.' });
     // The files a box's items are from, as a project's items can come from more than one.
-    const paths = new Map();
     const pathOf = (row) => (projects.find((p) => p.folder === row.folder && p.file === row.file) || {}).path;
-    focusEntries().forEach((entry) => {
-      const { folder, source } = entry.row;
-      if (!groups.has(folder)) groups.set(folder, []);
-      if (!paths.has(folder)) paths.set(folder, new Set());
-      titles.set(folder, source || parseFolder(folder).title);
-      if (pathOf(entry.row)) paths.get(folder).add(pathOf(entry.row));
-      groups.get(folder).push(focusRow(entry));
+    const boxes = groups.map(({ folder, entries, nest }) => {
+      const first = entries[0].row;
+      const paths = [...new Set(entries.map((entry) => pathOf(entry.row)).filter(Boolean))];
+      return planBox({
+        key: 'focus:' + folder,
+        suggested: false,
+        title: first.source || parseFolder(folder).title,
+        path: paths.join(', '),
+        count: entries.length,
+        items: entries.map((entry) => focusRow(entry, nest)).join(''),
+      });
     });
-    if (!groups.size) return component('empty-card', { message: 'Click an item above to add it to the focus.' });
-    const boxes = [...groups].map(([folder, items]) =>
-      planBox({ key: 'focus:' + folder, suggested: false, title: titles.get(folder), path: [...paths.get(folder)].join(', '), count: items.length, items: items.join('') })
-    );
     return component('card-stack', { items: boxes.join('') });
   }
 
@@ -122,14 +177,18 @@
   contentEl.addEventListener('click', (e) => {
     const toggle = e.target.closest('[data-collapse]');
     if (toggle) return toggleBox(toggle);
+    // A task comes and goes with its subtasks. One can still be added or removed on its own.
     const add = e.target.closest('[data-focus-add]');
     if (add) {
       const row = available[Number(add.dataset.focusAdd)];
-      focus.push({ folder: row.folder, file: row.file, milestone: row.milestone, text: row.editText });
+      [row, ...descendants(row).filter((r) => r.available && !inFocus(r))].forEach((r) => focus.push(pick(r)));
     } else {
       const remove = e.target.closest('[data-focus-remove]');
       if (!remove) return;
-      focus.splice(Number(remove.dataset.focusRemove), 1);
+      const entry = focus[Number(remove.dataset.focusRemove)];
+      const row = allRows().find((r) => sameRow(entry, r));
+      const going = row ? [row, ...descendants(row)] : [];
+      focus = focus.filter((f) => f !== entry && !going.some((r) => sameRow(f, r)));
     }
     saveFocus();
     render();
@@ -140,7 +199,9 @@
     const error = e.target.querySelector('.form-error');
     error.hidden = true;
     try {
-      const result = await postJson('api/weekly-focus', { items: focusEntries().map(({ row }) => ({ folder: row.folder, text: row.editText })) });
+      // In the order shown, each with how many of its focused ancestors it sits under.
+      const items = focusGroups().flatMap(({ entries, nest }) => entries.map(({ row }) => ({ folder: row.folder, text: row.editText, depth: Number(nest(row).depth) })));
+      const result = await postJson('api/weekly-focus', { items });
       if (!result.ok) return showFormError(error, result.error || 'Could not save the focus.');
       focus = [];
       saveFocus();

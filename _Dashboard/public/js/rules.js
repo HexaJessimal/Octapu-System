@@ -37,6 +37,20 @@
   // Both "**Label**: value" and "**Label:** value" are used in the files.
   const SECTION_REVIEWED = /^\s*\*\*\s*Date Reviewed\s*(?:\*\*\s*:|:\s*\*\*)\s*(.*?)\s*$/i;
   const SECTION_FLAG = /^\s*\*\*\s*Flagged for Review\s*(?:\*\*\s*:|:\s*\*\*)\s*(.*?)\s*$/i;
+  // A `##` section marked as a task list: its checkbox rows count as tasks, and tentacles and
+  // Ongoing projects show it on their Overview.
+  const SECTION_TASK_LIST = /^\s*\*\*\s*Task List\s*(?:\*\*\s*:|:\s*\*\*)\s*(.*?)\s*$/i;
+  const SECTION_META = [SECTION_REVIEWED, SECTION_FLAG, SECTION_TASK_LIST];
+
+  // Whether the `##` heading at 0-based `heading` in `lines` is marked as a task list. Its
+  // review and task list lines come straight after it, in any order.
+  function isTaskListSection(lines, heading) {
+    for (let i = heading + 1; i < lines.length && SECTION_META.some((rule) => rule.test(lines[i])); i++) {
+      const mark = lines[i].match(SECTION_TASK_LIST);
+      if (mark) return /^yes$/i.test(mark[1]);
+    }
+    return false;
+  }
 
   // ---------- the Task Archive ----------
 
@@ -191,6 +205,8 @@
     isCancelled,
     SECTION_REVIEWED,
     SECTION_FLAG,
+    SECTION_TASK_LIST,
+    isTaskListSection,
     ARCHIVE_MARKER,
     archiveMarker,
     timeframeEntries,

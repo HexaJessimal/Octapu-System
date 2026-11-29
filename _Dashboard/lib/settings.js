@@ -8,12 +8,11 @@ const {
   newOptionsCsv, newStatusCsv, leaderTag, appendTentacleCsv, STATUS_TYPES, editStatusCsv,
   editLeaderCsv, editEntityCsv, isUsableDateFormat, updateOptionsCsv, cleanName, themeStylesheet,
 } = require('../todos');
-const { isReservedTitle } = require('../document-edits');
 const { DASHBOARD_DIR, ROOT_DIR, ENTITIES_FILE, readText, disk, currentRoot, at, entityDirError, parseEntityRows, readIfExists, existsNow } = require('./context');
 const { waitingRenames } = require('./renames');
 const {
   DEFAULT_ROUNDUP_DAYS, DEFAULT_COLOURS_FILE, SETUP_DATE_FORMATS, setupFiles, FALLBACK_PROJECT_DIRS,
-  FALLBACK_TASK_LISTS, projectDirError, splitList, readTentacles, readLeaders, SWITCH_OPTIONS,
+  projectDirError, splitList, readTentacles, readLeaders, SWITCH_OPTIONS,
   SWITCH_VALUES, CHOICE_OPTIONS, writeFileSafely, editLabelFile, readChoice,
 } = require('./store');
 const { tentacleError, writeTentacleFile } = require('./documents');
@@ -97,8 +96,6 @@ async function saveOptions({ values }) {
   }
   const dirError = 'PROJECTS' in updates && splitList(updates.PROJECTS).map(projectDirError).find(Boolean);
   if (dirError) return { code: 400, body: { error: `PROJECTS: ${dirError}` } };
-  const reservedList = 'TASKLISTS' in updates && splitList(updates.TASKLISTS).find(isReservedTitle);
-  if (reservedList) return { code: 400, body: { error: `TASKLISTS: "${reservedList}" is already used for its own section.` } };
   await writeFileSafely(at().OPTIONS_FILE, updateOptionsCsv(text, updates));
   return { code: 200, body: { ok: true } };
 }
@@ -146,7 +143,7 @@ async function saveSetup(body) {
   await disk.mkdir(at().OPTIONS_DIR, { recursive: true });
   const isMissing = (file) => missing.includes(`${path.basename(at().OPTIONS_DIR)}/${path.basename(file)}`);
   if (isMissing(at().OPTIONS_FILE)) {
-    const text = newOptionsCsv({ dateFormat: body.dateFormat, roundup: DEFAULT_ROUNDUP_DAYS, projects: FALLBACK_PROJECT_DIRS, taskLists: FALLBACK_TASK_LISTS });
+    const text = newOptionsCsv({ dateFormat: body.dateFormat, roundup: DEFAULT_ROUNDUP_DAYS, projects: FALLBACK_PROJECT_DIRS });
     await disk.writeFile(at().OPTIONS_FILE, text, 'utf8');
     await disk.mkdir(path.resolve(currentRoot(), FALLBACK_PROJECT_DIRS), { recursive: true });
   }

@@ -6,22 +6,22 @@ const path = require('path');
 const {
   parseHeader, createMatcher, taskBlockLines, findTodos, STORAGE_FORMAT, projectTitleError,
   parseTimeframes, LEADER_FIELD, OLD_LEADER_FIELD, parseColours,
-  renameColourRows,
+  renameColourRows, removeOptionRow,
 } = require('../todos');
 const {
   tentacleProblems, projectProblems, unknownMarkdown, hasDashboardStructure, applyFixes,
   milestoneTitles, ARCHIVE_FIELDS, parseNamedEntries, renameOldLeader, parseEntries, eventDateValue,
-  readOldEventDate, setInlineField,
+  readOldEventDate, setInlineField, markTaskLists,
 } = require('../document-edits');
 const { RENAMED, RENAMED_COLOURS, renamed, renameDir: renameDirIn } = require('./renames');
 const { logName, isLogOf } = require('../changes');
 const { readText, disk, currentRoot, at, readIfExists } = require('./context');
 const {
   TENTACLE_PREFIX, NETWORKING_PREFIX, NETWORKING, isValidEventValue, isNetworkingField, isArchived,
-  STATUS_PREFIX, listMarkdown, parseProjectDirs, readOptions, readTaskLists, listProjects,
+  STATUS_PREFIX, listMarkdown, parseProjectDirs, readOptions, listProjects,
   primaryFile, readProjectFile, projectTitle, namedFile, readStatuses, readTentacles, readLeaders,
   tentaclePlace, primaryTentacleFile, tentacleFiles, writeFileSafely, updateProjectFile, isFolder,
-  folderTentacle, fileTitle, editLabelFile, DEFAULT_COLOURS_FILE,
+  folderTentacle, fileTitle, editLabelFile, DEFAULT_COLOURS_FILE, splitList,
 } = require('./store');
 const { entryTaskLines } = require('./tasks');
 const { NOT_FOUND, eventFieldTarget } = require('./networking');
@@ -120,16 +120,16 @@ async function fixEvent(line, title) {
 // What's wrong with one of a project's files. An extra file is only held to the project
 // rules if it looks like it's meant to follow them. Otherwise it's left alone, as notes and
 // other documents belong in a project's folder too.
-function projectFileProblems(project, file, content, { tentacles, leaders, taskLists }) {
-  if (file !== primaryFile(project) && !hasDashboardStructure(content, taskLists)) return [];
-  return projectProblems(content, folderTentacle(project.name), tentacles, leaders, taskLists, project.ongoing ? 'Ongoing' : 'Milestone');
+function projectFileProblems(project, file, content, { tentacles, leaders }) {
+  if (file !== primaryFile(project) && !hasDashboardStructure(content)) return [];
+  return projectProblems(content, folderTentacle(project.name), tentacles, leaders, project.ongoing ? 'Ongoing' : 'Milestone');
 }
 
 // Every markdown file in a project folder that wouldn't work with the dashboard, any
 // directory named in Options.csv that can't be used, any markdown loose in one of those
 // directories, and how many of these were checked.
 async function incompatibleProjects() {
-  const [tentacles, leaders, projects, taskLists, statuses] = await Promise.all([readTentacles(), readLeaders(), listProjects(), readTaskLists(), readStatuses()]);
+  const [tentacles, leaders, projects, statuses] = await Promise.all([readTentacles(), readLeaders(), listProjects(), readStatuses()]);
   const rows = [];
   let checked = 0;
   for (const project of projects) {
@@ -138,8 +138,8 @@ async function incompatibleProjects() {
     for (const file of project.files) {
       checked++;
       const content = await readProjectFile(project, file);
-      const problems = projectFileProblems(project, file, content, { tentacles, leaders, taskLists });
-      problems.push(...strayStatusProblems(content, statuses, taskBlockLines(content, taskLists)));
+      const problems = projectFileProblems(project, file, content, { tentacles, leaders });
+      problems.push(...strayStatusProblems(content, statuses, taskBlockLines(content)));
       problems.push(...unknownTimeframeMilestones(content));
       // Without a file named after the project, its main file is only a guess, so the
       // main file's row offers the folder's files to choose from.
@@ -245,8 +245,38 @@ async function oldColourNames() {
   return RENAMED_COLOURS.filter(([from]) => names.has(from));
 }
 
+// The old TASKLISTS option named the ## headings that were task lists. Each is now marked
+// with **Task List**: Yes under its heading instead, so the option isn't read.
+const oldTaskLists = async () => {
+  const { TASKLISTS } = await readOptions();
+  return TASKLISTS === undefined ? null : splitList(TASKLISTS);
+};
+
+// Marks the headings TASKLISTS named in every project and tentacle file, then takes the
+// option out of Options.csv.
+async function convertTaskLists() {
+  const names = await oldTaskLists();
+  if (!names) return NOT_FOUND;
+  const tentacles = await readTentacles();
+  const files = [];
+  for (const project of await listProjects()) for (const file of project.files) files.push([project.folder, file]);
+  for (const tentacle of tentacles) {
+    const place = tentaclePlace(tentacles, tentacle.id);
+    if (place) for (const file of await tentacleFiles(place.dir)) files.push([TENTACLE_PREFIX + tentacle.id, file]);
+  }
+  for (const [folder, file] of files) await updateProjectFile(folder, file, (content) => markTaskLists(content, names));
+  await writeFileSafely(at().OPTIONS_FILE, removeOptionRow(await readText(at().OPTIONS_FILE), 'TASKLISTS'));
+  return { code: 200, body: { ok: true } };
+}
+
 async function incompatibleCoreFiles() {
   const rows = [];
+  const taskLists = await oldTaskLists();
+  if (taskLists) {
+    const named = taskLists.length ? ' (' + taskLists.join(', ') + ')' : '';
+    const text = `Options.csv still has TASKLISTS${named}, which is no longer used: a task list is now a ## heading with **Task List**: Yes under it. Until then those headings are plain Scratchpad blocks. Fix issues marks every heading it names in your project and tentacle files, then removes it from Options.csv`;
+    rows.push({ key: 'tasklists', name: 'TASKLISTS', file: 'Options.csv', directory: '_Options', href: 'options.html', problems: [{ text, kind: 'fixable' }] });
+  }
   const colours = await oldColourNames();
   if (colours.length) {
     const list = colours.map(([from, to]) => `${from} (now ${to})`).join(', ');
@@ -262,10 +292,11 @@ async function incompatibleCoreFiles() {
       : { text: `${rule.from} should be called ${rule.to}, as ${rule.why}. It isn't read under its old name`, kind: 'fixable' };
     rows.push({ key: rule.key, name: rule.from, file: rule.from, directory: renameLocation(rule), href: rule.href, problems: [problem] });
   }
-  return { checked: RENAMED.length + 1, rows };
+  return { checked: RENAMED.length + 2, rows };
 }
 
 async function fixCoreFile(key, file) {
+  if (key === 'tasklists') return file === 'Options.csv' ? convertTaskLists() : { code: 400, body: { error: 'Invalid request' } };
   if (key === 'colours') {
     if (file !== 'Colours.csv') return { code: 400, body: { error: 'Invalid request' } };
     const defaults = parseColours((await readIfExists(DEFAULT_COLOURS_FILE)) || '');
@@ -297,15 +328,15 @@ async function fixCoreFile(key, file) {
 }
 
 // What's wrong with one of a tentacle's files, by the same rule as projectFileProblems.
-function tentacleFileProblems(tentacle, files, file, content, taskLists) {
-  if (file !== primaryTentacleFile(tentacle, files) && !hasDashboardStructure(content, taskLists)) return [unknownMarkdown()];
-  return tentacleProblems(content, taskLists);
+function tentacleFileProblems(tentacle, files, file, content) {
+  if (file !== primaryTentacleFile(tentacle, files) && !hasDashboardStructure(content)) return [unknownMarkdown()];
+  return tentacleProblems(content);
 }
 
 // Every tentacle file that wouldn't work with the dashboard, any markdown loose in
 // the tentacles' folder, and how many of these were checked.
 async function incompatibleTentacles() {
-  const [tentacles, taskLists, statuses] = await Promise.all([readTentacles(), readTaskLists(), readStatuses()]);
+  const [tentacles, statuses] = await Promise.all([readTentacles(), readStatuses()]);
   const rows = [];
   let checked = tentacles.length;
   for (const tentacle of tentacles) {
@@ -324,15 +355,15 @@ async function incompatibleTentacles() {
     }
     const file = primaryTentacleFile(tentacle, files);
     const content = await readText(path.join(place.dir, file));
-    const problems = tentacleFileProblems(tentacle, files, file, content, taskLists);
-    problems.push(...strayStatusProblems(content, statuses, taskBlockLines(content, taskLists)));
+    const problems = tentacleFileProblems(tentacle, files, file, content);
+    problems.push(...strayStatusProblems(content, statuses, taskBlockLines(content)));
     if (file !== expected) problems.push({ text: `File is called "${file}", but Tentacles.csv expects "${expected}"`, kind: 'unexpected' });
     if (problems.length) rows.push({ id: tentacle.id, name: tentacle.name, file, problems });
     for (const extra of files.filter((f) => f !== file)) {
       checked++;
       const extraContent = await readText(path.join(place.dir, extra));
-      const found = tentacleFileProblems(tentacle, files, extra, extraContent, taskLists);
-      found.push(...strayStatusProblems(extraContent, statuses, taskBlockLines(extraContent, taskLists)));
+      const found = tentacleFileProblems(tentacle, files, extra, extraContent);
+      found.push(...strayStatusProblems(extraContent, statuses, taskBlockLines(extraContent)));
       if (found.length) rows.push({ id: tentacle.id, name: tentacle.name, file: extra, additional: true, problems: found });
     }
   }
@@ -348,7 +379,7 @@ async function incompatibleTentacles() {
 // `leader` is the leader chosen for the Leader field. Without one, a new Leader field is only
 // filled in when there's just one leader it could be.
 async function fixProject(folder, requested, main, leader) {
-  const [tentacles, leaders, taskLists] = await Promise.all([readTentacles(), readLeaders(), readTaskLists()]);
+  const [tentacles, leaders] = await Promise.all([readTentacles(), readLeaders()]);
   const findProject = async () => (await listProjects()).find((p) => p.folder === folder);
   let project = await findProject();
   if (!project) return NOT_FOUND;
@@ -369,12 +400,12 @@ async function fixProject(folder, requested, main, leader) {
     leader: leader || (leaders.length === 1 ? leaders[0].id : ''),
     projectType: project.ongoing ? 'Ongoing' : 'Milestone',
   };
-  return updateProjectFile(folder, file, (content) => applyFixes(content, projectFileProblems(project, file, content, { tentacles, leaders, taskLists }), details));
+  return updateProjectFile(folder, file, (content) => applyFixes(content, projectFileProblems(project, file, content, { tentacles, leaders }), details));
 }
 
 // Fix issues for a tentacle: creates its file if it has none, or fills in the one asked for.
 async function fixTentacle(id, requested) {
-  const [tentacles, taskLists] = await Promise.all([readTentacles(), readTaskLists()]);
+  const tentacles = await readTentacles();
   const place = tentaclePlace(tentacles, id);
   if (!place) return NOT_FOUND;
   const { tentacle, dir } = place;
@@ -384,7 +415,7 @@ async function fixTentacle(id, requested) {
     const file = requested || main;
     if (!files.includes(file)) return NOT_FOUND;
     return updateProjectFile(TENTACLE_PREFIX + id, file, (content) =>
-      applyFixes(content, tentacleFileProblems(tentacle, files, file, content, taskLists), { title: file === main ? tentacle.name : fileTitle(file), tentacle: '' })
+      applyFixes(content, tentacleFileProblems(tentacle, files, file, content), { title: file === main ? tentacle.name : fileTitle(file), tentacle: '' })
     );
   }
   const error = projectTitleError(tentacle.name, 'name');

@@ -30,9 +30,12 @@ const PROJECT = [
   '- [ ] DONE listed task',
 ].join('\n');
 
-test('taskBlockLines covers milestones and named task lists only', () => {
-  assert.deepEqual([...todos.taskBlockLines(PROJECT, [])].sort((a, b) => a - b), [10, 11]);
-  assert.deepEqual([...todos.taskBlockLines(PROJECT, ['shopping'])].sort((a, b) => a - b), [10, 11, 14]);
+test('taskBlockLines covers milestones and marked task lists only', () => {
+  assert.deepEqual([...todos.taskBlockLines(PROJECT)].sort((a, b) => a - b), [10, 11]);
+  const marked = PROJECT.replace('## Shopping', '## Shopping\n**Date Reviewed**:\n**Task List**: Yes');
+  assert.deepEqual([...todos.taskBlockLines(marked)].sort((a, b) => a - b), [10, 11, 16]);
+  const unmarked = PROJECT.replace('## Shopping', '## Shopping\n**Task List**: No');
+  assert.deepEqual([...todos.taskBlockLines(unmarked)].sort((a, b) => a - b), [10, 11]);
 });
 
 test('scanLines without a scope sees every status', () => {
@@ -42,7 +45,7 @@ test('scanLines without a scope sees every status', () => {
 });
 
 test('scanLines with a scope reads a stray status as a plain checkbox', () => {
-  const scope = { allowed: (md) => todos.taskBlockLines(md, []) };
+  const scope = { allowed: (md) => todos.taskBlockLines(md) };
   const items = todos.scanLines(PROJECT, todos.createMatcher(STATUSES, scope));
   const stray = items.find((i) => i.line === 5);
   assert.equal(stray.status, null);

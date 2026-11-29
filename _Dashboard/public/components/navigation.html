@@ -41,7 +41,7 @@
 </template>
 
 <template name="todo-item">
-  <li class="todo{{#if ticked}} ticked{{/if}}{{#if tint}} tint tint-{{{tint}}}{{/if}}{{#if recur}} tint recur-{{{recur}}}{{/if}}"{{#if note}} title="{{note}}"{{/if}}>
+  <li class="todo{{#if ticked}} ticked{{/if}}{{#if tint}} tint tint-{{{tint}}}{{/if}}{{#if recur}} tint recur-{{{recur}}}{{/if}}{{#if row}} is-clickable{{/if}}"{{#if note}} title="{{note}}"{{/if}}{{#if row}} data-row="{{{row}}}"{{/if}}>
     <div class="todo-head">
       {{{checkbox}}}
       {{{control}}}

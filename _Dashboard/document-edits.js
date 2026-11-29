@@ -2,7 +2,7 @@
 // Each edit checks the text it replaces is still there, and returns null if it isn't.
 'use strict';
 
-const { CHECKBOX_ROW, MILESTONES_HEADING, MILESTONE_HEADING, SECTION_REVIEWED, SECTION_FLAG, ARCHIVE_MARKER, archiveMarker } = require('./public/js/rules');
+const { CHECKBOX_ROW, MILESTONES_HEADING, MILESTONE_HEADING, SECTION_REVIEWED, SECTION_FLAG, SECTION_TASK_LIST, ARCHIVE_MARKER, archiveMarker } = require('./public/js/rules');
 const { PLANNING_LINE, setPlanningDate, addPeriod, stripComments, titleIndex, findField, setHeaderField, editLine, insertLine, createMatcher, scanLines, parseHeader, moveToStatus, LEADER_FIELD, OLD_LEADER_FIELD, headerLines } = require('./todos');
 
 const HEADER_FIELD = /^\s*\*\*[^*]+\*\*\s*:/;
@@ -112,12 +112,14 @@ function setRowDate(markdown, line, status, text, kind, date, statuses) {
 // The review lines straight under the heading at 0-based `heading`: its date (or null), whether
 // it's flagged, each line's 1-based number, and `end`, the 0-based index after them.
 function sectionMeta(visible, heading) {
-  const meta = { reviewed: null, flagged: false, reviewedLine: null, flagLine: null, end: heading + 1 };
+  const meta = { reviewed: null, flagged: false, taskList: false, reviewedLine: null, flagLine: null, taskListLine: null, end: heading + 1 };
   for (let i = heading + 1; i < visible.length; i++) {
     const reviewed = visible[i].match(SECTION_REVIEWED);
     const flag = reviewed ? null : visible[i].match(SECTION_FLAG);
+    const list = reviewed || flag ? null : visible[i].match(SECTION_TASK_LIST);
     if (reviewed) Object.assign(meta, { reviewed: reviewed[1] || null, reviewedLine: i + 1 });
     else if (flag) Object.assign(meta, { flagged: /^yes$/i.test(flag[1]), flagLine: i + 1 });
+    else if (list) Object.assign(meta, { taskList: /^yes$/i.test(list[1]), taskListLine: i + 1 });
     else break;
     meta.end = i + 1;
   }
@@ -139,6 +141,43 @@ function setSectionFlag(markdown, line, title, on) {
   if (!on) return meta.flagLine ? removeLines(markdown, meta.flagLine, meta.flagLine) : markdown;
   if (meta.flagLine) return editLine(markdown, meta.flagLine, () => '**Flagged for Review**: Yes');
   return insertLine(markdown, meta.reviewedLine || line, [...(meta.reviewedLine ? [] : ['**Date Reviewed**:']), '**Flagged for Review**: Yes']);
+}
+
+// Marks a `##` block as a task list, or makes it a plain Scratchpad block again. Returns null
+// if the heading has changed. Notes is kept for its own section, so can't be one.
+function setSectionTaskList(markdown, line, title, on) {
+  const visible = stripComments(markdown);
+  if (!/^##\s/.test(visible[line - 1] || '') || !headingAt(visible, line, title) || (on && isReservedTitle(title))) return null;
+  const meta = sectionMeta(visible, line - 1);
+  if (!on) return meta.taskListLine ? removeLines(markdown, meta.taskListLine, meta.taskListLine) : markdown;
+  if (meta.taskListLine) return editLine(markdown, meta.taskListLine, () => '**Task List**: Yes');
+  return insertLine(markdown, meta.end, '**Task List**: Yes');
+}
+
+// Marks every `##` heading named in `names` as a task list, as the old TASKLISTS option did.
+function markTaskLists(markdown, names) {
+  return parseBlocks(markdown)
+    .filter((b) => b.title !== null && !b.taskList && !isReservedTitle(b.title) && isTaskList(names, b.title))
+    .reverse() // from the bottom up, so the lines above stay where they are
+    .reduce((out, b) => setSectionTaskList(out, b.line, b.title, true) || out, markdown);
+}
+
+// Takes out a `##` block: its heading and everything up to the next `#` or `##` heading.
+// Returns null if the heading has changed.
+function removeBlock(markdown, line, title) {
+  const visible = stripComments(markdown);
+  if (!/^##\s/.test(visible[line - 1] || '') || !headingAt(visible, line, title)) return null;
+  let end = visible.length;
+  for (let i = line; i < visible.length; i++) {
+    if (SECTION_HEADING.test(visible[i])) {
+      end = i;
+      break;
+    }
+  }
+  // Its blank lines go with it, so the next heading keeps the spacing above the block. At the
+  // end of the file, the blank line above it goes too.
+  const before = end === visible.length && line > 1 && isBlank(rawLines(markdown)[line - 2]) ? line - 1 : line;
+  return removeLines(markdown, before, end);
 }
 
 // A section reviewed today: its Date Reviewed set, and its flag taken away.
@@ -192,6 +231,7 @@ function parseBlocks(markdown) {
       body: firstText === -1 ? '' : lines.slice(firstText, lastText).join('\n'),
       reviewed: meta ? meta.reviewed : null,
       flagged: meta ? meta.flagged : false,
+      taskList: meta ? meta.taskList : false,
     };
   };
 
@@ -482,20 +522,15 @@ function renameOldLeader(markdown, lineNo) {
   return editLine(markdown, lineNo, (text) => text.replace(new RegExp(OLD_LEADER_FIELD, 'i'), LEADER_FIELD));
 }
 
-function missingTaskLists(visible, taskLists) {
-  return taskLists.filter((name) => !findSection(visible, taskListHeading(name))).map(missingSection);
-}
-
 // What keeps a tentacle's file from working with the dashboard.
 
-function tentacleProblems(markdown, taskLists) {
+function tentacleProblems(markdown) {
   const header = parseHeader(markdown, []);
-  const visible = stripComments(markdown);
   const problems = [];
   if (!header.title) problems.push(missingTitle());
   if (!header.createdLine) problems.push(missingField('Date Created'));
   if (!header.dates.reviewed.line) problems.push(missingField('Date Reviewed'));
-  return problems.concat(missingTaskLists(visible, taskLists));
+  return problems;
 }
 
 // A markdown file that doesn't look like part of the dashboard.
@@ -503,7 +538,7 @@ const unknownMarkdown = () => ({ text: 'Unknown markdown', kind: 'unexpected' })
 
 // True if a file uses any of the dashboard's fields or sections. "## Notes" alone doesn't
 // count, as plenty of other documents have one.
-function hasDashboardStructure(markdown, taskLists) {
+function hasDashboardStructure(markdown) {
   const header = parseHeader(markdown, []);
   const visible = stripComments(markdown);
   return Boolean(
@@ -515,14 +550,14 @@ function hasDashboardStructure(markdown, taskLists) {
       header.timeframe.line ||
       findField(visible, 'Project Type') ||
       findSection(visible, MILESTONES_HEADING) ||
-      taskLists.some((name) => findSection(visible, taskListHeading(name)))
+      visible.some((line, i) => /^##\s/.test(line) && sectionMeta(visible, i).taskList)
   );
 }
 
 // What keeps a project's file from working with the dashboard. Ongoing projects have task
-// lists in place of the planning fields and sections. `folderType` is the project's own
-// type, which a file without one of its own follows.
-function projectProblems(markdown, folderTentacle, tentacles, leaders, taskLists, folderType = 'Milestone') {
+// lists in place of the planning fields and sections, and needn't have any. `folderType` is
+// the project's own type, which a file without one of its own follows.
+function projectProblems(markdown, folderTentacle, tentacles, leaders, folderType = 'Milestone') {
   const header = parseHeader(markdown, tentacles);
   const visible = stripComments(markdown);
   const problems = [];
@@ -543,7 +578,7 @@ function projectProblems(markdown, folderTentacle, tentacles, leaders, taskLists
   if (!header.createdLine) problems.push(missingField('Date Created'));
   if (!header.dates.reviewed.line) problems.push(missingField('Date Reviewed'));
   if (!header.dates.closed.line) problems.push(missingField('Date Closed'));
-  if ((type ? type.known : folderType) === 'Ongoing') return problems.concat(missingTaskLists(visible, taskLists));
+  if ((type ? type.known : folderType) === 'Ongoing') return problems;
   if (!header.dependency.line) problems.push(missingField('Project Dependency'));
   if (!header.timeframe.line) problems.push(missingField('Active Timeframe'));
   if (!findSection(visible, MILESTONES_HEADING)) problems.push(missingSection('Milestones'));
@@ -603,18 +638,24 @@ function applyFixes(markdown, problems, { title, leader, projectType = 'Mileston
   return ordered.reduce(addBlock, out);
 }
 
-// Sets a project's type and renames its main heading to suit: "## Milestones" for a
-// Milestone project and "## <taskList>" for an Ongoing one. Returns null if the file already
-// has both headings, as renaming one would leave two the same.
-function setProjectType(markdown, type, taskList) {
+// Sets a project's type, turning ## Milestones into a "Tasks" task list for an Ongoing
+// project, or its first task list back into ## Milestones for a Milestone one. Returns null if
+// a Tasks heading is already in the way.
+function setProjectType(markdown, type) {
   const visible = stripComments(markdown);
   const milestones = findSection(visible, MILESTONES_HEADING);
-  const tasks = findSection(visible, taskListHeading(taskList));
-  if (milestones && tasks) return null;
+  const firstList = parseBlocks(markdown).find((b) => b.taskList);
 
   let out = markdown;
-  if (type === 'Ongoing' && milestones) out = editLine(out, milestones.start + 1, () => `## ${taskList}`);
-  if (type === 'Milestone' && tasks) out = editLine(out, tasks.start + 1, () => '## Milestones');
+  if (type === 'Ongoing' && milestones) {
+    if (findSection(visible, taskListHeading('Tasks'))) return null;
+    out = editLine(out, milestones.start + 1, () => '## Tasks');
+    out = insertLine(out, milestones.start + 1, '**Task List**: Yes');
+  }
+  if (type === 'Milestone' && !milestones && firstList) {
+    out = setSectionTaskList(out, firstList.line, firstList.title, false);
+    out = editLine(out, firstList.line, () => '## Milestones');
+  }
   if (findField(visible, 'Project Type')) return setHeaderField(out, 'Project Type', type);
   return insertLine(out, parseHeader(out, []).title ? lastHeaderLine(out) : null, `**Project Type:** ${type}`);
 }
@@ -685,7 +726,7 @@ function addTask(markdown, text, list, depth = 0) {
   }
   const row = `- [ ] ${text}`;
   const last = lastContentLine(raw, 1, raw.length);
-  const lines = [`## ${list}`, '', row];
+  const lines = [`## ${list}`, '**Task List**: Yes', '', row];
   return last ? insertLine(markdown, last, ['', ...lines]) : insertLine(markdown, null, lines);
 }
 
@@ -871,6 +912,33 @@ function rowExtent(visible, line) {
     last = i + 1;
   }
   return { first: line, last, own };
+}
+
+// The checkbox row a row is nested under, as a 1-based line, or null at the top level. It's
+// the nearest checkbox above that's indented less, without crossing a heading or text that
+// isn't indented.
+function parentRowLine(visible, line) {
+  const own = indentOf(visible[line - 1]);
+  if (!own) return null;
+  for (let i = line - 2; i >= 0; i--) {
+    const text = visible[i];
+    if (isBlank(text)) continue;
+    if (/^#{1,6}\s/.test(text)) return null;
+    if (CHECKBOX_ROW.test(text) && indentOf(text) < own) return i + 1;
+    if (!CHECKBOX_ROW.test(text) && !indentOf(text)) return null;
+  }
+  return null;
+}
+
+// How each row in `rows` is nested: its parent row's line and how deep it is, by line.
+function rowParents(markdown, rows) {
+  const visible = stripComments(markdown);
+  const depthOf = (line) => {
+    let depth = 0;
+    for (let up = parentRowLine(visible, line); up; up = parentRowLine(visible, up)) depth++;
+    return depth;
+  };
+  return new Map(rows.map((row) => [row.line, { parentLine: parentRowLine(visible, row.line), depth: depthOf(row.line) }]));
 }
 
 // Where a milestone's last line is, as a 0-based index of the line after it.
@@ -1117,6 +1185,19 @@ function parseFocus(body) {
   return entries;
 }
 
+// The Plan's focus as outline lines: each tentacle, its projects, then their items, with a
+// subtask (`depth`) indented under its parent. `outline` maps tentacle -> project -> items.
+function focusOutline(outline) {
+  const lines = [];
+  for (const [tentacle, owned] of outline) {
+    lines.push(`- ${tentacle}`);
+    for (const [project, items] of owned) {
+      lines.push(`    - ${project}:`, ...items.map(({ text, depth }) => `${'    '.repeat(2 + depth)}- ${text}`));
+    }
+  }
+  return lines;
+}
+
 // Logs a review under a `## date` heading, newest first. A second review on the same day
 // adds to that day's heading.
 function addReview(markdown, date, wins) {
@@ -1260,6 +1341,7 @@ module.exports = {
   finishMilestone,
   milestoneBody,
   milestoneRows,
+  rowParents,
   lastReviewDate,
   parseFocus,
   tentacleProblems,
@@ -1274,6 +1356,9 @@ module.exports = {
   reorderRow,
   sectionMeta,
   setSectionFlag,
+  setSectionTaskList,
+  markTaskLists,
+  removeBlock,
   markSectionReviewed,
   flaggedSections,
   milestoneTitles,
@@ -1300,6 +1385,7 @@ module.exports = {
   addTask,
   isTaskList,
   addReview,
+  focusOutline,
   REPORT_FIELDS,
   addReport,
   parseReports,

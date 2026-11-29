@@ -17,7 +17,7 @@ const {
   removeMilestone, moveRow, promoteRow, linkRowToBlock, insertRow, finishMilestone, milestoneBody,
   moveMilestone, setProjectType, setRowDate, advanceRecurring, indentRow, reorderRow,
   milestoneTitles, ARCHIVE_FIELDS, INCUBATOR_FIELDS, parseNamedEntries, addNamedEntry, addEntryMark,
-  removeNamedEntry, addTask, isTaskList, cancelRow, deleteRow, editText,
+  removeNamedEntry, addTask, isTaskList, cancelRow, deleteRow, editText, setSectionTaskList, removeBlock,
 } = require('../document-edits');
 const { isDateColumn, catalogFileName, catalogError, newCatalogCsv, parseCatalog, editCatalogCsv } = require('../catalogs');
 const { renamed } = require('./renames');
@@ -25,7 +25,7 @@ const { diffLines, isLogOf, parseLog, conflictOf } = require('../changes');
 const { readText, disk, at, isInside, readIfExists } = require('./context');
 const {
   ARCHIVE_FOLDER, INCUBATOR_FOLDER, TENTACLE_PREFIX, field, isArchived, STATUS_PREFIX,
-  readTaskLists, readProjectDirs, listDirectory, listProjects, primaryFile, readProjectFile,
+  readProjectDirs, listDirectory, listProjects, primaryFile, readProjectFile,
   splitTaskLists, projectTitle, projectName, readArchive, dependableArchive, dependencyKey,
   resolveDependencies, dependencyChoices, cleanDependencies, mainFirst, readStatuses, readTentacles, readLeaders,
   readArchiveMode, readSwitch, readRoundupDays, readDateFormat, tentaclePlace, primaryTentacleFile,
@@ -49,7 +49,7 @@ async function readProject(folder, requestedFile) {
   const { title, timeframe, leader, dates, dependency, flagged } = parseHeader(content, tentacles);
   const blocks = parseBlocks(content);
   const details = { folder, directory, ongoing, archived: isArchived(project), projectTypes: PROJECT_TYPES, file, files: project.files, content, statuses, todos, tentacles, leaders, dateFormat, title, timeframe, leader, dates, dependency, flagged };
-  if (ongoing) return Object.assign(details, splitTaskLists(blocks, await readTaskLists()), { dependencyOptions: [] });
+  if (ongoing) return Object.assign(details, splitTaskLists(blocks), { dependencyOptions: [] });
   const planned = projects.filter((p) => !p.ongoing);
   const archive = await dependableArchive();
   return Object.assign(details, {
@@ -117,7 +117,7 @@ async function readTentacle(id, tab, requestedFile) {
     tentacles,
     leaders,
     todos: scanLines(content, createMatcher(statuses, await taskScope())).map((t) => Object.assign(t, { folder: base.folder, file })),
-    ...splitTaskLists(blocks, await readTaskLists()),
+    ...splitTaskLists(blocks),
   });
 }
 
@@ -132,7 +132,7 @@ function tentacleError(name, id) {
 // Creates a new tentacle's markdown file. Throws EEXIST if it's already there.
 async function writeTentacleFile(dir, name) {
   const full = path.join(dir, `${name}.md`);
-  const content = newTentacleFile({ name, today: formatDate(new Date(), STORAGE_FORMAT), taskLists: await readTaskLists() });
+  const content = newTentacleFile({ name, today: formatDate(new Date(), STORAGE_FORMAT) });
   await disk.mkdir(dir, { recursive: true });
   await disk.writeFile(full, content, { encoding: 'utf8', flag: 'wx' });
   await recordCreated(full, content);
@@ -487,7 +487,6 @@ async function saveNewFile({ folder, name }) {
   if (error) return { code: 400, body: { error } };
 
   const today = formatDate(new Date(), STORAGE_FORMAT);
-  const taskLists = await readTaskLists();
   let dir;
   let files;
   let content;
@@ -496,7 +495,7 @@ async function saveNewFile({ folder, name }) {
     if (!place) return NOT_FOUND;
     dir = place.dir;
     files = await tentacleFiles(dir);
-    content = newTentacleFile({ name: title, today, taskLists });
+    content = newTentacleFile({ name: title, today });
   } else {
     const project = (await listProjects()).find((p) => p.folder === folder);
     if (!project) return NOT_FOUND;
@@ -510,7 +509,6 @@ async function saveNewFile({ folder, name }) {
       notes: '',
       today,
       projectType: project.ongoing ? 'Ongoing' : 'Milestone',
-      taskLists,
     }).content;
   }
   const file = `${title}.md`;
@@ -541,14 +539,13 @@ async function changeProjectType({ folder, type }) {
   const project = (await listProjects()).find((p) => p.folder === folder);
   if (!project) return NOT_FOUND;
   if (project.ongoing === (type === 'Ongoing')) return { code: 200, body: { ok: true } };
-  const [taskList] = await readTaskLists();
   let clash = false;
   const result = await updateProjectFile(folder, primaryFile(project), (content) => {
-    const updated = setProjectType(content, type, taskList);
+    const updated = setProjectType(content, type);
     clash = updated === null;
     return updated;
   });
-  if (clash) return { code: 409, body: { error: `This project has both a Milestones and a ${taskList} heading, so nothing was changed. Rename one of them first.` } };
+  if (clash) return { code: 409, body: { error: 'This project has both a Milestones and a Tasks heading, so nothing was changed. Rename one of them first.' } };
   return result;
 }
 
@@ -617,9 +614,7 @@ const RESERVED_ERROR = { code: 400, body: { error: 'That name is kept for anothe
 async function isReservedBlock(folder, title) {
   if (isReservedTitle(title)) return true;
   const page = pageOfFolder(folder);
-  if (page) return Boolean(page.section && page.section.test(title.trim()));
-  if (!isTaskList(await readTaskLists(), title)) return false;
-  return folder.startsWith(TENTACLE_PREFIX) || (await listProjects('ongoing')).some((p) => p.folder === folder);
+  return Boolean(page && page.section && page.section.test(title.trim()));
 }
 
 async function saveText({ folder, file, kind, line, from, to }) {
@@ -686,11 +681,17 @@ async function insertTask(body) {
   return result.code === 200 ? { code: 200, body: { ok: true, line } } : result;
 }
 
-async function saveNewTask(body) {
-  const list = (await readTaskLists()).find((name) => isTaskList([name], body.list));
-  if (!list) return { code: 400, body: { error: 'Invalid request' } };
-  return addNamed(body, body.text, (content, text) => addTask(content, text, list, body.depth || 0));
+// A task added to one of a file's task lists, found by its title.
+function saveNewTask(body) {
+  return addNamed(body, body.text, (content, text) => {
+    const list = parseBlocks(content).find((b) => b.taskList && isTaskList([body.list], b.title));
+    return list ? addTask(content, text, list.title, body.depth || 0) : null;
+  });
 }
+
+// A Scratchpad block made into a task list, or a task list back into a block.
+const saveBlockTaskList = ({ folder, file, line, title, on }) => updateProjectFile(folder, file, (content) => setSectionTaskList(content, line, title, on));
+const deleteBlock = ({ folder, file, line, title }) => updateProjectFile(folder, file, (content) => removeBlock(content, line, title));
 
 // The whole Project Dependency list, from the project page's picker. Empty clears it.
 async function saveDependency({ folder, file, dependencies }) {
@@ -804,7 +805,6 @@ async function makeProject(body, header = {}, milestones = []) {
 
   const spec = newProjectFiles({
     projectType: body.type,
-    taskLists: await readTaskLists(),
     tentacleId: body.tentacle,
     leaderTag: body.leader,
     title,
@@ -955,6 +955,8 @@ module.exports = {
   saveBlockBody,
   saveNewMilestone,
   deleteMilestone,
+  saveBlockTaskList,
+  deleteBlock,
   saveNewItem,
   indentTask,
   insertTask,

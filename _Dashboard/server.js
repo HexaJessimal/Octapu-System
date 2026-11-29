@@ -26,7 +26,7 @@ const {
   readIncubatorPage, saveIdea, archiveIdea, promoteIdea, saveNewFile, savePlanningDate,
   changeProjectType, changePriority, advanceRecurringTask, changeTentacle, changeLeader,
   saveTimeframe, changeTimeframe, saveText, saveRawFile, saveBlockBody, saveNewMilestone,
-  deleteMilestone, saveNewItem, indentTask, insertTask, reorderTask, saveNewBlock, saveNewTask, saveDependency,
+  deleteMilestone, saveBlockTaskList, deleteBlock, saveNewItem, indentTask, insertTask, reorderTask, saveNewBlock, saveNewTask, saveDependency,
   saveMilestoneOrder, changeRow, moveTask, promoteTask, linkTaskToBlock, finishWholeMilestone,
   promoteMilestone, saveDate, createProject, createCatalog, saveCatalogRow, readChangelog,
   readConflicts, settleConflict,
@@ -267,7 +267,7 @@ const isCompatibilityFix = ({ type, key, file, main, leader }) =>
   ['projects', 'tentacles', 'events', 'core'].includes(type) && typeof key === 'string' && [file, main, leader].every((v) => v === undefined || typeof v === 'string');
 const isHelpRead = ({ read }) => typeof read === 'boolean';
 const isFocusSubmit = ({ items }) =>
-  Array.isArray(items) && items.every((i) => i && typeof i.folder === 'string' && typeof i.text === 'string');
+  Array.isArray(items) && items.every((i) => i && typeof i.folder === 'string' && typeof i.text === 'string' && isDepth(i.depth));
 const isNamedInFile = (body) => inFile(body) && typeof body.name === 'string';
 const isIndex = (n) => Number.isInteger(n) && n >= 0;
 const isTimeframeChange = (body) =>
@@ -380,6 +380,8 @@ async function route(req, res) {
     if (url.pathname === '/api/catalogs' && req.method === 'POST') return handleEdit(req, res, isNewCatalog, createCatalog);
     if (url.pathname === '/api/catalog-row' && req.method === 'POST') return handleEdit(req, res, isCatalogRow, saveCatalogRow);
     if (url.pathname === '/api/milestone-remove' && req.method === 'POST') return handleEdit(req, res, isHeadingRemoval, deleteMilestone);
+    if (url.pathname === '/api/block-remove' && req.method === 'POST') return handleEdit(req, res, isHeadingRemoval, deleteBlock);
+    if (url.pathname === '/api/block-task-list' && req.method === 'POST') return handleEdit(req, res, isSectionFlag, saveBlockTaskList);
     if (url.pathname === '/api/milestone-done' && req.method === 'POST') return handleEdit(req, res, isHeadingRemoval, finishWholeMilestone);
     if (url.pathname === '/api/milestone-promote' && req.method === 'POST') return handleEdit(req, res, isHeadingRemoval, promoteMilestone);
     if (url.pathname === '/api/row-move' && req.method === 'POST') return handleEdit(req, res, isTaskMove, moveTask);

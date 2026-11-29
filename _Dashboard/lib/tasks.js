@@ -10,7 +10,7 @@ const { parseBlocks, milestoneRows, lastReviewDate, parseFocus, parseEntries } =
 const { readText, at, readIfExists } = require('./context');
 const {
   TENTACLE_PREFIX, NETWORKING_PREFIX, field, NETWORKING, isNetworkingField, isArchived,
-  readTaskLists, listProjects, readProjectFile, projectTitle, readStatuses, readTentacles,
+  listProjects, readProjectFile, projectTitle, readStatuses, readTentacles,
   readDateFormat, tentaclePlace, tentacleFiles, updateProjectFile, projectTentacleId,
   projectTentacleName, topTentacleName, networkingPage,
 } = require('./store');
@@ -18,8 +18,7 @@ const {
 // Where statuses count. In project and tentacle files: checkbox rows in milestones and task
 // lists. On Contacts and Events: checkbox rows in an entry's Tasks field.
 async function taskScope(strict = false) {
-  const taskLists = await readTaskLists();
-  return { allowed: (markdown) => taskBlockLines(markdown, taskLists), strict };
+  return { allowed: (markdown) => taskBlockLines(markdown), strict };
 }
 function entryTaskLines(markdown, page) {
   const visible = stripComments(markdown);

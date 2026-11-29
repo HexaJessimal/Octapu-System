@@ -26,19 +26,124 @@
   }
 
   // One card per block. Double-click a block's text, or its title unless it's reserved.
+  // Titled blocks start folded away unless flagged for review. Opening or closing one is
+  // remembered for that file in this browser, by the block's title.
+  const blockStateKey = (doc) => 'pms.blocks.' + (global.PMS_ENTITY || '') + doc.folder + '|' + doc.file;
+  function readBlockState(doc) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(blockStateKey(doc)));
+      return saved && typeof saved === 'object' ? saved : {};
+    } catch (_) {
+      return {};
+    }
+  }
+  function saveBlockState(card, open) {
+    const key = card.dataset.blockKey;
+    try {
+      const state = JSON.parse(localStorage.getItem(key)) || {};
+      state[card.dataset.blockTitle] = open;
+      localStorage.setItem(key, JSON.stringify(state));
+    } catch (_) {
+      /* storage unavailable: blocks just start folded again next time */
+    }
+  }
+
+  // The titles each file had when last drawn, so a block that's just been added or renamed
+  // opens rather than folding away as soon as it appears.
+  const drawnTitles = new Map();
+
   function renderScratchpad(doc) {
-    const blocks = doc.blocks.map((b) =>
-      component('scratch-block', Object.assign(b.title === null ? {} : sectionReview(doc, b.line, b.title, b.reviewed, b.flagged), {
+    const state = readBlockState(doc);
+    const docKey = blockStateKey(doc);
+    const before = drawnTitles.get(docKey);
+    drawnTitles.set(docKey, new Set(doc.blocks.map((b) => b.title)));
+    // A task list only shows on the Overview of tentacles and Ongoing projects.
+    const listable = Array.isArray(doc.taskLists);
+    const contents = [];
+    const blocks = doc.blocks.map((b, i) => {
+      if (b.title === null) {
+        return component('scratch-block', {
+          attrs: editing.attrs('body', b.line, b.body),
+          body: b.body ? md.render(b.body, renderOptions(doc, b.body.split('\n').map((_, k) => b.bodyLine + k))) : component('no-tasks', { message: 'Double-click to add text.' }),
+        });
+      }
+      const id = 'block-' + i;
+      const isNew = before && !before.has(b.title);
+      const open = b.title in state ? state[b.title] : b.flagged || isNew;
+      const title = md.inline(b.title);
+      contents.push(component('scratch-contents-item', { id, title, flagged: b.flagged }));
+      const target = { folder: doc.folder, file: doc.file, line: b.line, title: b.title };
+      return component('scratch-block', Object.assign(sectionReview(doc, b.line, b.title, b.reviewed, b.flagged), {
+        id,
+        key: docKey,
+        blockTitle: b.title,
+        collapsed: !open,
+        expanded: String(open),
         flagged: b.flagged,
-        title: b.title === null ? '' : component('scratch-title', { attrs: b.titleEditable ? editing.attrs('block', b.line, b.title) : '', title: md.inline(b.title) }),
+        title: component('scratch-title', { attrs: b.titleEditable ? editing.attrs('block', b.line, b.title) : '', title }),
+        makeList: listable && b.titleEditable ? component('block-list-button', Object.assign({ on: 'true', label: 'Make task list' }, target)) : '',
+        // Notes and other reserved sections stay, as the page relies on them.
+        remove: b.titleEditable ? component('block-remove', target) : '',
         attrs: editing.attrs('body', b.line, b.body),
         body: b.body
           ? md.render(b.body, renderOptions(doc, b.body.split('\n').map((_, k) => b.bodyLine + k)))
           : component('no-tasks', { message: 'Double-click to add text.' }),
-      }))
+      }));
+    });
+    return (
+      component('section-heading', { title: 'Scratchpad', after: addButton('block', 'Add a block') }) +
+      (contents.length ? component('scratch-contents', { items: contents.join('') }) : '') +
+      component('card-stack', { items: blocks.join('') })
     );
-    return component('section-heading', { title: 'Scratchpad', after: addButton('block', 'Add a block') }) + component('card-stack', { items: blocks.join('') });
   }
+
+  // Unfolds a block, as when a link or the contents jumps to it.
+  function showBlock(card) {
+    if (!card || !card.classList.contains('is-collapsed')) return;
+    card.classList.remove('is-collapsed');
+    const button = card.querySelector('[data-block-collapse]');
+    if (button) button.setAttribute('aria-expanded', 'true');
+    saveBlockState(card, true);
+  }
+
+  document.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-block-collapse]');
+    if (button) {
+      const card = button.closest('.scratch-block');
+      const open = card.classList.toggle('is-collapsed') === false;
+      button.setAttribute('aria-expanded', String(open));
+      saveBlockState(card, open);
+      return;
+    }
+    // A contents link opens its block and scrolls to it, leaving the address alone, as a #
+    // there names a heading to open on page load.
+    const link = e.target.closest('[data-block-link]');
+    if (link) {
+      e.preventDefault();
+      const card = document.getElementById(link.dataset.blockLink);
+      showBlock(card);
+      if (card) card.scrollIntoView({ block: 'start' });
+    }
+  });
+
+  // The minus on a block, and the task list buttons on blocks and Overview task lists.
+  document.addEventListener('click', async (e) => {
+    const remove = e.target.closest('[data-block-remove]');
+    const list = remove ? null : e.target.closest('[data-block-task-list]');
+    const button = remove || list;
+    if (!button) return;
+    const { folder, file, line, title } = button.dataset;
+    if (remove && !(await status.confirmDelete(title, 'Remove this block?', 'Remove'))) return;
+    const body = { folder, file, line: Number(line), title };
+    try {
+      const result = remove ? await global.PMS.postJson('api/block-remove', body) : await global.PMS.postJson('api/block-task-list', Object.assign(body, { on: list.dataset.on === 'true' }));
+      if (!result.ok) status.toast(result.error || 'Could not change that block.');
+      else if (list) status.toast(list.dataset.on === 'true' ? '"' + title + '" is now a task list on the Overview.' : '"' + title + '" is back on the Scratchpad.');
+    } catch (_) {
+      status.toast(global.PMS.UNREACHABLE);
+    }
+    status.refresh();
+  });
 
   // In the Raw view, each editable field gets its control on its own line. A file without
   // one of those lines has it shown under Date Created.
@@ -104,6 +209,7 @@
           index: i,
           name: list.name,
           add: addButton('task', 'Add to ' + list.name, { list: list.name }),
+          demote: component('block-list-button', { folder: doc.folder, file: doc.file, line: list.line, title: list.title, on: 'false', label: 'Move to Scratchpad' }),
           body: list.body ? component('doc-article', { body: md.render(list.body, options) }) : component('empty-text', { message: 'No tasks yet.' }),
         });
       })
@@ -245,5 +351,5 @@
     clearDropMarks();
   });
 
-  global.PMS.documentView = { sectionReview, goToLine, folderButton, addButton, renderOptions, renderScratchpad, fileTabs, renderRaw, headerOptions, progressMeter, taskRows, renderTaskLists, fact, titleSpan };
+  global.PMS.documentView = { sectionReview, goToLine, folderButton, addButton, renderOptions, renderScratchpad, showBlock, fileTabs, renderRaw, headerOptions, progressMeter, taskRows, renderTaskLists, fact, titleSpan };
 })(window);

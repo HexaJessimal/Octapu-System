@@ -8,7 +8,7 @@ const {
   parseStatuses, withDefaultStatuses, parseTentacles, parseLeaders, parseOptions, parseHeader,
   withAdvance, tentacleChain, AGENDA_GROUPS, dependencyEntries,
 } = require('../todos');
-const { isReservedTitle, ARCHIVE_FIELDS, parseNamedEntries, parseEventDate, isTaskList, milestoneTitles } = require('../document-edits');
+const { ARCHIVE_FIELDS, parseNamedEntries, parseEventDate, milestoneTitles } = require('../document-edits');
 const { isDateColumn, parseCatalogFileName, parseCatalog, nextCatalogNumber } = require('../catalogs');
 const { RENAMED } = require('./renames');
 const { diffLines, logName, appendToLog, isConflictCopy } = require('../changes');
@@ -88,7 +88,6 @@ const SETUP_DATE_FORMATS = ['DD.MM.YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-D
 const setupFiles = () => ['STATUS_FILE', 'TENTACLES_FILE', 'LEADERS_FILE', 'OPTIONS_FILE', 'COLOURS_FILE'].map((name) => at()[name]);
 const FALLBACK_DATE_FORMAT = 'YYYY-MM-DD'; // only used if Options.csv doesn't set DATEFORMAT
 const FALLBACK_PROJECT_DIRS = 'Projects'; // only used if Options.csv has no PROJECTS row
-const FALLBACK_TASK_LISTS = 'Tasks'; // only used if Options.csv has no TASKLISTS row
 // Folders the dashboard uses for something else, so they can't also hold projects.
 const RESERVED_DIRS = new Set(
   [DASHBOARD_DIR, ...['NETWORKING_DIR', 'CATALOGS_DIR', 'TIME_MANAGEMENT_DIR'].map((name) => dataPaths(ROOT_DIR)[name]), ...RENAMED.filter((rule) => rule.folder).flatMap((rule) => [rule.to, rule.from])].map((dir) => path.basename(dir).toLowerCase())
@@ -135,16 +134,6 @@ function parseProjectDirs(options) {
 const readOptions = () => readLabelFile(at().OPTIONS_FILE, parseOptions, {});
 const splitList = (value) => value.split(',').map((part) => part.trim()).filter(Boolean);
 
-// The headings that get a task list on tentacle and Ongoing project pages. Milestones
-// and Notes are kept for their own sections, so they can't be task lists.
-async function readTaskLists() {
-  const { TASKLISTS } = await readOptions();
-  const names = [];
-  for (const name of splitList(TASKLISTS === undefined ? FALLBACK_TASK_LISTS : TASKLISTS)) {
-    if (!isReservedTitle(name) && !isTaskList(names, name)) names.push(name);
-  }
-  return names;
-}
 const readProjectDirs = async () => parseProjectDirs(await readOptions()).filter((d) => !d.error);
 
 // The projects in one directory. A folder with no markdown in it holds something else, such
@@ -186,13 +175,12 @@ async function listProjects(type) {
 const primaryFile = (project) => pickPrimary(project.name, project.files);
 const readProjectFile = (project, file) => readText(path.join(project.fullPath, file));
 
-// One entry per task list, in the order of TASKLISTS, sent separately from the file's other
-// blocks. A list the file doesn't have yet comes back empty.
-function splitTaskLists(blocks, names) {
-  const found = names.map((name) => blocks.find((b) => b.title !== null && isTaskList([name], b.title)));
+// A tentacle's or Ongoing project's blocks marked **Task List**: Yes, in file order, sent
+// separately from the Scratchpad's other blocks.
+function splitTaskLists(blocks) {
   return {
-    blocks: blocks.filter((b) => !found.includes(b)),
-    taskLists: names.map((name, i) => Object.assign({ body: '', bodyLine: null }, found[i], { name })),
+    blocks: blocks.filter((b) => !b.taskList),
+    taskLists: blocks.filter((b) => b.taskList).map((b) => Object.assign({}, b, { name: b.title })),
   };
 }
 
@@ -333,8 +321,12 @@ const CHOICE_OPTIONS = {
 
 // The file's options in its order, then any switch or choice it doesn't have yet, where
 // saving adds it.
+// Options no longer used. They aren't shown on the Options page, and Compatibility's Core
+// files page offers to take them out of Options.csv.
+const RETIRED_OPTIONS = ['TASKLISTS'];
+
 async function readOptionsWithSwitches() {
-  const options = await readOptions();
+  const options = Object.fromEntries(Object.entries(await readOptions()).filter(([key]) => !RETIRED_OPTIONS.includes(key)));
   const defaults = Object.assign({}, SWITCH_OPTIONS, ...Object.entries(CHOICE_OPTIONS).map(([key, c]) => ({ [key]: c.fallback })));
   return Object.assign({}, options, ...Object.entries(defaults).filter(([key]) => !(key in options)).map(([key, value]) => ({ [key]: value })));
 }
@@ -609,7 +601,6 @@ module.exports = {
   SETUP_DATE_FORMATS,
   setupFiles,
   FALLBACK_PROJECT_DIRS,
-  FALLBACK_TASK_LISTS,
   isArchived,
   STATUS_PREFIX,
   listMarkdown,
@@ -617,7 +608,7 @@ module.exports = {
   parseProjectDirs,
   readOptions,
   splitList,
-  readTaskLists,
+  RETIRED_OPTIONS,
   readProjectDirs,
   listDirectory,
   listProjects,
