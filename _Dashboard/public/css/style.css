@@ -103,6 +103,11 @@ a:hover {
   margin: 0 auto;
   padding: 28px 16px 64px;
 }
+/* Table pages (Inventory and a catalog's list) use the whole width between the sidebars, so long
+   names don't push their tables into a scroll on smaller screens. */
+.wide-page .wrap {
+  max-width: none;
+}
 
 .topbar {
   display: flex;
@@ -1273,6 +1278,14 @@ summary.nav-link {
 .nav-children .nav-link {
   padding: 5px 10px;
   font-size: 0.9rem;
+}
+/* Links in the menu named in a colour of their own (rules.js INVENTORY_INKS, and projects). */
+.nav-link.ink {
+  color: var(--ink);
+}
+.nav-link.ink:hover,
+.nav-link.ink[aria-current='page'] {
+  color: color-mix(in srgb, var(--ink), var(--text) 30%);
 }
 /* Tentacles in the menu, coloured by level like their tabs (the org-level classes). */
 .nav-link.nav-tentacle {
@@ -3487,6 +3500,43 @@ a.home-stat:hover {
 }
 /* ---------- inventory ---------- */
 
+/* Each kind of ID has a colour, wherever it's written and in the menu: tentacles, suppliers,
+   products (as projects), materials, recipes and transactions. */
+.ink-tentacle {
+  --ink: var(--tentacle);
+}
+.ink-supplier {
+  --ink: var(--pending);
+}
+.ink-project {
+  --ink: var(--project);
+}
+.ink-material {
+  --ink: var(--caution);
+}
+.ink-recipe {
+  --ink: var(--alert);
+}
+.ink-transaction {
+  --ink: var(--accent);
+}
+.inventory-id.ink,
+.inventory-ref-id.ink {
+  color: var(--ink);
+}
+a.inventory-ref-id,
+a.inventory-tentacle {
+  text-decoration: none;
+}
+a.inventory-ref-id:hover,
+a.inventory-tentacle:hover {
+  text-decoration: underline;
+}
+/* The row a link from another Inventory page points at. */
+.label-table tr.is-target td {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
 .inventory-note {
   margin: 0 0 12px;
   font-size: 0.85rem;
@@ -3504,6 +3554,9 @@ a.home-stat:hover {
 .inventory-figure.is-incomplete {
   color: var(--caution);
 }
+.label-table .inventory-figure.is-loss {
+  color: var(--alert);
+}
 .inventory-id {
   white-space: nowrap;
 }
@@ -3515,8 +3568,42 @@ a.home-stat:hover {
 .label-table tr.is-group-line td {
   border-top-color: transparent;
 }
-.inventory-ref {
+/* A transaction with several lines: one total row that opens to show its lines, which are
+   shaded and set back so the total reads as their heading. */
+.label-table tr.inventory-total-row {
+  cursor: pointer;
+}
+.label-table tr.inventory-total-row:hover td {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.label-table tr.inventory-total-row.is-expanded td {
+  font-weight: 600;
+}
+/* The arrow sits in the gap before the ID, so IDs line up with single-line transactions'. */
+.inventory-total-toggle {
+  display: inline-block;
+  width: 1.1em;
+  margin-left: -1.1em;
+  color: var(--text-soft);
+}
+.inventory-total-more {
+  color: var(--text-soft);
+  font-size: 0.85em;
+  font-weight: 400;
+}
+/* How many items a recipe has, after its product. */
+.inventory-total-count {
+  margin-left: 6px;
   white-space: nowrap;
+}
+.label-table tr.inventory-total-line td {
+  background: color-mix(in srgb, var(--text) 2.5%, transparent);
+  color: var(--text-soft);
+}
+/* The name beside an ID wraps, so a long one doesn't widen the table; the ID itself has no spaces. */
+.inventory-ref {
+  display: inline-block;
+  min-width: 10ch;
 }
 .inventory-ref-name {
   color: var(--text-soft);
@@ -3528,6 +3615,16 @@ a.home-stat:hover {
 }
 .inventory-money.is-out {
   color: var(--alert);
+}
+/* Money in on a transaction, so it reads as clearly as money out. */
+.inventory-money.is-in {
+  color: var(--complete);
+}
+/* A profit's share of the sale price, quieter than the profit itself. */
+.inventory-margin {
+  margin-left: 2px;
+  font-size: 0.8em;
+  opacity: 0.7;
 }
 .inventory-money.is-health {
   color: var(--complete);
@@ -3587,29 +3684,160 @@ a.home-stat:hover {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-/* Tentacles are indented by level, in their level's colour, as in the menu. */
+/* A heading that sorts is a button that looks like the heading, with an arrow: faint until
+   it's the sort in use, then in the accent colour. */
+.inventory-head {
+  vertical-align: top;
+}
+.inventory-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.inventory-sort:hover {
+  color: var(--text);
+}
+.inventory-sort-arrow {
+  font-size: 0.9rem;
+  letter-spacing: 0;
+  opacity: 0.45;
+}
+.inventory-sort.is-active {
+  color: var(--text);
+}
+.inventory-sort.is-active .inventory-sort-arrow {
+  color: var(--accent);
+  opacity: 1;
+}
+.inventory-search {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 110px;
+  height: 28px;
+  margin-top: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--surface-raised);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font: inherit;
+  font-size: 0.82rem;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text);
+}
+.inventory-search:hover,
+.inventory-search:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+/* The Transactions toggles: on is outlined, off is faded and struck through, like the chart legend. */
+.inventory-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0 0 12px;
+}
+.inventory-toggle-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.inventory-toggle {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--text);
+  cursor: pointer;
+}
+.inventory-toggle:hover {
+  border-color: var(--accent);
+}
+.inventory-toggle.is-off {
+  border-color: var(--surface-raised);
+  background: none;
+  color: var(--text-soft);
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+.inventory-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 0.85rem;
+}
+.inventory-range {
+  margin-right: auto;
+  color: var(--text-soft);
+}
+.inventory-pager-button {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--surface-raised);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.inventory-pager-button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.inventory-pager-button.is-current {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  cursor: default;
+}
+.inventory-pager-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.inventory-pager-gap {
+  color: var(--text-soft);
+}
+/* Tentacles are indented by level and written in the tentacle colour (a tentacle missing from
+   Tentacles.csv keeps its level colour). */
 .inventory-tentacle {
   display: inline-block;
   padding-left: calc(var(--level-depth, 0) * 18px);
-  color: var(--level);
+  color: var(--ink, var(--level));
   font-weight: 560;
 }
 /* Financial health over time, under the Money totals: the overall line solid and a little
-   thicker, each tentacle's own a thin dotted line. */
+   thicker, and a thinner line for each tentacle. */
 .inventory-health {
   margin-top: 18px;
 }
 .inventory-health-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 18px;
+  align-items: center;
+  gap: 6px 18px;
 }
 .inventory-health-head h3 {
   margin: 0;
   font-size: 0.9rem;
   font-weight: 600;
+}
+/* The zoom chips sit beside the title, the legend to their right. */
+.inventory-health-zoom {
+  margin: 0 auto 0 0;
 }
 .inventory-health-head .chart-legend {
   margin-top: 0;
@@ -3617,9 +3845,45 @@ a.home-stat:hover {
 .inventory-health-line.is-overall {
   stroke-width: 2.5;
 }
-.inventory-health-line.is-dotted {
+/* The trend over the months shown: straight, faint and behind the other lines. */
+.inventory-health-line.is-trend {
+  stroke-width: 2;
+  opacity: 0.45;
+}
+.chart-key-line.inventory-health-key.is-trend {
+  opacity: 0.6;
+}
+/* A tentacle's line by its level: top level thin and solid, the next dashed, the next dotted.
+   Deeper tentacles are added into their third-level ancestor's line. */
+.inventory-health-line.is-level-0 {
+  stroke-width: 1.5;
+}
+.inventory-health-line.is-level-1 {
+  stroke-width: 1.5;
+  stroke-dasharray: 6 5;
+  stroke-linecap: butt;
+}
+.inventory-health-line.is-level-2 {
   stroke-width: 2;
   stroke-dasharray: 0 5;
+}
+/* A line's legend entry is a button that turns it on or off; an off line's entry is faded and struck through. */
+.inventory-health-toggle {
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.inventory-health-toggle:hover {
+  color: var(--text);
+}
+.inventory-health-toggle.is-off {
+  opacity: 0.45;
+  text-decoration: line-through;
 }
 /* Each month's money in and out, faded so the lines in front stay easy to read. */
 .inventory-health-bar,
@@ -3634,11 +3898,17 @@ a.home-stat:hover {
 .chart-key-line.inventory-health-key.is-overall {
   height: 3px;
 }
-.chart-key-line.inventory-health-key.is-dotted {
+.chart-key-line.inventory-health-key.is-level-0 {
+  height: 1.5px;
+}
+.chart-key-line.inventory-health-key:is(.is-level-1, .is-level-2) {
   height: 0;
-  border-top: 2px dotted var(--series);
+  border-top: 2px dashed var(--series);
   border-radius: 0;
   background: none;
+}
+.chart-key-line.inventory-health-key.is-level-2 {
+  border-top-style: dotted;
 }
 
 .row-remove {

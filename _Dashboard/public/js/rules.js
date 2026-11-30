@@ -204,8 +204,54 @@
     return (n < 0 && Math.abs(n) >= (unit ? 0.0005 : 0.005) ? '−' : '') + '£' + text;
   }
 
+  // The colour each kind of Inventory ID is written in, everywhere it shows and in the menu:
+  // classes setting `--ink` in style.css.
+  const INVENTORY_INKS = {
+    tentacle: 'ink ink-tentacle',
+    suppliers: 'ink ink-supplier',
+    products: 'ink ink-project',
+    materials: 'ink ink-material',
+    recipes: 'ink ink-recipe',
+    transactions: 'ink ink-transaction',
+  };
+
   // A quantity without trailing zeros: 20, 1.5, -3.
   const formatQuantity = (n) => (n === null || n === undefined || !Number.isFinite(n) ? '' : String(Number(n.toFixed(3))).replace('-', '−'));
+
+  // What an Inventory table page shows. `rows` are `{ index, id, date, key }`: the place in the
+  // file, the ID, Date Added (YYYY-MM-DD) and the value of the sorted column. Lines that `keep`
+  // turns down are left out, the rest are grouped by ID (each row on its own unless `grouped`),
+  // and the groups are sorted by their first line's `key` (blank ones last, ties newest first,
+  // then by ID, or oldest first when `oldestTies`) and cut into pages of `pageSize`.
+  function inventoryView(rows, { grouped, keep = () => true, dir = 'desc', oldestTies = false, page = 1, pageSize = 50 }) {
+    const groupsOf = (list) => {
+      const byId = new Map();
+      list.forEach((row, n) => {
+        const name = grouped ? String(row.id || '').trim().toLowerCase() : n;
+        if (!byId.has(name)) byId.set(name, []);
+        byId.get(name).push(row);
+      });
+      return [...byId.values()];
+    };
+    const byId = (a, b) => String(b[0].id || '').localeCompare(String(a[0].id || ''), 'en', { numeric: true, sensitivity: 'base' });
+    const newest = (a, b) => String(b[0].date || '').localeCompare(String(a[0].date || '')) || byId(a, b);
+    const tie = (a, b) => (oldestTies ? -newest(a, b) : newest(a, b));
+    const groups = groupsOf(rows.filter(keep)).sort((a, b) => {
+      const [x, y] = [String(a[0].key || '').trim(), String(b[0].key || '').trim()];
+      if (!x || !y) return !x - !y || tie(a, b);
+      return (dir === 'asc' ? 1 : -1) * x.localeCompare(y, 'en', { numeric: true, sensitivity: 'base' }) || tie(a, b);
+    });
+    const pages = Math.max(1, Math.ceil(groups.length / pageSize));
+    const shown = Math.min(Math.max(1, page), pages);
+    return {
+      groups: groups.slice((shown - 1) * pageSize, shown * pageSize),
+      shown: groups.length,
+      total: groupsOf(rows).length,
+      page: shown,
+      pages,
+      first: groups.length ? (shown - 1) * pageSize + 1 : 0,
+    };
+  }
 
   return {
     CHECKBOX_ROW,
@@ -231,5 +277,7 @@
     parseMilestones,
     formatMoney,
     formatQuantity,
+    INVENTORY_INKS,
+    inventoryView,
   };
 });

@@ -6,16 +6,17 @@
 <!-- A worked-out column's heading: greyed, as it can't be edited. -->
 <template name="inventory-figure-head"><th scope="col" class="inventory-figure">{{label}}</th></template>
 
-<template name="inventory-figure"><td class="inventory-figure{{#if incomplete}} is-incomplete{{/if}}"{{#if title}} title="{{title}}"{{/if}}>{{text}}</td></template>
+<template name="inventory-figure"><td class="inventory-figure{{#if incomplete}} is-incomplete{{/if}}{{#if loss}} is-loss{{/if}}"{{#if title}} title="{{title}}"{{/if}}>{{text}}{{#if margin}} <span class="inventory-margin">{{margin}}</span>{{/if}}</td></template>
 
-<template name="inventory-id"><strong class="inventory-id">{{id}}</strong></template>
+<!-- An ID in its table's colour (`ink`: ink ink-project, ink ink-material, ...). -->
+<template name="inventory-id"><strong class="inventory-id{{#if ink}} {{{ink}}}{{/if}}">{{id}}</strong></template>
 
 <!-- An ID from another table, with that row's name beside it. -->
-<template name="inventory-ref"><span class="inventory-ref"{{#if title}} title="{{title}}"{{/if}}>{{id}}{{#if name}} <span class="inventory-ref-name">{{name}}</span>{{/if}}</span></template>
+<template name="inventory-ref"><span class="inventory-ref"{{#if title}} title="{{title}}"{{/if}}>{{#if href}}<a class="inventory-ref-id{{#if ink}} {{{ink}}}{{/if}}" href="{{href}}">{{id}}</a>{{else}}<span class="inventory-ref-id{{#if ink}} {{{ink}}}{{/if}}">{{id}}</span>{{/if}}{{#if name}} <span class="inventory-ref-name">{{name}}</span>{{/if}}</span></template>
 
 <template name="inventory-link"><a class="md-link" href="{{href}}" target="_blank" rel="noopener">{{label}}</a></template>
 
-<template name="inventory-money"><span class="inventory-money{{#if out}} is-out{{/if}}{{#if health}} is-health{{/if}}">{{text}}</span></template>
+<template name="inventory-money"><span class="inventory-money{{#if out}} is-out{{/if}}{{#if in}} is-in{{/if}}{{#if health}} is-health{{/if}}">{{text}}</span></template>
 
 <template name="inventory-status"><span class="inventory-status is-{{{state}}}">{{text}}</span></template>
 
@@ -23,9 +24,16 @@
 <template name="inventory-actions">
   <td class="label-actions inventory-actions">
     {{#if addLine}}<button type="button" class="add-button" data-add-line title="Add a line to {{id}}" aria-label="Add a line to {{id}}"></button>{{/if}}
-    <button type="button" class="row-remove" data-remove title="Delete this {{noun}}" aria-label="Delete {{id}}"></button>
+    <button type="button" class="row-remove" {{#if group}}data-remove-group{{else}}data-remove{{/if}} title="Delete this {{noun}}" aria-label="Delete {{id}}"></button>
   </td>
 </template>
+
+<!-- A transaction's total row: its ID with an arrow saying whether its lines are showing. -->
+<template name="inventory-total-id"><span class="inventory-total-toggle" aria-hidden="true">{{#if expanded}}▾{{else}}▸{{/if}}</span><strong class="inventory-id{{#if ink}} {{{ink}}}{{/if}}">{{id}}</strong></template>
+
+<template name="inventory-total-count"><span class="inventory-total-more inventory-total-count">{{text}}</span></template>
+
+<template name="inventory-total-note">{{#if note}}{{note}} {{/if}}<span class="inventory-total-more">{{text}}</span></template>
 
 <!-- A new row being typed in. A new line's ID is its group's, so it isn't a field. -->
 <template name="inventory-new-row"><tr class="catalog-new-row">{{{cells}}}<td></td></tr></template>
@@ -44,6 +52,38 @@
 </template>
 
 <template name="inventory-linked-field"><label class="inventory-linked-field"><span>{{label}}</span>{{{field}}}</label></template>
+
+<!-- ---------- Sorting, filters, search and pages ---------- -->
+
+<!-- A heading that sorts (a button with an arrow) and/or has a search box under its name. -->
+<template name="inventory-head-control">
+  <th scope="col" class="inventory-head"{{#if sorts}} aria-sort="{{{ariaSort}}}"{{/if}}>
+    {{#if sorts}}<button type="button" class="inventory-sort{{#if active}} is-active{{/if}}" data-sort="{{label}}" title="{{sortTitle}}">{{label}}<span class="inventory-sort-arrow" aria-hidden="true">{{arrow}}</span></button>{{else}}<span>{{label}}</span>{{/if}}
+    {{#if searchable}}<input type="search" class="inventory-search" data-search="{{label}}" value="{{value}}" placeholder="Search" aria-label="Search by {{label}}" autocomplete="off">{{/if}}
+  </th>
+</template>
+
+<!-- The Transactions toggles: each kind of line on or off. -->
+<template name="inventory-toggles"><div class="inventory-toggles" role="group" aria-label="Show lines">{{{groups}}}</div></template>
+
+<template name="inventory-toggle-group"><div class="inventory-toggle-group">{{{buttons}}}</div></template>
+
+<template name="inventory-toggle"><button type="button" class="inventory-toggle{{#if off}} is-off{{/if}}" data-toggle-kind="{{{key}}}" aria-pressed="{{#if off}}false{{else}}true{{/if}}" title="{{#if off}}Show{{else}}Hide{{/if}} {{label}}">{{label}}</button></template>
+
+<template name="inventory-pager-slot"><nav class="inventory-pager-slot" data-pager aria-label="Pages"></nav></template>
+
+<template name="inventory-pager">
+  <div class="inventory-pager">
+    <span class="inventory-range">{{range}}</span>
+    <button type="button" class="inventory-pager-button"{{#if previous}} data-page="{{{previous}}}"{{else}} disabled{{/if}}>Previous</button>
+    {{{links}}}
+    <button type="button" class="inventory-pager-button"{{#if next}} data-page="{{{next}}}"{{else}} disabled{{/if}}>Next</button>
+  </div>
+</template>
+
+<template name="inventory-pager-page"><button type="button" class="inventory-pager-button{{#if current}} is-current{{/if}}" data-page="{{{page}}}"{{#if current}} aria-current="page"{{/if}}>{{label}}</button></template>
+
+<template name="inventory-pager-gap"><span class="inventory-pager-gap" aria-hidden="true">…</span></template>
 
 <!-- ---------- Overview ---------- -->
 
@@ -79,13 +119,14 @@
 
 <template name="inventory-cell"><td{{#if className}} class="{{{className}}}"{{/if}}{{#if title}} title="{{title}}"{{/if}}>{{{content}}}</td></template>
 
-<template name="inventory-tentacle-name"><span class="inventory-tentacle" style="--level-depth:{{{level}}}">{{name}}</span>{{#if unknown}} <span class="label-default">(not in Tentacles.csv)</span>{{/if}}</template>
+<template name="inventory-tentacle-name">{{#if href}}<a class="inventory-tentacle ink ink-tentacle" href="{{href}}" style="--level-depth:{{{level}}}">{{name}}</a>{{else}}<span class="inventory-tentacle" style="--level-depth:{{{level}}}">{{name}}</span>{{/if}}{{#if unknown}} <span class="label-default">(not in Tentacles.csv)</span>{{/if}}</template>
 
 <!-- Financial health over time, in the Money card. Its axes, crosshair, hover bands and tooltip
      reuse the Reports page's chart-* templates. -->
 <template name="inventory-health-chart">
   <header class="inventory-health-head">
     <h3>Financial health over time</h3>
+    <div class="chips inventory-health-zoom" role="group" aria-label="Months shown">{{{zooms}}}</div>
     <div class="chart-legend">{{{legend}}}</div>
   </header>
   <div class="chart" data-chart>
@@ -94,14 +135,19 @@
   </div>
 </template>
 
-<!-- Overall health is a solid line, each tentacle's own a thin dotted one. -->
-<template name="inventory-health-line"><path class="chart-line inventory-health-line{{#if overall}} is-overall{{else}} is-dotted{{/if}}" style="--series:{{{colour}}}" d="{{{d}}}"></path></template>
+<!-- How many months the chart shows, as on the Timeline. -->
+<template name="inventory-health-zoom"><button type="button" class="chip" data-health-zoom="{{{months}}}" aria-pressed="{{{pressed}}}">{{{months}}} months</button></template>
+
+<!-- Overall health is a thicker solid line; a tentacle's is thin and solid, dashed or dotted by its
+     level; the trend is a faint straight line. `style` is is-overall, is-level-N or is-trend. -->
+<template name="inventory-health-line"><path class="chart-line inventory-health-line {{{style}}}" style="--series:{{{colour}}}" d="{{{d}}}"></path></template>
 
 <template name="inventory-health-dot"><circle class="chart-dot" style="--series:{{{colour}}}" cx="{{{x}}}" cy="{{{y}}}" r="{{{r}}}"></circle></template>
 
-<template name="inventory-health-key"><span class="chart-key"><span class="chart-key-line inventory-health-key{{#if overall}} is-overall{{else}} is-dotted{{/if}}" style="--series:{{{colour}}}"></span>{{label}}</span></template>
+<!-- A line's legend entry, which turns that line on or off. -->
+<template name="inventory-health-key"><button type="button" class="chart-key inventory-health-toggle{{#if off}} is-off{{/if}}" data-series-toggle="{{key}}" aria-pressed="{{#if off}}false{{else}}true{{/if}}" title="{{#if off}}Show{{else}}Hide{{/if}} {{label}}"><span class="chart-key-line inventory-health-key {{{style}}}" style="--series:{{{colour}}}"></span>{{label}}</button></template>
 
-<template name="inventory-health-tip-row"><div class="chart-tip-row"><span class="chart-key-line inventory-health-key{{#if overall}} is-overall{{else}} is-dotted{{/if}}" style="--series:{{{colour}}}"></span><b>{{value}}</b> {{label}}</div></template>
+<template name="inventory-health-tip-row"><div class="chart-tip-row"><span class="chart-key-line inventory-health-key {{{style}}}" style="--series:{{{colour}}}"></span><b>{{value}}</b> {{label}}</div></template>
 
 <template name="inventory-health-empty"><p class="inventory-note">The health chart starts with the first Approved transaction that has a date.</p></template>
 

@@ -40,9 +40,13 @@ const COMPUTED = {
   ],
   products: [
     { key: 'unitCost', label: 'Cost per unit', kind: 'unit' },
+    { key: 'profit', label: 'Profit per sale', kind: 'profit' },
     { key: 'stock', label: 'Stock', kind: 'quantity' },
     { key: 'onOrder', label: 'On order', kind: 'quantity' },
   ],
+  // Each line's Quantity times its material's or product's cost per unit; the page adds a
+  // recipe's lines up on its total row.
+  recipes: [{ key: 'lineCost', label: 'Cost', kind: 'unit' }],
 };
 
 // One table for its page: the file's headings and rows, the table's own columns (with kinds),

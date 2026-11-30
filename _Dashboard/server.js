@@ -228,7 +228,7 @@ const isInventoryRow = (body) =>
   typeof body.table === 'string' &&
   Object.hasOwn(INVENTORY_TABLES, body.table) &&
   ((body.action === 'add' && isTextMap(body.values)) ||
-    (['line', 'update', 'delete'].includes(body.action) &&
+    (['line', 'update', 'delete', 'delete-group'].includes(body.action) &&
       Number.isInteger(body.index) &&
       body.index >= 0 &&
       typeof body.id === 'string' &&

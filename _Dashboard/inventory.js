@@ -12,7 +12,8 @@ const { catalogText } = require('./catalogs');
 //   ref: an ID from another table.  item: an ID from the table its `by` column names.
 //   tentacle: a Tentacles.csv ID.  choice: one of `choices`.
 // A `shared` column is the same on every line of a group, so the page shows it once.
-//   money: GBP, + in and - out.  quantity: + in and - out.  amount: a positive quantity.
+//   money: GBP, + in and - out.  price: GBP, £0 or more.  quantity: + in and - out.
+//   amount: a positive quantity.
 const TABLES = {
   suppliers: {
     title: 'Suppliers',
@@ -53,6 +54,7 @@ const TABLES = {
       { name: 'Cat ID', kind: 'id' },
       { name: 'Tentacle', kind: 'tentacle', required: true },
       { name: 'Name', kind: 'text', required: true },
+      { name: 'Sale Price', kind: 'price' },
       { name: 'Notes', kind: 'text' },
     ],
   },
@@ -209,12 +211,13 @@ function rowError(name, row, others, tables, tentacleIds) {
       if (!known(ids[column.table], value)) return `${value} isn't in ${TABLES[column.table].title}.`;
       value = known(ids[column.table], value);
     }
-    if (column.kind === 'money' || column.kind === 'quantity' || column.kind === 'amount') {
+    if (['money', 'price', 'quantity', 'amount'].includes(column.kind)) {
       const n = readNumber(value);
       if (n === null) return `${column.name} needs a number.`;
-      if (column.kind !== 'money' && n === 0) return `${column.name} can't be 0.`;
+      if (column.kind === 'price' && n < 0) return `${column.name} can't be less than £0.`;
+      if (['quantity', 'amount'].includes(column.kind) && n === 0) return `${column.name} can't be 0.`;
       if (column.kind === 'amount' && n < 0) return `${column.name} needs to be more than 0.`;
-      value = column.kind === 'money' ? n.toFixed(2) : String(n);
+      value = ['money', 'price'].includes(column.kind) ? n.toFixed(2) : String(n);
     }
     row[column.name] = value;
   }
@@ -255,6 +258,7 @@ function rowError(name, row, others, tables, tentacleIds) {
 //   line:   another line of the grouped row at `index`, with its ID.
 //   update: `column` set to `to`, and any `more` columns (a Type with its Item) at once.
 //   delete: the row goes, unless another table uses its ID.
+//   delete-group: every line with the ID of the grouped row at `index` goes (a whole transaction).
 // `tables` holds every table as read, including this one, and `tentacleIds` the tentacles.
 function editInventoryCsv(text, name, body, tables, tentacleIds) {
   const table = parseTable(text, name);
@@ -293,6 +297,10 @@ function editInventoryCsv(text, name, body, tables, tentacleIds) {
     // Straight after the group's last line, so a transaction's lines stay together.
     const last = Math.max(...all.filter((r) => r[idName] === target[idName]).map((r) => r.index));
     return done([...rows.slice(0, last + 1), asRow(row), ...rows.slice(last + 1)]);
+  }
+  if (body.action === 'delete-group') {
+    if (!TABLES[name].grouped) return { error: 'Invalid request' };
+    return done(rows.filter((_, i) => all[i][idName] !== target[idName]));
   }
   if (body.action === 'delete') {
     const uses = TABLES[name].grouped ? [] : usesOf(name, target[idName], tables);
@@ -361,34 +369,53 @@ function inventoryFigures(tables, tree) {
     let cost = 0;
     let incomplete = false;
     for (const part of parts) {
-      const quantity = readNumber(part.Quantity) || 0;
-      const unit = same(part['Mat Type'], 'product')
-        ? costOf(part['Mat ID'], seen).cost
-        : ((materials.find((m) => same(m.id, part['Mat ID'])) || {}).unitCost ?? null);
-      if (unit === null || (same(part['Mat Type'], 'product') && costOf(part['Mat ID'], seen).incomplete)) incomplete = true;
-      cost += quantity * (unit || 0);
+      const line = partCost(part, seen);
+      if (line.cost === null || line.incomplete) incomplete = true;
+      cost += line.cost || 0;
     }
     const result = { cost, incomplete };
     costs.set(key, result);
     return result;
   }
+  // One recipe line's cost: its Quantity times that material's or product's cost per unit.
+  function partCost(part, seen = new Set()) {
+    const quantity = readNumber(part.Quantity) || 0;
+    if (same(part['Mat Type'], 'product')) {
+      const { cost, incomplete } = costOf(part['Mat ID'], seen);
+      return { cost: cost === null ? null : quantity * cost, incomplete };
+    }
+    const unit = (materials.find((m) => same(m.id, part['Mat ID'])) || {}).unitCost ?? null;
+    return { cost: unit === null ? null : quantity * unit, incomplete: false };
+  }
+  const recipeLines = recipes.map((part) => {
+    const { cost, incomplete } = partCost(part);
+    return { id: part['Recipe ID'], lineCost: cost, incomplete };
+  });
 
   const products = records(tables.products, 'products').map((p) => {
     const list = linesFor('product', p['Cat ID']);
     const done = list.filter(approved);
     const { cost, incomplete } = costOf(p['Cat ID']);
     const produced = sum(done.filter((r) => r.quantity > 0).map((r) => r.quantity));
+    // What each sale makes over what the product costs. Needs both a sale price and a recipe.
+    const salePrice = readNumber(p['Sale Price'] || '');
+    const income = sum(done.filter((r) => r.amount > 0).map((r) => r.amount));
+    const materialSpend = cost === null ? null : produced * cost;
     return Object.assign(
       {
         id: p['Cat ID'],
         name: p.Name,
         tentacle: p.Tentacle,
         unitCost: cost,
+        salePrice,
+        profit: salePrice === null || cost === null ? null : Math.round((salePrice - cost) * 1000) / 1000,
         incomplete,
         produced,
         sold: -sum(done.filter((r) => r.quantity < 0).map((r) => r.quantity)),
-        income: sum(done.filter((r) => r.amount > 0).map((r) => r.amount)),
-        materialSpend: cost === null ? null : produced * cost,
+        income,
+        materialSpend,
+        // What the product has made overall: its income less what its materials cost.
+        netProfit: materialSpend === null ? null : Math.round((income - materialSpend) * 100) / 100,
       },
       stockOf(list)
     );
@@ -415,42 +442,54 @@ function inventoryFigures(tables, tree) {
     const own = money(lines.filter((r) => same(r.Tentacle, id)));
     tentacles.push(Object.assign({ id, name: id, level: 0, unknown: true }, own, { total: own.health }));
   });
-  return { totals: money(lines), tentacles, materials, products, history: healthHistory(lines, tentacles) };
+  return { totals: money(lines), tentacles, materials, products, recipes: recipeLines, history: healthHistory(lines, tentacles, tree) };
 }
 
 // Financial health over time: on each date with an Approved amount, the health so far, overall
-// and for each tentacle's own lines (as its Health column), plus each month's money in and out.
-// Lines without a usable date are left out.
-function healthHistory(lines, tentacles) {
+// and for each tentacle's own lines (as its Health column, but see below), plus each month's money in and out,
+// overall and for each tentacle, so the page can leave a hidden tentacle out of the bars.
+// The chart has a line for each of the top three levels of tentacles: anything deeper counts
+// towards its ancestor on the third level. Lines without a usable date are left out.
+const CHART_LEVELS = 3;
+function healthHistory(lines, tentacles, tree) {
+  const chartTentacle = (id) => {
+    let t = tree.find((o) => same(o.id, id));
+    while (t && t.level >= CHART_LEVELS) t = tree.find((o) => same(o.id, t.parent || ''));
+    return t ? t.id : id;
+  };
   const dated = lines.filter((r) => approved(r) && r.amount !== null && /^\d{4}-\d{2}-\d{2}$/.test(r['Date Added'] || ''));
   const dates = [...new Set(dated.map((r) => r['Date Added']))].sort();
+  const pennies = (n) => Math.round(n * 100) / 100 || 0; // never -0
   const runningHealth = (list) => {
     let health = 0;
     return dates.map((date) => {
       health += sum(list.filter((r) => r['Date Added'] === date).map((r) => r.amount));
-      return Math.round(health * 100) / 100;
+      return pennies(health);
     });
   };
-  // Money in and out in each month, from the first month with a line to the last, empty ones included.
+  // Every month from the first with a line to the last, empty ones included.
   const months = [];
   if (dates.length) {
     const last = dates[dates.length - 1].slice(0, 7);
     for (let [y, m] = dates[0].slice(0, 7).split('-').map(Number); ; m === 12 ? ((m = 1), y++) : m++) {
-      const month = y + '-' + String(m).padStart(2, '0');
-      const list = dated.filter((r) => r['Date Added'].startsWith(month));
-      const pennies = (n) => Math.round(n * 100) / 100 || 0; // never -0
-      months.push({ month, in: pennies(sum(list.filter((r) => r.amount > 0).map((r) => r.amount))), out: pennies(-sum(list.filter((r) => r.amount < 0).map((r) => r.amount))) });
-      if (month === last) break;
+      months.push(y + '-' + String(m).padStart(2, '0'));
+      if (months[months.length - 1] === last) break;
     }
   }
+  const monthly = (list) =>
+    months.map((month) => {
+      const within = list.filter((r) => r['Date Added'].startsWith(month));
+      return { month, in: pennies(sum(within.filter((r) => r.amount > 0).map((r) => r.amount))), out: pennies(-sum(within.filter((r) => r.amount < 0).map((r) => r.amount))) };
+    });
   return {
     dates,
-    months,
+    months: monthly(dated),
     overall: runningHealth(dated),
     tentacles: tentacles
-      .map((t) => ({ id: t.id, name: t.name, lines: dated.filter((r) => same(r.Tentacle, t.id)) }))
+      .filter((t) => t.level < CHART_LEVELS)
+      .map((t) => ({ id: t.id, name: t.name, level: t.level, lines: dated.filter((r) => same(chartTentacle(r.Tentacle), t.id)) }))
       .filter((t) => t.lines.length)
-      .map((t) => ({ id: t.id, name: t.name, health: runningHealth(t.lines) })),
+      .map((t) => ({ id: t.id, name: t.name, level: t.level, health: runningHealth(t.lines), months: monthly(t.lines) })),
   };
 }
 

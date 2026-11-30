@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { parseTable, nextId, editInventoryCsv, inventoryFigures, headingProblems, fixHeadings, rowProblems } = require('../inventory');
-const { formatMoney, formatQuantity } = require('../public/js/rules');
+const { formatMoney, formatQuantity, inventoryView } = require('../public/js/rules');
 
 const FILES = {
   suppliers: 'Date Added,Supplier ID,Name,Links,Notes\r\n2026-07-20,S001,Bob,https://bob.example,\r\n2026-08-14,S002,Sandburger,,\r\n',
@@ -126,9 +126,13 @@ test('figures: products cost their recipe, and count what was made and sold', ()
   assert.equal(burger.stock, 4);
   assert.equal(burger.income, 4.54);
   close(burger.materialSpend, 5 * 2.716);
+  close(burger.netProfit, 4.54 - 5 * 2.716);
   close(products.find((p) => p.id === 'RLC002').unitCost, 2 * 2.716); // made from another product
   const noCost = inventoryFigures(tables(Object.assign({}, FILES, { transactions: FILES.transactions.replace(/.*Material,M2.*\r\n/, '') })), TREE);
   assert.equal(noCost.products[0].incomplete, true);
+  // No recipe, no material spend, so no profit to show.
+  const noRecipe = inventoryFigures(tables(Object.assign({}, FILES, { recipes: 'Date Added,Recipe ID,Cat ID,Mat Type,Mat ID,Quantity\r\n' })), TREE);
+  assert.equal(noRecipe.products[0].netProfit, null);
 });
 
 test('figures: money in and out, by tentacle and with sub-tentacles', () => {
@@ -147,6 +151,7 @@ test('figures: health over time, overall and by tentacle, from Approved lines', 
   assert.deepEqual(history.dates, ['2026-08-10', '2026-08-14', '2026-08-15', '2026-08-16']);
   assert.deepEqual(history.overall, [-10, -7, -12, 122.32]);
   assert.deepEqual(history.months, [{ month: '2026-08', in: 138.86, out: 16.54 }]);
+  assert.deepEqual(history.tentacles.map((t) => t.months), [[{ month: '2026-08', in: 4.54, out: 16.54 }], [{ month: '2026-08', in: 134.32, out: 0 }]]);
   // Months between are listed even when empty.
   const later = inventoryFigures(tables(Object.assign({}, FILES, { transactions: FILES.transactions + '2026-10-02,TRA0007,LABEL,-3,,,,Approved,\r\n' })), TREE).history;
   assert.deepEqual(later.months.map((m) => [m.month, m.in, m.out]), [['2026-08', 138.86, 16.54], ['2026-09', 0, 0], ['2026-10', 0, 3]]);
@@ -154,6 +159,18 @@ test('figures: health over time, overall and by tentacle, from Approved lines', 
     ['LABEL', [-10, -7, -12, -12]],
     ['MUSART', [0, 0, 0, 134.32]],
   ]);
+});
+
+test('figures: tentacles below the third level count towards their third-level ancestor on the chart', () => {
+  const tree = TREE.concat([
+    { id: 'MAV', name: 'Videos', parent: 'MUSART', level: 2 },
+    { id: 'DEEP', name: 'Deep', parent: 'MAV', level: 3 },
+  ]);
+  const files = Object.assign({}, FILES, { transactions: FILES.transactions + '2026-08-20,TRA0007,MAV,-2,,,,Approved,\r\n2026-08-21,TRA0008,DEEP,-3,,,,Approved,\r\n' });
+  const { history } = inventoryFigures(tables(files), tree);
+  assert.deepEqual(history.tentacles.map((t) => [t.id, t.level]), [['LABEL', 0], ['MUSART', 1], ['MAV', 2]]);
+  assert.deepEqual(history.tentacles[2].health.slice(-2), [-2, -5]);
+  assert.deepEqual(history.tentacles[2].months, [{ month: '2026-08', in: 0, out: 5 }]);
 });
 
 test('Compatibility: old headings are named and fixed, and Direction becomes signed amounts', () => {
@@ -185,4 +202,74 @@ test('money and quantities are shown in pounds and without trailing zeros', () =
   assert.equal(formatMoney(1.716, true), '£1.716');
   assert.equal(formatQuantity(-3), '−3');
   assert.equal(formatQuantity(1.5), '1.5');
+});
+
+test('a table page: lines grouped by ID, newest first, filtered by line and cut into pages', () => {
+  const rows = [
+    { index: 0, id: 'TRA0001', date: '2026-08-14', kind: 'credit' },
+    { index: 1, id: 'TRA0001', date: '2026-08-14', kind: 'debit' },
+    { index: 2, id: 'TRA0002', date: '2026-08-15', kind: 'debit' },
+    { index: 3, id: 'TRA0003', date: '2026-08-15', kind: 'credit' },
+    { index: 4, id: 'TRA0004', date: '', kind: 'credit' },
+  ].map((r) => Object.assign(r, { key: r.date }));
+  const ids = (view) => view.groups.map((g) => g.map((r) => r.index).join('+'));
+
+  // Newest first, a same-day tie by the newer ID, and no date last.
+  assert.deepEqual(ids(inventoryView(rows, { grouped: true })), ['3', '2', '0+1', '4']);
+  assert.deepEqual(ids(inventoryView(rows, { grouped: true, dir: 'asc', oldestTies: true })), ['0+1', '2', '3', '4']);
+
+  // Turning debits off keeps TRA0001 with just its credit line.
+  const credits = inventoryView(rows, { grouped: true, keep: (r) => r.kind === 'credit' });
+  assert.deepEqual(ids(credits), ['3', '0', '4']);
+  assert.equal(credits.shown, 3);
+  assert.equal(credits.total, 4);
+
+  // Pages count IDs, not lines, and a page past the end shows the last.
+  const paged = inventoryView(rows, { grouped: true, pageSize: 2, page: 9 });
+  assert.deepEqual([paged.page, paged.pages, paged.first, ids(paged)], [2, 2, 3, ['0+1', '4']]);
+
+  // Ungrouped, a repeated ID is still its own row; sorting by another column breaks ties newest first.
+  const suppliers = [
+    { index: 0, id: 'S1', date: '2026-01-01', key: 'Beta' },
+    { index: 1, id: 'S2', date: '2026-02-01', key: 'alpha' },
+    { index: 2, id: 'S3', date: '2026-03-01', key: 'Alpha' },
+  ];
+  assert.deepEqual(ids(inventoryView(suppliers, { dir: 'asc' })), ['2', '1', '0']);
+});
+
+test('Products: a Sale Price is pounds of £0 or more, and profit per sale is it less the cost per unit', () => {
+  const files = Object.assign({}, FILES, {
+    products: 'Date Added,Cat ID,Tentacle,Name,Sale Price,Notes\r\n2026-08-14,RLC001,LABEL,Sandburgers,4.50,\r\n2026-08-14,RLC002,LABEL,Meal deal,,\r\n',
+  });
+  const { products } = inventoryFigures(tables(files), TREE);
+  close(products[0].profit, 4.5 - 2.716);
+  assert.equal(products[1].profit, null); // no sale price
+  const set = (to) => edit('products', { action: 'update', index: 0, id: 'RLC001', column: 'Sale Price', to }, files);
+  assert.match(set('£12').text, /RLC001,LABEL,Sandburgers,12\.00,/);
+  assert.match(set('1,250.5').text, /RLC001,LABEL,Sandburgers,1250\.50,/);
+  assert.match(set('-3').error, /can't be less than £0/);
+  assert.match(set('lots').error, /needs a number/);
+  // An older file without the column is listed on Compatibility, and fixed with it in place.
+  assert.match(headingProblems(parseTable(FILES.products, 'products').columns, 'products')[0].text, /no Sale Price column/);
+  assert.match(fixHeadings(FILES.products, 'products'), /^Date Added,Cat ID,Tentacle,Name,Sale Price,Notes\r\n2026-08-14,RLC001,LABEL,Sandburgers,,\r\n/);
+});
+
+test('delete-group takes every line of a transaction, and only grouped tables have it', () => {
+  const files = Object.assign({}, FILES, { transactions: FILES.transactions + '2026-08-20,TRA0001,LABEL,-1,,,,Approved,Late fee\r\n' });
+  const rest = parseTable(edit('transactions', { action: 'delete-group', index: 1, id: 'TRA0001' }, files).text, 'transactions').rows;
+  assert.deepEqual(rest.map((r) => r[1]), ['TRA0002', 'TRA0003', 'TRA0004', 'TRA0005', 'TRA0006']);
+  assert.match(edit('transactions', { action: 'delete-group', index: 1, id: 'TRA0002' }, files).error, /changed in the file/);
+  assert.equal(edit('suppliers', { action: 'delete-group', index: 0, id: 'S001' }).error, 'Invalid request');
+});
+
+test('figures: each recipe line costs its quantity times its material or product cost', () => {
+  const { recipes, products } = inventoryFigures(tables(), TREE);
+  assert.deepEqual(recipes.map((r) => r.id), ['RP1', 'RP1', 'RP2']);
+  close(recipes[0].lineCost, 1.716);
+  close(recipes[1].lineCost, 2 * 0.5);
+  close(recipes[2].lineCost, 2 * products[0].unitCost); // two of a product
+  // A material with no order has no cost, which also leaves the product line using it incomplete.
+  const noCost = inventoryFigures(tables(Object.assign({}, FILES, { transactions: FILES.transactions.replace(/.*Material,M2.*\r\n/, '') })), TREE).recipes;
+  assert.equal(noCost[1].lineCost, null);
+  assert.equal(noCost[2].incomplete, true);
 });

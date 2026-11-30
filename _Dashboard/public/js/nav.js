@@ -9,7 +9,8 @@
   const STORAGE_KEY = 'pms.nav';
   const OPEN_KEY = 'pms.nav.open'; // tentacles opened to show those under them
   const DUE_SOON_DAYS = 2; // how long before its due date a roundup page turns yellow
-  // The Inventory group's pages, after its Overview: each is one CSV in _Inventory.
+  // The Inventory group's pages, after its Overview: each is one CSV in _Inventory, named in the
+  // colour its IDs are written in (rules.js INVENTORY_INKS).
   const INVENTORY_TABLES = [
     ['suppliers', 'Suppliers'],
     ['materials', 'Materials'],
@@ -84,9 +85,11 @@
     });
   }
 
+  // Projects are named in the project colour, as their IDs are on the Inventory pages.
   const projectLink = (project) => ({
     href: 'project.html?folder=' + encodeURIComponent(project.folder),
     label: project.title,
+    className: 'ink ink-project',
   });
 
   // The tentacle open on this page: its tab, or else the one named by id.
@@ -186,7 +189,7 @@
         'inventory',
         'Inventory',
         [{ href: 'inventory-overview.html', label: 'Overview', className: 'nav-all' }].concat(
-          INVENTORY_TABLES.map(([table, label]) => ({ href: 'inventory.html?table=' + table, label }))
+          INVENTORY_TABLES.map(([table, label]) => ({ href: 'inventory.html?table=' + table, label, className: window.PMS.rules.INVENTORY_INKS[table] || '' }))
         ),
         ''
       ) +
