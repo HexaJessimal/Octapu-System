@@ -273,3 +273,27 @@ test('figures: each recipe line costs its quantity times its material or product
   assert.equal(noCost[1].lineCost, null);
   assert.equal(noCost[2].incomplete, true);
 });
+
+test('figures: potential, available to produce, and the six-month projection', () => {
+  // RLC001 needs 1 M1 and 2 M2; 10 M1 and 10 M2 are in stock, so 5 could be made.
+  const files = Object.assign({}, FILES, {
+    products: 'Date Added,Cat ID,Tentacle,Name,Sale Price,Notes\r\n2026-08-14,RLC001,LABEL,Sandburgers,10,\r\n2026-08-14,RLC002,LABEL,Meal deal,,\r\n',
+  });
+  const { products, totals, history } = inventoryFigures(tables(files), TREE, new Date(2026, 10, 30));
+  const burger = products.find((p) => p.id === 'RLC001');
+  assert.equal(burger.stock, 4);
+  assert.equal(burger.available, 5);
+  assert.equal(burger.potential, 40);
+  // RLC002 needs 2 RLC001 (4 in stock), and has no price.
+  assert.equal(products[1].available, 2);
+  assert.equal(products[1].potential, null);
+  // Everything at its price: (4 in stock + 5 to make) x £10.
+  assert.equal(totals.potential, 90);
+  assert.deepEqual(history.projection.months.map((m) => m.month), ['2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05']);
+  close(history.projection.months[0].value, 122.32 + 90 * 0.19);
+  close(history.projection.months[5].value, 122.32 + 90);
+  // Nothing priced, no projection; no recipe, nothing to produce.
+  assert.equal(inventoryFigures(tables(), TREE).history.projection, null);
+  const noRecipe = inventoryFigures(tables(Object.assign({}, files, { recipes: 'Date Added,Recipe ID,Cat ID,Mat Type,Mat ID,Quantity\r\n' })), TREE);
+  assert.equal(noRecipe.products[0].available, null);
+});

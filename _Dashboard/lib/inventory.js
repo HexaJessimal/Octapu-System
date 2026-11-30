@@ -41,7 +41,10 @@ const COMPUTED = {
   products: [
     { key: 'unitCost', label: 'Cost per unit', kind: 'unit' },
     { key: 'profit', label: 'Profit per sale', kind: 'profit' },
+    // The stock at the sale price, and how many more its recipe could make from what's in stock.
+    { key: 'potential', label: 'Potential', kind: 'money' },
     { key: 'stock', label: 'Stock', kind: 'quantity' },
+    { key: 'available', label: 'Available to produce', kind: 'quantity' },
     { key: 'onOrder', label: 'On order', kind: 'quantity' },
   ],
   // Each line's Quantity times its material's or product's cost per unit; the page adds a
@@ -70,7 +73,7 @@ async function readInventory(name) {
     columns: table.columns,
     schema: TABLES[name].columns,
     rows: table.rows,
-    computed: computed.map(({ label, kind }) => ({ label, kind })),
+    computed: computed.map(({ key, label, kind }) => ({ key, label, kind })),
     figures: byRow.map((f) => Object.assign({ values: computed.map((c) => f[c.key]) }, f.incomplete ? { incomplete: true } : {})),
     choices: choicesOf(tables, tentacles),
     next: nextId(name, table),

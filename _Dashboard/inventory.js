@@ -339,8 +339,9 @@ const pending = (r) => same(r.Status, 'pending');
 
 // Every figure the pages show. Amounts: + is money in, - money out. Quantities: + stock in,
 // - stock out. Only Approved lines count towards totals; Pending ones are shown beside them.
-// `tree` is tentacleTree's list, to add sub-tentacles' money to their parents'.
-function inventoryFigures(tables, tree) {
+// `tree` is tentacleTree's list, to add sub-tentacles' money to their parents', and `today` starts
+// the projection.
+function inventoryFigures(tables, tree, today = new Date()) {
   const lines = records(tables.transactions, 'transactions').map((r) => Object.assign(r, { amount: readNumber(r.Amount), quantity: readNumber(r.Quantity) }));
   const recipes = records(tables.recipes, 'recipes');
   const linesFor = (type, id) => lines.filter((r) => same(r.Type, type) && same(r.Item, id) && r.quantity !== null);
@@ -392,33 +393,55 @@ function inventoryFigures(tables, tree) {
     return { id: part['Recipe ID'], lineCost: cost, incomplete };
   });
 
+  // How many of a product its recipe could make from what's in stock now: the fewest whole
+  // batches any one of its materials or products allows. Null without a recipe.
+  const productStock = new Map(records(tables.products, 'products').map((p) => [p['Cat ID'].toLowerCase(), stockOf(linesFor('product', p['Cat ID'])).stock]));
+  function availableToProduce(catId) {
+    const parts = recipes.filter((r) => same(r['Cat ID'], catId));
+    if (!parts.length) return null;
+    return Math.min(
+      ...parts.map((part) => {
+        const needed = readNumber(part.Quantity) || 0;
+        if (needed <= 0) return Infinity;
+        const held = same(part['Mat Type'], 'product')
+          ? productStock.get(String(part['Mat ID']).toLowerCase()) || 0
+          : (materials.find((m) => same(m.id, part['Mat ID'])) || { stock: 0 }).stock;
+        return Math.floor(Math.max(0, held) / needed);
+      })
+    );
+  }
+
   const products = records(tables.products, 'products').map((p) => {
     const list = linesFor('product', p['Cat ID']);
     const done = list.filter(approved);
     const { cost, incomplete } = costOf(p['Cat ID']);
+    const { stock, onOrder } = stockOf(list);
+    const available = availableToProduce(p['Cat ID']);
     const produced = sum(done.filter((r) => r.quantity > 0).map((r) => r.quantity));
     // What each sale makes over what the product costs. Needs both a sale price and a recipe.
     const salePrice = readNumber(p['Sale Price'] || '');
     const income = sum(done.filter((r) => r.amount > 0).map((r) => r.amount));
     const materialSpend = cost === null ? null : produced * cost;
-    return Object.assign(
-      {
-        id: p['Cat ID'],
-        name: p.Name,
-        tentacle: p.Tentacle,
-        unitCost: cost,
-        salePrice,
-        profit: salePrice === null || cost === null ? null : Math.round((salePrice - cost) * 1000) / 1000,
-        incomplete,
-        produced,
-        sold: -sum(done.filter((r) => r.quantity < 0).map((r) => r.quantity)),
-        income,
-        materialSpend,
-        // What the product has made overall: its income less what its materials cost.
-        netProfit: materialSpend === null ? null : Math.round((income - materialSpend) * 100) / 100,
-      },
-      stockOf(list)
-    );
+    return {
+      id: p['Cat ID'],
+      name: p.Name,
+      tentacle: p.Tentacle,
+      unitCost: cost,
+      salePrice,
+      profit: salePrice === null || cost === null ? null : Math.round((salePrice - cost) * 1000) / 1000,
+      // What the stock would sell for at the sale price.
+      potential: salePrice === null ? null : Math.round(salePrice * Math.max(0, stock) * 100) / 100,
+      incomplete,
+      produced,
+      sold: -sum(done.filter((r) => r.quantity < 0).map((r) => r.quantity)),
+      income,
+      materialSpend,
+      // What the product has made overall: its income less what its materials cost.
+      netProfit: materialSpend === null ? null : Math.round((income - materialSpend) * 100) / 100,
+      stock,
+      available,
+      onOrder,
+    };
   });
 
   const money = (list) => {
@@ -442,7 +465,27 @@ function inventoryFigures(tables, tree) {
     const own = money(lines.filter((r) => same(r.Tentacle, id)));
     tentacles.push(Object.assign({ id, name: id, level: 0, unknown: true }, own, { total: own.health }));
   });
-  return { totals: money(lines), tentacles, materials, products, recipes: recipeLines, history: healthHistory(lines, tentacles, tree) };
+  const history = healthHistory(lines, tentacles, tree);
+  // Everything in stock, and everything that could be made, at its sale price.
+  const potential = Math.round(sum(products.filter((p) => p.salePrice !== null).map((p) => p.salePrice * (Math.max(0, p.stock) + (p.available || 0)))) * 100) / 100;
+  history.projection = projectionOf(history.overall.length ? history.overall[history.overall.length - 1] : 0, potential, today);
+  return { totals: Object.assign(money(lines), { potential }), tentacles, materials, products, recipes: recipeLines, history };
+}
+
+// A rough projection of selling everything off over the six months after this one: each month
+// adds its share of `potential` (19%, 18%, 17%, 16%, 15%, then 15%) to the health so far. Null
+// when there's nothing to sell.
+const PROJECTION_SHARES = [0.19, 0.18, 0.17, 0.16, 0.15, 0.15];
+function projectionOf(start, potential, today) {
+  if (!(potential > 0)) return null;
+  let [year, month] = [today.getFullYear(), today.getMonth() + 1];
+  let value = start;
+  const months = PROJECTION_SHARES.map((share) => {
+    month === 12 ? ((month = 1), year++) : month++;
+    value += potential * share;
+    return { month: year + '-' + String(month).padStart(2, '0'), share, value: Math.round(value * 100) / 100 };
+  });
+  return { start, potential, months };
 }
 
 // Financial health over time: on each date with an Approved amount, the health so far, overall

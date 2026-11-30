@@ -3557,6 +3557,10 @@ a.inventory-tentacle:hover {
 .label-table .inventory-figure.is-loss {
   color: var(--alert);
 }
+/* Out of stock with nothing on order. */
+.label-table .inventory-figure.is-low {
+  color: var(--caution);
+}
 .inventory-id {
   white-space: nowrap;
 }
@@ -3852,6 +3856,28 @@ a.inventory-tentacle:hover {
 }
 .chart-key-line.inventory-health-key.is-trend {
   opacity: 0.6;
+}
+/* The projection: the overall line carried on, thick and dashed, with its own dashed trend. */
+.inventory-health-line.is-projection {
+  stroke-width: 2.5;
+  stroke-dasharray: 9 6;
+  stroke-linecap: butt;
+}
+.inventory-health-line.is-projected-trend {
+  stroke-width: 2;
+  stroke-dasharray: 5 6;
+  stroke-linecap: butt;
+  opacity: 0.55;
+}
+.chart-key-line.inventory-health-key.is-projection {
+  height: 0;
+  border-top: 3px dashed var(--series);
+  border-radius: 0;
+  background: none;
+}
+.inventory-health-tip-note {
+  margin-top: 4px;
+  color: var(--text-soft);
 }
 /* A tentacle's line by its level: top level thin and solid, the next dashed, the next dotted.
    Deeper tentacles are added into their third-level ancestor's line. */
