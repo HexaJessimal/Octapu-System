@@ -1,0 +1,115 @@
+<!-- The Inventory pages: a table per CSV, and the Overview. Tables reuse catalog-heading,
+     catalog-table, catalog-new-hint and the label-* row templates. -->
+
+<template name="inventory-note"><p class="inventory-note">{{text}}</p></template>
+
+<!-- A worked-out column's heading: greyed, as it can't be edited. -->
+<template name="inventory-figure-head"><th scope="col" class="inventory-figure">{{label}}</th></template>
+
+<template name="inventory-figure"><td class="inventory-figure{{#if incomplete}} is-incomplete{{/if}}"{{#if title}} title="{{title}}"{{/if}}>{{text}}</td></template>
+
+<template name="inventory-id"><strong class="inventory-id">{{id}}</strong></template>
+
+<!-- An ID from another table, with that row's name beside it. -->
+<template name="inventory-ref"><span class="inventory-ref"{{#if title}} title="{{title}}"{{/if}}>{{id}}{{#if name}} <span class="inventory-ref-name">{{name}}</span>{{/if}}</span></template>
+
+<template name="inventory-link"><a class="md-link" href="{{href}}" target="_blank" rel="noopener">{{label}}</a></template>
+
+<template name="inventory-money"><span class="inventory-money{{#if out}} is-out{{/if}}{{#if health}} is-health{{/if}}">{{text}}</span></template>
+
+<template name="inventory-status"><span class="inventory-status is-{{{state}}}">{{text}}</span></template>
+
+<!-- Add a line (on a group's first line) and delete. -->
+<template name="inventory-actions">
+  <td class="label-actions inventory-actions">
+    {{#if addLine}}<button type="button" class="add-button" data-add-line title="Add a line to {{id}}" aria-label="Add a line to {{id}}"></button>{{/if}}
+    <button type="button" class="row-remove" data-remove title="Delete this {{noun}}" aria-label="Delete {{id}}"></button>
+  </td>
+</template>
+
+<!-- A new row being typed in. A new line's ID is its group's, so it isn't a field. -->
+<template name="inventory-new-row"><tr class="catalog-new-row">{{{cells}}}<td></td></tr></template>
+
+<template name="inventory-new-cell"><td>{{{field}}}</td></template>
+
+<template name="inventory-fixed-cell"><td><strong class="inventory-id">{{text}}</strong></td></template>
+
+<template name="inventory-input"><input class="inline-field" data-field="{{name}}" placeholder="{{placeholder}}" aria-label="{{name}}" autocomplete="off"></template>
+
+<template name="inventory-select"><select class="inline-field" data-field="{{name}}" aria-label="{{name}}">{{{options}}}</select></template>
+
+<!-- Editing a Type, its Item or a Quantity together, as each depends on the others. -->
+<template name="inventory-linked">
+  <div class="inventory-linked">{{{fields}}}</div>
+</template>
+
+<template name="inventory-linked-field"><label class="inventory-linked-field"><span>{{label}}</span>{{{field}}}</label></template>
+
+<!-- ---------- Overview ---------- -->
+
+<template name="inventory-overview">
+  <section class="card summary">
+    <h2>Money</h2>
+    <dl class="facts">{{{facts}}}</dl>
+    <div class="inventory-health" data-health-chart></div>
+    <p class="inventory-note">Approved lines only. Pending lines are shown under each total.</p>
+  </section>
+  <div class="section-row"><h2 class="section-title">Tentacles</h2></div>
+  {{{tentacles}}}
+  <div class="section-row"><h2 class="section-title">Products</h2></div>
+  {{{products}}}
+</template>
+
+<template name="inventory-total"><span class="inventory-money{{#if out}} is-out{{/if}}{{#if health}} is-health{{/if}}">{{text}}</span>{{#if pending}}<small class="inventory-pending">{{pending}} pending</small>{{/if}}</template>
+
+<template name="inventory-table">
+  <section class="card label-card catalog-card">
+    <div class="catalog-scroll">
+      <table class="label-table catalog-table inventory-table">
+        <thead><tr>{{{head}}}</tr></thead>
+        <tbody>{{{rows}}}</tbody>
+      </table>
+    </div>
+  </section>
+</template>
+
+<template name="inventory-head"><th scope="col"{{#if number}} class="is-number"{{/if}}>{{label}}</th></template>
+
+<template name="inventory-row"><tr{{#if className}} class="{{{className}}}"{{/if}}>{{{cells}}}</tr></template>
+
+<template name="inventory-cell"><td{{#if className}} class="{{{className}}}"{{/if}}{{#if title}} title="{{title}}"{{/if}}>{{{content}}}</td></template>
+
+<template name="inventory-tentacle-name"><span class="inventory-tentacle" style="--level-depth:{{{level}}}">{{name}}</span>{{#if unknown}} <span class="label-default">(not in Tentacles.csv)</span>{{/if}}</template>
+
+<!-- Financial health over time, in the Money card. Its axes, crosshair, hover bands and tooltip
+     reuse the Reports page's chart-* templates. -->
+<template name="inventory-health-chart">
+  <header class="inventory-health-head">
+    <h3>Financial health over time</h3>
+    <div class="chart-legend">{{{legend}}}</div>
+  </header>
+  <div class="chart" data-chart>
+    {{{svg}}}
+    <div class="chart-tip" role="status" hidden></div>
+  </div>
+</template>
+
+<!-- Overall health is a solid line, each tentacle's own a thin dotted one. -->
+<template name="inventory-health-line"><path class="chart-line inventory-health-line{{#if overall}} is-overall{{else}} is-dotted{{/if}}" style="--series:{{{colour}}}" d="{{{d}}}"></path></template>
+
+<template name="inventory-health-dot"><circle class="chart-dot" style="--series:{{{colour}}}" cx="{{{x}}}" cy="{{{y}}}" r="{{{r}}}"></circle></template>
+
+<template name="inventory-health-key"><span class="chart-key"><span class="chart-key-line inventory-health-key{{#if overall}} is-overall{{else}} is-dotted{{/if}}" style="--series:{{{colour}}}"></span>{{label}}</span></template>
+
+<template name="inventory-health-tip-row"><div class="chart-tip-row"><span class="chart-key-line inventory-health-key{{#if overall}} is-overall{{else}} is-dotted{{/if}}" style="--series:{{{colour}}}"></span><b>{{value}}</b> {{label}}</div></template>
+
+<template name="inventory-health-empty"><p class="inventory-note">The health chart starts with the first Approved transaction that has a date.</p></template>
+
+<!-- A month's money in (up from £0) or out (down from it), behind the lines. -->
+<template name="inventory-health-bar"><path class="chart-bar inventory-health-bar series-{{{series}}}" d="{{{d}}}"></path></template>
+
+<template name="inventory-health-bar-key"><span class="chart-key"><span class="chart-key-box inventory-health-bar-key series-{{{series}}}"></span>{{label}}</span></template>
+
+<template name="inventory-health-tip-month"><div class="chart-tip-date inventory-health-tip-month">{{month}}</div></template>
+
+<template name="inventory-health-tip-bar"><div class="chart-tip-row"><span class="chart-key-box inventory-health-bar-key series-{{{series}}}"></span><b>{{value}}</b> {{label}}</div></template>

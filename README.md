@@ -19,7 +19,7 @@ Record Label,Label
 Freelance Work,Freelance
 ```
 
-`Directory` is a folder directly inside the main folder. Everything an entity holds lives in it: `_Catalogs`, `_Tentacles`, `_Options`, `_Networking`, `_Time_Management`, `_Archive.md`, `_Incubator.md` and its project directories, which `PROJECTS` names relative to that folder. The Help Guide, this README, `HelpGuide.pdf` and `_Images` (screenshots, the logo and catalog covers) are shared, and stay in the main folder.
+`Directory` is a folder directly inside the main folder. Everything an entity holds lives in it: `_Catalogs`, `_Inventory`, `_Tentacles`, `_Options`, `_Networking`, `_Time_Management`, `_Archive.md`, `_Incubator.md` and its project directories, which `PROJECTS` names relative to that folder. The Help Guide, this README, `HelpGuide.pdf` and `_Images` (screenshots, the logo and catalog covers) are shared, and stay in the main folder.
 
 A dropdown at the top of the left menu, also on the setup and login pages, chooses the entity. The choice is kept in a browser cookie, so each browser can work on a different one. Every page then reads and writes only that entity's folder, including the `_Options` CSVs, so its statuses, tentacles, leaders, colours and options are its own. Switching from a project, tentacle or catalog page goes to the Dashboard, as that item may not exist in the other entity. The file is read on every request, so a new row appears without a restart. Choosing a new entity creates its folders and starter files, then opens first-time setup for it. With only one entity the dropdown is hidden. Before 0.8 the file was `_Dashboard/entities.csv`, and start-up moves it to the main folder unless one is there already. Without `entities.csv`, or with no usable rows, the main folder itself is the only entity, as before entities existed. A `Directory` that's `_Dashboard`, `_Images`, starts with `.`, or isn't a single folder name is skipped.
 
@@ -42,7 +42,7 @@ The first time you open the dashboard, or an entity, a short form asks for its f
 
 The form comes back whenever one of `Status.csv`, `Tentacles.csv`, `Leaders.csv`, `Options.csv` or `Colours.csv` is missing, or `Tentacles.csv` has no tentacle without a `Parent`. It only asks for what's needed and only creates what's missing, so existing files are never replaced.
 
-Each time it starts, the dashboard creates any of these that are missing in every entity's folder: the `_Catalogs`, `_Tentacles`, `_Options`, `_Networking`, `Projects` and `_Time_Management` folders, starter `_Networking/Contacts.md` and `_Networking/Events.md` files, and a blank `_Tentacles/Reports.md` that each Review adds to. In the main folder it creates `_Images` and copies in `_Help_Guide.md`, the screenshots the guide uses (`_Images/Screenshots`) and a logo (`_Images/Logo.png`) from `_Dashboard/defaults`. The logo is only added if `_Images` has no logo of its own. Anything already there is left alone, so a deleted screenshot comes back but an edited guide is kept. To change what a new install gets, edit the copies in `_Dashboard/defaults`.
+Each time it starts, the dashboard creates any of these that are missing in every entity's folder: the `_Catalogs`, `_Inventory`, `_Tentacles`, `_Options`, `_Networking`, `Projects` and `_Time_Management` folders, starter `_Networking/Contacts.md` and `_Networking/Events.md` files, and a blank `_Tentacles/Reports.md` that each Review adds to. In the main folder it creates `_Images` and copies in `_Help_Guide.md`, the screenshots the guide uses (`_Images/Screenshots`) and a logo (`_Images/Logo.png`) from `_Dashboard/defaults`. The logo is only added if `_Images` has no logo of its own. Anything already there is left alone, so a deleted screenshot comes back but an edited guide is kept. To change what a new install gets, edit the copies in `_Dashboard/defaults`.
 
 A picture named `logo` in `_Images`, such as `_Images/Logo.png`, appears at the bottom of the left menu, with **OCTAPU SYSTEM** beside it in capitals in the Bytesized font, and links to the Dashboard. It's also the browser tab's icon: the server answers `/favicon.ico` with it. It can be a PNG, JPEG, GIF, WebP or SVG.
 
@@ -95,7 +95,7 @@ The `PROJECTS` row in `_Options/Options.csv` says where projects live. It holds 
 
 A directory can hold both kinds of project. Each file's `**Project Type:**` line decides which kind it is: `Milestone` for a full project with milestones, timeframes and dependencies, or `Ongoing` for a simpler one with a flat Tasks list. See [Ongoing projects](#ongoing-projects). A project with a missing or unknown type shows as a Milestone project and is listed on the Compatibility page.
 
-Every directory gets its own section in the left-hand menu. Changes apply on the next page load, with no restart. A name can't contain a path, and `_Dashboard`, `_Options`, `_Tentacles`, `_Networking` and `_Catalogs` can't be used. If there's no `PROJECTS` row at all, the dashboard uses `Projects`.
+Every directory gets its own section in the left-hand menu. Changes apply on the next page load, with no restart. A name can't contain a path, and `_Dashboard`, `_Options`, `_Tentacles`, `_Networking`, `_Catalogs` and `_Inventory` can't be used. If there's no `PROJECTS` row at all, the dashboard uses `Projects`.
 
 Each project is a folder inside one of these directories. Markdown files sitting loose in the directory aren't projects. The folder's prefix sets its status:
 
@@ -126,8 +126,9 @@ The sidebar on the left appears on every page:
 - **One section per project directory** (`Projects`, for example), in the order `PROJECTS` lists them: `All projects` opens that directory's list, followed by a link to each of its projects with a `+` folder.
 - **Archive Index:** after the last project directory, only with `ARCHIVEMODE` set to `HEADERS` while `SHOWARCHIVED` is on. It lists `_Archive.md`, described under Archiving a project.
 - **Catalogs:** **All catalogs**, then each catalog by name, described below.
+- **Inventory:** **Overview**, then **Suppliers**, **Materials**, **Products**, **Recipes** and **Transactions**, described below.
 - **Contacts** and **Events:** described under Networking below.
-- **Compatibility:** `Tentacles`, `Projects`, `Events` and `Core files`, described below. Each shows an orange count of the boxes its page lists, and none when it has nothing to fix. Working these out checks every project on each page load, which is quick for a few hundred files.
+- **Compatibility:** `Tentacles`, `Projects`, `Events`, `Core files` and `Inventory`, described below. Each shows an orange count of the boxes its page lists, and none when it has nothing to fix. Working these out checks every project on each page load, which is quick for a few hundred files.
 - **Options:** tabs for general settings (`_Options/Options.csv`), task management (the statuses), leaders, colours, the review agenda and entities, described below, and the Task Archive to read.
 - **Help Guide:** a step by step guide to the dashboard, from `_Help_Guide.md` in the main folder, with a numbered contents list under its title linking to each `##` heading. A link written as `[text](#heading-name)` goes to a heading on the same page, and stays in the same tab. Select a screenshot to see it full size in a popup, and select it again, or press Escape, to close it. Edit that file and refresh to change it. Until it's marked as read, the menu link has a green outline. The **Mark as read** checkbox below the guide is the `- [ ] Mark as read` line at the bottom of the file, which ticking it changes. If the line is missing, ticking the box adds it.
 
@@ -315,6 +316,32 @@ Each catalog is a CSV file in the `_Catalogs` folder, named after its tag and na
   - A catalog number can't be used twice in one catalog.
   - Values show as inline markdown, so `[[IMAGE#Octapu/cover1.png]]` shows that picture from `_Images` and links work.
   - A column with "date" in its name, such as **Release date**, is shown and typed in your `DATEFORMAT`, and stored as `YYYY-MM-DD`.
+
+### Inventory
+
+Each entity's `_Inventory` folder holds five CSV files, each shown as a table under **Inventory** in the menu, after an **Overview**:
+
+| File | Columns |
+|---|---|
+| `Suppliers.csv` | Date Added, Supplier ID, Name, Links (web addresses split by commas), Notes |
+| `Materials.csv` | Date Added, Mat ID, Name, Supplier (a Supplier ID), Notes |
+| `Products.csv` | Date Added, Cat ID, Tentacle, Name, Notes |
+| `Recipes.csv` | Date Added, Recipe ID, Cat ID (the product it makes), Mat Type (`Material` or `Product`), Mat ID, Quantity |
+| `Transactions.csv` | Date Added, Transaction ID, Tentacle, Amount, Type (`Material`, `Product` or blank), Item, Quantity, Status (`Pending` or `Approved`), Notes |
+
+- **Editing** works as on a catalog: double-click a value to change it, the plus button above the table opens a blank row with the next ID and today's date, Return saves it and opens another, Escape stops, and the minus button deletes a row after asking. A missing file is made, with its headings, when its first row is added.
+- **Dropdowns:** Supplier, Tentacle, Cat ID, Mat Type, Type, Status and the item columns are chosen from lists. An item's list follows its type, so a `Material` line lists materials. A Type, its Item and a transaction's Quantity are edited together, in one cell, as each depends on the others.
+- **IDs:** a Supplier ID, Mat ID or Cat ID is on one row only. A Transaction ID or Recipe ID names a transaction or recipe that can have several lines, such as a sale and its postage. A new row always gets an unused ID: the highest number with the prefix the file uses, plus one, in as many digits (`TRA0003` is followed by `TRA0004`). The plus at the end of a transaction or recipe line adds another line with the same ID, straight after that group's last line, copying its date, tentacle or product. A group's lines sit together under a dividing line, with the ID, date, tentacle and a recipe's Cat ID shown only on its first line, though every line in the file keeps its own. The plus that adds a line is on that first line only, and each line's minus deletes just that line.
+- **Recipes:** a product has one recipe, a recipe is for one product (changing one line's Cat ID changes every line of that recipe), a material or product appears once in a recipe, and a product can't be made from a product that's made from it.
+- **Signs:** an Amount is positive for money in and negative for money out, in pounds. A Quantity is positive for stock coming in (an order, or products made or bought in) and negative for stock going out (anything sold or used). A line with a Type needs an Item and a Quantity. Lines without one, such as postage, only count as money.
+- **What can't be changed:** a supplier, material or product another table uses can't be deleted or have its ID changed, and the message says where it's used.
+- **Worked-out columns**, greyed at the end of the Materials and Products tables, come from the transactions and recipes:
+  - A material's **Last order** is its most recent line with a positive Quantity (by Date Added, either status), with that order's **quantity** and **Cost per unit** (the Amount without its sign, divided by the Quantity).
+  - **Stock** adds up the Approved lines' quantities. **On order** adds up the Pending lines with a positive Quantity.
+  - A product's **Cost per unit** adds up each recipe line's Quantity times that material's cost per unit, or that product's own cost for a product line. If something in the recipe has no cost yet it's left out and the cost is marked `*`. A product with no recipe has no cost.
+  - Materials are never taken out of stock automatically when products are made. Add a negative material line to use them up.
+- **Overview** (`inventory-overview.html`): **Money in**, **Money out** and **Financial health** (in minus out) from Approved lines, with Pending lines' totals under each. Under them, **Financial health over time** draws the health so far on each date with an Approved amount: overall as a solid line, and each tentacle's own lines (as its Health column, without sub-tentacles) as a thin dotted line in a theme colour kept by its place in `Tentacles.csv`. Behind the lines, each month's Approved money in rises from £0 as a faded green bar and its money out falls from it as a red one, with every month from the first to the last shown, empty ones included. Hover over the chart for every figure on a date, with that month's in and out. Lines without a date are left out of the chart. **Tentacles** lists each tentacle in menu order with its own in, out, health and pending, and its health **With sub-tentacles** added. A tentacle in a transaction but not in `Tentacles.csv` gets its own row. **Products** lists each product's cost per unit, how many were **Produced** (Approved lines with a positive Quantity), **Sold** (Approved lines with a negative Quantity), its **Stock** and **On order**, its **Material spend** (produced times today's cost per unit) and its **Income** (Approved positive Amounts on its lines).
+- **Compatibility > Inventory** lists a file whose headings differ from the ones above. Fix issues renames an old `Entity` column to `Tentacle`, adds a missing column (Status as `Approved`), turns an old `Direction` column into signed amounts (each `Out` amount made negative) and puts the columns in order, keeping any of your own after them. It also lists, for you to change, rows that break the rules above, and transaction lines whose sign looks wrong: a material bought, or a product added to stock, as money in, or a product sold as money out.
 
 ### Networking
 
@@ -646,6 +673,7 @@ Label/                 one entity's folder, as named in entities.csv
   _Tentacles/          a folder for each top-level tentacle, with its tentacles inside, and Reports.md
   _Networking/         Contacts.md and Events.md
   _Catalogs/           a TAG_Name.csv per catalog
+  _Inventory/          Suppliers, Materials, Products, Recipes and Transactions CSVs
   _Options/           the CSV files behind the Options page, Tentacles.csv among them
 Freelance/             another entity's folder, laid out the same way
 _Dashboard/
@@ -654,6 +682,7 @@ _Dashboard/
   todos.js             finds status-prefixed items in markdown
   document-edits.js    blocks, milestones and single-line text edits
   catalogs.js          catalog files: names, rows and catalog numbers
+  inventory.js         inventory files: columns, checks, IDs, edits and the figures worked out from them
   changes.js           line diffs, change logs and Syncthing conflict copies
   test/                unit tests (node --test)
   dev/                 checks to run against a copy of the data: API snapshot and page sweep
@@ -726,6 +755,7 @@ _Dashboard/
   - `context.js`: which entity a request works on, its data paths, and what the request has already read (a page load reads each file once, and any write clears what was kept)
   - `renames.js`: files and folders that have been renamed, listed and renamed by Compatibility's Core files page (old names are never read)
   - `store.js`: settings, project and tentacle folders, catalogs, and safe writes with change logs
+  - `inventory.js`: reading and writing the Inventory CSVs, and the Overview's figures
   - `tasks.js`: where statuses count, the Todos list and status changes
   - `networking.js`: Contacts and Events
   - `documents.js`: project, tentacle, Archive Index and Incubator pages and their edits

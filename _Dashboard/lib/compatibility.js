@@ -26,6 +26,8 @@ const {
 const { entryTaskLines } = require('./tasks');
 const { NOT_FOUND, eventFieldTarget } = require('./networking');
 const { writeTentacleFile } = require('./documents');
+const { TABLES: INVENTORY_TABLES, TABLE_NAMES: INVENTORY_NAMES, headingProblems, fixHeadings, rowProblems } = require('../inventory');
+const { readTables, tablePath } = require('./inventory');
 
 // What Fix issues would write for each of an event's own-control fields that needs it, as
 // { at, value } (at: its place in the page's fields), with the problems found. A value that
@@ -327,6 +329,31 @@ async function fixCoreFile(key, file) {
   return { code: 200, body: { ok: true } };
 }
 
+// Inventory files whose headings need changing, or whose rows break the rules the Inventory
+// pages keep to. Only headings can be fixed: rows need someone to decide what they meant.
+async function incompatibleInventory() {
+  const [tables, tentacles] = await Promise.all([readTables(), readTentacles()]);
+  const rows = rowProblems(tables, tentacles.map((t) => t.id));
+  const found = INVENTORY_NAMES.filter((name) => !tables[name].missing).map((name) => ({
+    key: name,
+    name: INVENTORY_TABLES[name].title,
+    file: INVENTORY_TABLES[name].file,
+    directory: '_Inventory',
+    href: 'inventory.html?table=' + name,
+    problems: headingProblems(tables[name].columns, name).concat(rows[name].map((text) => ({ text, kind: 'error' }))),
+  }));
+  return { checked: found.length, rows: found.filter((row) => row.problems.length) };
+}
+
+async function fixInventoryFile(name, file) {
+  if (!Object.hasOwn(INVENTORY_TABLES, name) || INVENTORY_TABLES[name].file !== file) return { code: 400, body: { error: 'Invalid request' } };
+  const text = await readIfExists(tablePath(name));
+  if (text === null) return NOT_FOUND;
+  const fixed = fixHeadings(text, name);
+  if (fixed !== text) await writeFileSafely(tablePath(name), fixed);
+  return { code: 200, body: { ok: true } };
+}
+
 // What's wrong with one of a tentacle's files, by the same rule as projectFileProblems.
 function tentacleFileProblems(tentacle, files, file, content) {
   if (file !== primaryTentacleFile(tentacle, files) && !hasDashboardStructure(content)) return [unknownMarkdown()];
@@ -432,6 +459,7 @@ const fixCompatibility = ({ type, key, file, main, leader }) => {
   if (type === 'projects') return fixProject(key, file, main, leader);
   if (type === 'events') return /^[1-9]\d*$/.test(key) && file ? fixEvent(Number(key), file) : { code: 400, body: { error: 'Invalid request' } };
   if (type === 'core') return fixCoreFile(key, file);
+  if (type === 'inventory') return fixInventoryFile(key, file);
   return fixTentacle(key, file);
 };
 
@@ -440,5 +468,6 @@ module.exports = {
   incompatibleProjects,
   incompatibleCoreFiles,
   incompatibleTentacles,
+  incompatibleInventory,
   fixCompatibility,
 };

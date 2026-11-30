@@ -468,7 +468,7 @@ Each card, and each text item, has a tick box to mark it done. The ticks are sav
 
 ## Review project compatibility
 
-Under **Compatibility** in the left menu, the pages check your tentacle, project and event files, and the dashboard's own core files, are in the format the dashboard expects. An orange number beside each page says how many boxes it lists, and it goes away once there are none. Each problem is coloured by what can be done about it:
+Under **Compatibility** in the left menu, the pages check your tentacle, project, event and inventory files, and the dashboard's own core files, are in the format the dashboard expects. An orange number beside each page says how many boxes it lists, and it goes away once there are none. Each problem is coloured by what can be done about it:
 
 - **Accent colour:** a missing field, heading or tentacle file. Select **Fix issues** to add it automatically.
 - **Pink:** something you need to change by hand. This example is a directory listed in Options that doesn't exist yet.
@@ -507,6 +507,7 @@ Your files are organised like this:
 - `_Options`: the settings files behind the Options page, including `Tentacles.csv`.
 - `_Networking`: `Contacts.md` and `Events.md`.
 - `_Catalogs`: a CSV file per catalog, named with its tag and name, such as `RLS_Record_Label_Studios.csv`. [Keep a catalog of your releases](#keep-a-catalog-of-your-releases) shows how to use them.
+- `_Inventory`: your suppliers, materials, products, recipes and transactions, from [Keep track of your inventory and money](#keep-track-of-your-inventory-and-money).
 - `Projects`, and any other directory in `PROJECTS`: a folder per project.
 - `_Time_Management`: `Review.md` and `Plan.md`.
 - `_Incubator.md`: your ideas, from [Keep ideas in the Incubator](#keep-ideas-in-the-incubator).
@@ -591,6 +592,26 @@ To add records, select the plus button beside the table. A blank record opens wi
 To show a picture, put it in the `_Images` folder and write its name in double square brackets, such as `[[IMAGE#Logo.png]]` for your logo. Type dates the same way as everywhere else. Each **Release date** is shown on the Timeline, with the record's picture when you point at it.
 
 Each catalog is saved as a spreadsheet file in the `_Catalogs` folder, so you can also open it in any spreadsheet program. Columns you add there appear in the dashboard too.
+
+## Keep track of your inventory and money
+
+Under **Inventory** in the left menu are five tables, each a spreadsheet file in your entity's `_Inventory` folder:
+
+- **Suppliers:** who you buy from, with links to their shops.
+- **Materials:** what you buy to make things, and who supplies each.
+- **Products:** what you make or sell, and which tentacle each belongs to.
+- **Recipes:** what goes into each product, and how many of each.
+- **Transactions:** money and stock coming in and going out.
+
+They work like a catalog. Select the plus button beside a table's title to add a row: the ID and today's date are filled in, and the boxes with a list, such as a material's supplier, offer what's already in the other tables. Press Return to save it and start another, and Escape when you're done. Double-click any value to change it, and use the minus button at the end of a row to delete it. Something another table uses, such as a supplier with materials, can't be deleted until nothing uses it.
+
+On **Transactions**, money in is a positive Amount and money out a negative one, such as `-34.32` for a delivery of materials. A positive Quantity is stock coming in, and a negative one stock going out, so selling one product is `-1`. Choose **Material** or **Product** as the Type to say what the line is for, or leave it blank for money only, such as postage. Mark a line **Pending** until the money or the stock has actually arrived. A transaction can have several lines, such as a sale and its postage. They're shown together, with the ID, date and tentacle on the first line only and a line between one transaction and the next. Select the plus button at the end of a transaction's first line to add another line to it. The minus button on any line deletes just that line. Recipes work the same way, with one line for each material or product a recipe uses, and the product shown on the first line only.
+
+Each material shows what it cost per item at its last order, how many you have, and how many are on order. Each product shows what it costs to make, from its recipe and those latest prices, and how many you have. Making products doesn't use up materials by itself: add a material line with a negative Quantity when you use them.
+
+Select **Overview** to see the money in and out, your financial health (money in minus money out) with a chart of how it has changed over time (the solid line is the total and each dotted line is one tentacle, and behind them green bars rise for the money in each month and red bars fall for the money out; point at the chart to see the figures for a date and its month), the same for each tentacle with and without the tentacles under it, and for each product what it costs to make, how many were made and sold, the money spent on its materials and the money it has brought in. Only approved lines count. Pending ones are shown underneath.
+
+If a file was made by hand with different column names, or a line looks wrong, such as a purchase written as money in, the **Inventory** page under **Compatibility** lists it. Fix issues sorts out the column names.
 
 ## Work together as a team
 

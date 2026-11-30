@@ -5,7 +5,7 @@
 **Date Closed**:
 **Active Timeframe**: 2026-11-25 to 2026-12-05
 **Project Dependency**: MUSART First album
-**Owner** : #Hexajessimal
+**Leader** : #Hexajessimal
 
 ## Notes
 

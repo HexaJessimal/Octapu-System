@@ -33,8 +33,10 @@ const {
 } = require('./lib/documents');
 const {
   incompatibleEvents, incompatibleProjects, incompatibleCoreFiles, incompatibleTentacles,
-  fixCompatibility,
+  incompatibleInventory, fixCompatibility,
 } = require('./lib/compatibility');
+const { readInventory, inventoryOverview, saveInventoryRow } = require('./lib/inventory');
+const { TABLES: INVENTORY_TABLES } = require('./inventory');
 const { collectTimeline, tentacleTimeline, timelineGroups, timelineEvents, timelineReleases } = require('./lib/timeline');
 const {
   readAgendaTable, isAgendaRow, isAgendaCheck, saveAgendaRow, checkAgendaItem, markReviewed,
@@ -219,6 +221,19 @@ const isCatalogRow = (body) =>
       body.index >= 0 &&
       typeof body.number === 'string' &&
       (body.action === 'delete' || (typeof body.column === 'string' && typeof body.to === 'string'))));
+// An inventory row: `values` by column name to add one, or the row's position and ID to add a
+// line to its group, change a cell (and `more` cells that depend on it) or delete it.
+const isTextMap = (values) => values !== null && typeof values === 'object' && !Array.isArray(values) && Object.values(values).every((v) => typeof v === 'string');
+const isInventoryRow = (body) =>
+  typeof body.table === 'string' &&
+  Object.hasOwn(INVENTORY_TABLES, body.table) &&
+  ((body.action === 'add' && isTextMap(body.values)) ||
+    (['line', 'update', 'delete'].includes(body.action) &&
+      Number.isInteger(body.index) &&
+      body.index >= 0 &&
+      typeof body.id === 'string' &&
+      (body.action !== 'line' || isTextMap(body.values)) &&
+      (body.action !== 'update' || (typeof body.column === 'string' && typeof body.to === 'string' && (body.more === undefined || isTextMap(body.more))))));
 // Deleting an entry or a milestone: the line its heading is on, and the heading's text.
 const isHeadingRemoval = (body) => hasLine(body) && typeof body.title === 'string';
 const isTaskRow = (body) => hasLine(body) && (typeof body.status === 'string' || body.status === null) && typeof body.text === 'string';
@@ -264,7 +279,7 @@ const isPromotion = (body) => isNamedEntryRow(body) && ['start', 'end', 'leader'
 const isEventField = (body) =>
   Number.isInteger(body.line) && typeof body.title === 'string' && typeof body.label === 'string' && ['start', 'end', 'value'].every((k) => body[k] === undefined || typeof body[k] === 'string');
 const isCompatibilityFix = ({ type, key, file, main, leader }) =>
-  ['projects', 'tentacles', 'events', 'core'].includes(type) && typeof key === 'string' && [file, main, leader].every((v) => v === undefined || typeof v === 'string');
+  ['projects', 'tentacles', 'events', 'core', 'inventory'].includes(type) && typeof key === 'string' && [file, main, leader].every((v) => v === undefined || typeof v === 'string');
 const isHelpRead = ({ read }) => typeof read === 'boolean';
 const isFocusSubmit = ({ items }) =>
   Array.isArray(items) && items.every((i) => i && typeof i.folder === 'string' && typeof i.text === 'string' && isDepth(i.depth));
@@ -379,6 +394,7 @@ async function route(req, res) {
     if (url.pathname === '/api/milestone' && req.method === 'POST') return handleEdit(req, res, isNewTitled, saveNewMilestone);
     if (url.pathname === '/api/catalogs' && req.method === 'POST') return handleEdit(req, res, isNewCatalog, createCatalog);
     if (url.pathname === '/api/catalog-row' && req.method === 'POST') return handleEdit(req, res, isCatalogRow, saveCatalogRow);
+    if (url.pathname === '/api/inventory-row' && req.method === 'POST') return handleEdit(req, res, isInventoryRow, saveInventoryRow);
     if (url.pathname === '/api/milestone-remove' && req.method === 'POST') return handleEdit(req, res, isHeadingRemoval, deleteMilestone);
     if (url.pathname === '/api/block-remove' && req.method === 'POST') return handleEdit(req, res, isHeadingRemoval, deleteBlock);
     if (url.pathname === '/api/block-task-list' && req.method === 'POST') return handleEdit(req, res, isSectionFlag, saveBlockTaskList);
@@ -436,6 +452,11 @@ async function route(req, res) {
       const catalog = await readCatalog(url.searchParams.get('file') || '');
       return catalog ? sendJson(res, 200, catalog) : sendJson(res, 404, { error: 'Catalog not found.' });
     }
+    if (url.pathname === '/api/inventory') {
+      const table = await readInventory(url.searchParams.get('table') || '');
+      return table ? sendJson(res, 200, table) : sendJson(res, 404, { error: 'No such inventory table.' });
+    }
+    if (url.pathname === '/api/inventory-overview') return sendJson(res, 200, await inventoryOverview());
     if (url.pathname === '/api/timeline') {
       // A tentacle page's Timeline has only its own projects, and no event or release lines.
       const tentacle = url.searchParams.get('tentacle');
@@ -478,6 +499,7 @@ async function route(req, res) {
       if (type === 'tentacles') return sendJson(res, 200, await incompatibleTentacles());
       if (type === 'events') return sendJson(res, 200, await incompatibleEvents());
       if (type === 'core') return sendJson(res, 200, await incompatibleCoreFiles());
+      if (type === 'inventory') return sendJson(res, 200, await incompatibleInventory());
       return sendJson(res, 404, { error: 'Page not found' });
     }
     if (url.pathname === '/api/networking') {
@@ -550,7 +572,7 @@ async function route(req, res) {
 // already there is left alone.
 function requiredDirs(root) {
   const p = dataPaths(root);
-  return [p.NETWORKING_DIR, p.OPTIONS_DIR, p.TENTACLE_DIR, path.join(root, 'Projects'), p.TIME_MANAGEMENT_DIR, p.CATALOGS_DIR];
+  return [p.NETWORKING_DIR, p.OPTIONS_DIR, p.TENTACLE_DIR, path.join(root, 'Projects'), p.TIME_MANAGEMENT_DIR, p.CATALOGS_DIR, p.INVENTORY_DIR];
 }
 function starterFiles(root) {
   const p = dataPaths(root);

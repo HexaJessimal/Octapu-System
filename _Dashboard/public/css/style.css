@@ -3485,6 +3485,162 @@ a.home-stat:hover {
 .catalog-new-hint .quick-add-hint {
   margin: 0;
 }
+/* ---------- inventory ---------- */
+
+.inventory-note {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  color: var(--text-soft);
+}
+.summary .inventory-note {
+  margin: 12px 0 0;
+}
+/* Worked-out columns can't be edited, so they're greyed. */
+.label-table .inventory-figure {
+  color: var(--text-soft);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.inventory-figure.is-incomplete {
+  color: var(--caution);
+}
+.inventory-id {
+  white-space: nowrap;
+}
+/* A grouped table (Recipes, Transactions) reads as one block per transaction or recipe: a
+   clear line above each, and none between its lines. */
+.label-table tr.is-group-start td {
+  border-top: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
+}
+.label-table tr.is-group-line td {
+  border-top-color: transparent;
+}
+.inventory-ref {
+  white-space: nowrap;
+}
+.inventory-ref-name {
+  color: var(--text-soft);
+  font-size: 0.85em;
+}
+.inventory-money {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.inventory-money.is-out {
+  color: var(--alert);
+}
+.inventory-money.is-health {
+  color: var(--complete);
+}
+.inventory-money.is-health.is-out {
+  color: var(--alert);
+}
+.inventory-pending {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--text-soft);
+}
+.inventory-status.is-pending {
+  color: var(--pending);
+}
+.inventory-status.is-approved {
+  color: var(--text-soft);
+}
+.inventory-actions {
+  white-space: nowrap;
+}
+.inventory-actions > button {
+  display: inline-block;
+  vertical-align: middle;
+}
+.inventory-actions .add-button {
+  margin-right: 6px;
+}
+/* A Type, its Item and a Quantity, edited together in one cell. */
+.inventory-linked {
+  display: grid;
+  gap: 6px;
+  min-width: 180px;
+}
+.inventory-linked-field {
+  display: grid;
+  gap: 2px;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-soft);
+}
+.inventory-linked-field .inline-field {
+  font-size: 0.9rem;
+  text-transform: none;
+  letter-spacing: normal;
+}
+/* Inventory tables are wide, so their cells are a little tighter than the Options tables'. */
+.inventory-page .label-table th,
+.inventory-page .label-table td {
+  padding-left: 9px;
+  padding-right: 9px;
+}
+.inventory-table .is-number {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* Tentacles are indented by level, in their level's colour, as in the menu. */
+.inventory-tentacle {
+  display: inline-block;
+  padding-left: calc(var(--level-depth, 0) * 18px);
+  color: var(--level);
+  font-weight: 560;
+}
+/* Financial health over time, under the Money totals: the overall line solid and a little
+   thicker, each tentacle's own a thin dotted line. */
+.inventory-health {
+  margin-top: 18px;
+}
+.inventory-health-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 18px;
+}
+.inventory-health-head h3 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.inventory-health-head .chart-legend {
+  margin-top: 0;
+}
+.inventory-health-line.is-overall {
+  stroke-width: 2.5;
+}
+.inventory-health-line.is-dotted {
+  stroke-width: 2;
+  stroke-dasharray: 0 5;
+}
+/* Each month's money in and out, faded so the lines in front stay easy to read. */
+.inventory-health-bar,
+.inventory-health-bar-key {
+  opacity: 0.4;
+}
+.inventory-health-tip-month {
+  margin: 6px 0 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.chart-key-line.inventory-health-key.is-overall {
+  height: 3px;
+}
+.chart-key-line.inventory-health-key.is-dotted {
+  height: 0;
+  border-top: 2px dotted var(--series);
+  border-radius: 0;
+  background: none;
+}
+
 .row-remove {
   --button-icon: url('../img/circle-minus-outline.svg');
   position: relative;

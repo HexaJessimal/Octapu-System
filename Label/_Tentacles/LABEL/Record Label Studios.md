@@ -10,6 +10,7 @@ I am sure of this.
 Well. Mostly sure.
 
 ## Tasks
+**Task List**: Yes
 - [x] ARCHIVED [#A] Set up my  new Music Studio
   CLOSED: [2026-11-10 Tue 11:16]
 - [x] ARCHIVED [#B] Set up my first Label project

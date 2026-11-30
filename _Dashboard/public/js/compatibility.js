@@ -1,11 +1,11 @@
-// Compatibility pages: the projects, tentacles, events or core files whose markdown needs changes.
+// Compatibility pages: the projects, tentacles, events, core files or inventory files that need changes.
 (function () {
   'use strict';
   const { parseFolder, STATUS_LABELS, escapeHtml, component, getJson, postJson, UNREACHABLE } = window.PMS;
 
   const contentEl = document.getElementById('content');
   const titleEl = document.getElementById('page-title');
-  const TITLES = { projects: 'Project compatibility', tentacles: 'Tentacle compatibility', events: 'Event and contact compatibility', core: 'Core file compatibility' };
+  const TITLES = { projects: 'Project compatibility', tentacles: 'Tentacle compatibility', events: 'Event and contact compatibility', core: 'Core file compatibility', inventory: 'Inventory compatibility' };
   const requested = new URLSearchParams(location.search).get('type');
   const type = Object.hasOwn(TITLES, requested) ? requested : 'projects';
   const title = TITLES[type];
@@ -13,7 +13,7 @@
   function describe(row) {
     // A box for a whole file names its page; the others are events.
     if (type === 'events') return { name: row.name, href: row.page ? 'networking.html?page=' + row.page : 'networking.html?page=events#' + encodeURIComponent(row.name), pill: '' };
-    if (type === 'core') return { name: row.name, href: row.href, pill: '' }; // a file the dashboard relies on
+    if (type === 'core' || type === 'inventory') return { name: row.name, href: row.href, pill: '' }; // a file the dashboard relies on
     if (type === 'tentacles') {
       return { name: row.name, href: row.id ? 'tentacle.html?id=' + encodeURIComponent(row.id) : null, pill: '' };
     }
@@ -60,6 +60,7 @@
   function fixKey(row) {
     if (type === 'events') return { key: String(row.line), file: row.name };
     if (type === 'core') return { key: row.key, file: row.file }; // which rename, and the old name
+    if (type === 'inventory') return { key: row.key, file: row.file }; // which table, and its file
     if (row.archiveLine) return { key: 'archive:' + row.archiveLine, file: row.name }; // an _Archive.md entry
     return { key: type === 'projects' ? row.folder : row.id, file: row.file };
   }

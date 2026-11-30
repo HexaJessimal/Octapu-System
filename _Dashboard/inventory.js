@@ -1,0 +1,556 @@
+// Inventory: five CSVs in an entity's _Inventory folder (suppliers, materials, products,
+// recipes and transactions), the rules for editing them, and the figures worked out from them.
+// Pure text functions only; lib/inventory.js does the file work.
+'use strict';
+
+const { parseCsv } = require('./todos');
+const { catalogText } = require('./catalogs');
+
+// Each file's columns, in the order a new file is written. A column's kind decides how it's
+// checked and which control edits it:
+//   date: YYYY-MM-DD.  id: the row's ID.  text, links (URLs split by commas).
+//   ref: an ID from another table.  item: an ID from the table its `by` column names.
+//   tentacle: a Tentacles.csv ID.  choice: one of `choices`.
+// A `shared` column is the same on every line of a group, so the page shows it once.
+//   money: GBP, + in and - out.  quantity: + in and - out.  amount: a positive quantity.
+const TABLES = {
+  suppliers: {
+    title: 'Suppliers',
+    noun: 'supplier',
+    file: 'Suppliers.csv',
+    prefix: 'S',
+    width: 3,
+    columns: [
+      { name: 'Date Added', kind: 'date' },
+      { name: 'Supplier ID', kind: 'id' },
+      { name: 'Name', kind: 'text', required: true },
+      { name: 'Links', kind: 'links' },
+      { name: 'Notes', kind: 'text' },
+    ],
+  },
+  materials: {
+    title: 'Materials',
+    noun: 'material',
+    file: 'Materials.csv',
+    prefix: 'M',
+    width: 1,
+    columns: [
+      { name: 'Date Added', kind: 'date' },
+      { name: 'Mat ID', kind: 'id' },
+      { name: 'Name', kind: 'text', required: true },
+      { name: 'Supplier', kind: 'ref', table: 'suppliers' },
+      { name: 'Notes', kind: 'text' },
+    ],
+  },
+  products: {
+    title: 'Products',
+    noun: 'product',
+    file: 'Products.csv',
+    prefix: 'P',
+    width: 3,
+    columns: [
+      { name: 'Date Added', kind: 'date' },
+      { name: 'Cat ID', kind: 'id' },
+      { name: 'Tentacle', kind: 'tentacle', required: true },
+      { name: 'Name', kind: 'text', required: true },
+      { name: 'Notes', kind: 'text' },
+    ],
+  },
+  // A recipe is every line with its Recipe ID: one line per material or product it uses.
+  recipes: {
+    title: 'Recipes',
+    noun: 'recipe line',
+    file: 'Recipes.csv',
+    prefix: 'RP',
+    width: 1,
+    grouped: true,
+    columns: [
+      { name: 'Date Added', kind: 'date' },
+      { name: 'Recipe ID', kind: 'id' },
+      { name: 'Cat ID', kind: 'ref', table: 'products', required: true, shared: true },
+      { name: 'Mat Type', kind: 'choice', choices: ['Material', 'Product'], required: true },
+      { name: 'Mat ID', kind: 'item', by: 'Mat Type', required: true },
+      { name: 'Quantity', kind: 'amount', required: true },
+    ],
+  },
+  // A transaction is every line with its Transaction ID, such as a sale and its postage.
+  transactions: {
+    title: 'Transactions',
+    noun: 'transaction line',
+    file: 'Transactions.csv',
+    prefix: 'TRA',
+    width: 4,
+    grouped: true,
+    columns: [
+      { name: 'Date Added', kind: 'date' },
+      { name: 'Transaction ID', kind: 'id' },
+      { name: 'Tentacle', kind: 'tentacle', required: true },
+      { name: 'Amount', kind: 'money', required: true },
+      { name: 'Type', kind: 'choice', choices: ['Material', 'Product'] },
+      { name: 'Item', kind: 'item', by: 'Type' },
+      { name: 'Quantity', kind: 'quantity' },
+      { name: 'Status', kind: 'choice', choices: ['Pending', 'Approved'], required: true, fallback: 'Approved' },
+      { name: 'Notes', kind: 'text' },
+    ],
+  },
+};
+const TABLE_NAMES = Object.keys(TABLES);
+// A Type or Mat Type names the table its item comes from.
+const ITEM_TABLES = { material: 'materials', product: 'products' };
+
+const idColumn = (name) => TABLES[name].columns.find((c) => c.kind === 'id').name;
+const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+
+// ---------- reading ----------
+
+// A file's headings and rows, each row padded or trimmed to the headings. A missing or empty
+// file has the table's own headings.
+function parseTable(text, name) {
+  const all = text === null ? [] : parseCsv(text).filter((row) => row.some((v) => v.trim() !== ''));
+  const columns = all.length ? all[0].map((h) => h.trim()) : TABLES[name].columns.map((c) => c.name);
+  const rows = all.slice(1).map((row) => columns.map((_, i) => (row[i] || '').trim()));
+  return { columns, rows };
+}
+
+// Rows as objects keyed by the table's column names. Headings are matched ignoring case. A
+// column the file doesn't have is blank, or left out when `strict`, so it isn't checked.
+function records({ columns, rows }, name, strict = false) {
+  const at = TABLES[name].columns.map((c) => [c.name, columns.findIndex((h) => same(h, c.name))]).filter(([, i]) => !strict || i !== -1);
+  return rows.map((row, index) => Object.assign({ index }, ...at.map(([key, i]) => ({ [key]: i === -1 ? '' : row[i] }))));
+}
+
+// A typed number: "£1,234.50", "-3" or "−3". Null if it isn't one.
+function readNumber(value) {
+  const text = String(value).trim().replace(/^([-−]?)\s*£/, '$1').replace(/,/g, '').replace(/^−/, '-');
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : null;
+}
+
+const typeTable = (value) => ITEM_TABLES[String(value).trim().toLowerCase()] || null;
+
+// ---------- IDs ----------
+
+// The next free ID: one more than the highest number used with the prefix the table's rows
+// use, in as many digits, so S002 is followed by S003 and TRA0003 by TRA0004.
+function nextId(name, table) {
+  const ids = records(table, name).map((r) => r[idColumn(name)]).filter(Boolean);
+  const last = ids.map((id) => id.match(/^(.*?)(\d+)$/)).filter(Boolean).pop();
+  const prefix = last ? last[1] : TABLES[name].prefix;
+  const width = last ? last[2].length : TABLES[name].width;
+  const used = ids.map((id) => id.match(/^(.*?)(\d+)$/)).filter((m) => m && same(m[1], prefix)).map((m) => Number(m[2]));
+  const taken = new Set(ids.map((id) => id.toLowerCase()));
+  let n = (used.length ? Math.max(...used) : 0) + 1;
+  while (taken.has((prefix + String(n).padStart(width, '0')).toLowerCase())) n++;
+  return prefix + String(n).padStart(width, '0');
+}
+
+// Where an ID is used in the other tables, as "2 recipe lines and 1 transaction line".
+function usesOf(name, id, tables) {
+  if (!id) return [];
+  const count = (table, test) => records(tables[table], table).filter(test).length;
+  const found = [];
+  const add = (n, noun) => n && found.push(`${n} ${noun}${n === 1 ? '' : 's'}`);
+  if (name === 'suppliers') add(count('materials', (r) => same(r.Supplier, id)), 'material');
+  if (name === 'materials' || name === 'products') {
+    const type = name === 'materials' ? 'material' : 'product';
+    if (name === 'products') add(count('recipes', (r) => same(r['Cat ID'], id)), 'recipe line for it');
+    add(count('recipes', (r) => same(r['Mat Type'], type) && same(r['Mat ID'], id)), 'recipe line using it');
+    add(count('transactions', (r) => same(r.Type, type) && same(r.Item, id)), 'transaction line');
+  }
+  return found;
+}
+
+const listText = (items) => (items.length > 1 ? items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1] : items[0]);
+
+// ---------- checking a row ----------
+
+// The IDs each dropdown offers: suppliers, materials, products and tentacles.
+function idSets(tables, tentacleIds) {
+  const ids = (name) => records(tables[name], name).map((r) => r[idColumn(name)]).filter(Boolean);
+  return { suppliers: ids('suppliers'), materials: ids('materials'), products: ids('products'), tentacles: tentacleIds };
+}
+
+// A product's recipe uses another product: true if that one's recipe leads back to `catId`.
+function makesLoop(recipes, catId, usedId) {
+  const seen = new Set();
+  const uses = (id) => {
+    if (same(id, catId)) return true;
+    if (seen.has(id.toLowerCase())) return false;
+    seen.add(id.toLowerCase());
+    return recipes.filter((r) => same(r['Cat ID'], id) && same(r['Mat Type'], 'product')).some((r) => uses(r['Mat ID']));
+  };
+  return uses(usedId);
+}
+
+// Tidies `row` (an object keyed by column name) in place and returns an error message, or null.
+// `others` are the table's other rows, also as objects.
+function rowError(name, row, others, tables, tentacleIds) {
+  const ids = idSets(tables, tentacleIds);
+  const known = (list, value) => list.find((id) => same(id, value));
+  for (const column of TABLES[name].columns) {
+    if (!(column.name in row)) continue; // a column the file doesn't have
+    let value = String(row[column.name]).trim();
+    if (!value && column.fallback) value = column.fallback;
+    if (!value) {
+      if (column.required) return `${column.name} can't be empty.`;
+      row[column.name] = '';
+      continue;
+    }
+    if (column.kind === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(value)) return `${column.name} needs a date.`;
+    if (column.kind === 'choice') {
+      const choice = column.choices.find((c) => same(c, value));
+      if (!choice) return `${column.name} must be ${listText(column.choices.map((c) => c)).replace(/ and /, ' or ')}.`;
+      value = choice;
+    }
+    if (column.kind === 'tentacle') {
+      if (!known(ids.tentacles, value)) return `${value} isn't a tentacle.`;
+      value = known(ids.tentacles, value);
+    }
+    if (column.kind === 'ref') {
+      if (!known(ids[column.table], value)) return `${value} isn't in ${TABLES[column.table].title}.`;
+      value = known(ids[column.table], value);
+    }
+    if (column.kind === 'money' || column.kind === 'quantity' || column.kind === 'amount') {
+      const n = readNumber(value);
+      if (n === null) return `${column.name} needs a number.`;
+      if (column.kind !== 'money' && n === 0) return `${column.name} can't be 0.`;
+      if (column.kind === 'amount' && n < 0) return `${column.name} needs to be more than 0.`;
+      value = column.kind === 'money' ? n.toFixed(2) : String(n);
+    }
+    row[column.name] = value;
+  }
+  // An item needs a type to say where it's from, and a quantity of it.
+  const item = TABLES[name].columns.find((c) => c.kind === 'item');
+  if (item && item.name in row) {
+    const from = typeTable(row[item.by]);
+    if (row[item.by] && !row[item.name]) return `Choose the ${row[item.by].toLowerCase()} for ${item.name}.`;
+    if (!row[item.by] && row[item.name]) return `Choose a ${item.by} for ${row[item.name]}.`;
+    if (from) {
+      const id = known(ids[from], row[item.name]);
+      if (!id) return `${row[item.name]} isn't in ${TABLES[from].title}.`;
+      row[item.name] = id;
+    }
+    if (name === 'transactions' && 'Quantity' in row && Boolean(row.Type) !== Boolean(row.Quantity))
+      return row.Type ? 'A line with a Type needs a Quantity.' : 'A Quantity needs a Type and an Item.';
+  }
+  const idName = idColumn(name);
+  const id = row[idName];
+  if (!id) return `${idName} can't be empty.`;
+  if (!TABLES[name].grouped && others.some((r) => same(r[idName], id))) return `${id} is already in ${TABLES[name].title}.`;
+  if (name === 'recipes') {
+    const lines = others.filter((r) => same(r['Recipe ID'], id));
+    if (lines.some((r) => !same(r['Cat ID'], row['Cat ID']))) return `${id} is the recipe for ${lines[0]['Cat ID']}.`;
+    const recipe = others.find((r) => same(r['Cat ID'], row['Cat ID']) && !same(r['Recipe ID'], id));
+    if (recipe) return `${row['Cat ID']} already has the recipe ${recipe['Recipe ID']}. Add a line to that one instead.`;
+    if (lines.some((r) => same(r['Mat Type'], row['Mat Type']) && same(r['Mat ID'], row['Mat ID']))) return `${row['Mat ID']} is already in ${id}.`;
+    if (same(row['Mat Type'], 'product') && makesLoop([...others, row], row['Cat ID'], row['Mat ID'])) return `${row['Cat ID']} can't be made from ${row['Mat ID']}, as ${row['Mat ID']} is made from ${row['Cat ID']}.`;
+  }
+  return null;
+}
+
+// ---------- editing ----------
+
+// Adds, changes or deletes a row. Returns { text } or { error, code }. Rows are found by
+// `index`, checked against the `id` they had when the page was drawn.
+//   add:    `values` by column name. A blank ID gets the next one. An ID in use is refused.
+//   line:   another line of the grouped row at `index`, with its ID.
+//   update: `column` set to `to`, and any `more` columns (a Type with its Item) at once.
+//   delete: the row goes, unless another table uses its ID.
+// `tables` holds every table as read, including this one, and `tentacleIds` the tentacles.
+function editInventoryCsv(text, name, body, tables, tentacleIds) {
+  const table = parseTable(text, name);
+  const { columns, rows } = table;
+  const idName = idColumn(name);
+  const idAt = columns.findIndex((h) => same(h, idName));
+  if (idAt === -1) return { error: `${TABLES[name].file} has no ${idName} column. Fix it on the Compatibility page.` };
+  const all = records(table, name, true);
+  // Only the columns the file has, keyed by its own headings.
+  const asRow = (record) => columns.map((h) => {
+    const column = TABLES[name].columns.find((c) => same(c.name, h));
+    return String(record[column ? column.name : h] || '');
+  });
+  const fromValues = (values) => Object.assign({}, ...columns.map((h) => {
+    const column = TABLES[name].columns.find((c) => same(c.name, h));
+    return { [column ? column.name : h]: String(values[column ? column.name : h] || '').trim() };
+  }));
+  const changed = { error: 'That row has changed in the file, so nothing was updated.', code: 409 };
+  const done = (list) => ({ text: catalogText(text === null ? '\r\n' : text, columns, list) });
+
+  if (body.action === 'add') {
+    const row = fromValues(body.values);
+    const given = row[idName];
+    if (!given) row[idName] = nextId(name, table);
+    else if (all.some((r) => same(r[idName], given))) return { error: `${given} is already in use.${TABLES[name].grouped ? ' Use Add a line on it instead.' : ''}` };
+    const error = rowError(name, row, all, tables, tentacleIds);
+    return error ? { error } : done([...rows, asRow(row)]);
+  }
+  const target = all[body.index];
+  if (!target || target[idName] !== body.id) return changed;
+  if (body.action === 'line') {
+    if (!TABLES[name].grouped) return { error: 'Invalid request' };
+    const row = fromValues(Object.assign({}, body.values, { [idName]: target[idName] }));
+    const error = rowError(name, row, all, tables, tentacleIds);
+    if (error) return { error };
+    // Straight after the group's last line, so a transaction's lines stay together.
+    const last = Math.max(...all.filter((r) => r[idName] === target[idName]).map((r) => r.index));
+    return done([...rows.slice(0, last + 1), asRow(row), ...rows.slice(last + 1)]);
+  }
+  if (body.action === 'delete') {
+    const uses = TABLES[name].grouped ? [] : usesOf(name, target[idName], tables);
+    if (uses.length) return { error: `${target[idName]} is used by ${listText(uses)}, so it can't be deleted.` };
+    return done(rows.filter((_, i) => i !== body.index));
+  }
+  const column = TABLES[name].columns.find((c) => same(c.name, body.column));
+  const key = column ? column.name : columns.find((h) => h === body.column);
+  if (!key || !columns.some((h) => same(h, key))) return { error: 'Invalid request' };
+  const more = Object.entries(body.more || {}).map(([h, v]) => [(TABLES[name].columns.find((c) => same(c.name, h)) || {}).name, v]);
+  if (more.some(([h]) => !h || !(h in target))) return { error: 'Invalid request' };
+  const row = Object.assign({}, target, Object.fromEntries(more.map(([h, v]) => [h, String(v)])), { [key]: String(body.to) });
+  const others = all.filter((r) => r.index !== body.index);
+  if (key === idName) {
+    if (!row[idName].trim()) return { error: `${idName} can't be empty.` };
+    const uses = TABLES[name].grouped ? [] : usesOf(name, target[idName], tables);
+    if (uses.length && !same(row[idName], target[idName])) return { error: `${target[idName]} is used by ${listText(uses)}, so its ID can't change.` };
+    if (TABLES[name].grouped && others.some((r) => same(r[idName], row[idName].trim()))) return { error: `${row[idName].trim()} is already in use.` };
+  }
+  // A recipe is for one product, so changing one line's product changes them all.
+  const group = name === 'recipes' && key === 'Cat ID' ? others.filter((r) => r[idName] === target[idName]) : [];
+  const checked = others.filter((r) => !group.includes(r));
+  const error = rowError(name, row, checked, tables, tentacleIds);
+  if (error) return { error };
+  const out = rows.slice();
+  out[body.index] = asRow(row);
+  group.forEach((r) => (out[r.index] = asRow(Object.assign({}, r, { 'Cat ID': row['Cat ID'] }))));
+  return done(out);
+}
+
+// ---------- figures ----------
+
+const sum = (list) => list.reduce((total, n) => total + n, 0);
+const approved = (r) => same(r.Status, 'approved');
+const pending = (r) => same(r.Status, 'pending');
+
+// Every figure the pages show. Amounts: + is money in, - money out. Quantities: + stock in,
+// - stock out. Only Approved lines count towards totals; Pending ones are shown beside them.
+// `tree` is tentacleTree's list, to add sub-tentacles' money to their parents'.
+function inventoryFigures(tables, tree) {
+  const lines = records(tables.transactions, 'transactions').map((r) => Object.assign(r, { amount: readNumber(r.Amount), quantity: readNumber(r.Quantity) }));
+  const recipes = records(tables.recipes, 'recipes');
+  const linesFor = (type, id) => lines.filter((r) => same(r.Type, type) && same(r.Item, id) && r.quantity !== null);
+  const stockOf = (list) => ({ stock: sum(list.filter(approved).map((r) => r.quantity)), onOrder: sum(list.filter((r) => pending(r) && r.quantity > 0).map((r) => r.quantity)) });
+
+  // A material costs what its latest order cost per unit, whether that order has arrived or not.
+  const materials = records(tables.materials, 'materials').map((m) => {
+    const list = linesFor('material', m['Mat ID']);
+    const orders = list.filter((r) => r.quantity > 0 && r.amount !== null);
+    const last = orders.reduce((latest, r) => (!latest || r['Date Added'] >= latest['Date Added'] ? r : latest), null);
+    return Object.assign(
+      { id: m['Mat ID'], name: m.Name, lastSpend: last ? Math.abs(last.amount) : null, lastQuantity: last ? last.quantity : null, unitCost: last ? Math.abs(last.amount) / last.quantity : null },
+      stockOf(list)
+    );
+  });
+
+  // A product costs what its recipe's materials and products cost now. A missing cost makes
+  // it incomplete rather than free.
+  const costs = new Map();
+  function costOf(catId, seen = new Set()) {
+    const key = catId.toLowerCase();
+    if (costs.has(key)) return costs.get(key);
+    const parts = recipes.filter((r) => same(r['Cat ID'], catId));
+    if (!parts.length || seen.has(key)) return { cost: null, incomplete: false };
+    seen.add(key);
+    let cost = 0;
+    let incomplete = false;
+    for (const part of parts) {
+      const quantity = readNumber(part.Quantity) || 0;
+      const unit = same(part['Mat Type'], 'product')
+        ? costOf(part['Mat ID'], seen).cost
+        : ((materials.find((m) => same(m.id, part['Mat ID'])) || {}).unitCost ?? null);
+      if (unit === null || (same(part['Mat Type'], 'product') && costOf(part['Mat ID'], seen).incomplete)) incomplete = true;
+      cost += quantity * (unit || 0);
+    }
+    const result = { cost, incomplete };
+    costs.set(key, result);
+    return result;
+  }
+
+  const products = records(tables.products, 'products').map((p) => {
+    const list = linesFor('product', p['Cat ID']);
+    const done = list.filter(approved);
+    const { cost, incomplete } = costOf(p['Cat ID']);
+    const produced = sum(done.filter((r) => r.quantity > 0).map((r) => r.quantity));
+    return Object.assign(
+      {
+        id: p['Cat ID'],
+        name: p.Name,
+        tentacle: p.Tentacle,
+        unitCost: cost,
+        incomplete,
+        produced,
+        sold: -sum(done.filter((r) => r.quantity < 0).map((r) => r.quantity)),
+        income: sum(done.filter((r) => r.amount > 0).map((r) => r.amount)),
+        materialSpend: cost === null ? null : produced * cost,
+      },
+      stockOf(list)
+    );
+  });
+
+  const money = (list) => {
+    const amounts = list.filter((r) => r.amount !== null);
+    const inOf = (l) => sum(l.filter((r) => r.amount > 0).map((r) => r.amount));
+    const outOf = (l) => -sum(l.filter((r) => r.amount < 0).map((r) => r.amount));
+    const ok = amounts.filter(approved);
+    const waiting = amounts.filter(pending);
+    return { in: inOf(ok), out: outOf(ok), health: inOf(ok) - outOf(ok), pendingIn: inOf(waiting), pendingOut: outOf(waiting) };
+  };
+  // Each tentacle's own money, then with everything under it added.
+  const under = (id) => [id, ...tree.filter((t) => same(t.parent || '', id)).flatMap((t) => under(t.id))];
+  const tentacles = tree.map((t) =>
+    Object.assign({ id: t.id, name: t.name, level: t.level }, money(lines.filter((r) => same(r.Tentacle, t.id))), {
+      total: money(lines.filter((r) => under(t.id).some((id) => same(id, r.Tentacle)))).health,
+    })
+  );
+  // Lines for a tentacle that isn't in Tentacles.csv still count, on a row of their own.
+  const unknown = [...new Set(lines.map((r) => r.Tentacle).filter((id) => id && !tree.some((t) => same(t.id, id))))];
+  unknown.forEach((id) => {
+    const own = money(lines.filter((r) => same(r.Tentacle, id)));
+    tentacles.push(Object.assign({ id, name: id, level: 0, unknown: true }, own, { total: own.health }));
+  });
+  return { totals: money(lines), tentacles, materials, products, history: healthHistory(lines, tentacles) };
+}
+
+// Financial health over time: on each date with an Approved amount, the health so far, overall
+// and for each tentacle's own lines (as its Health column), plus each month's money in and out.
+// Lines without a usable date are left out.
+function healthHistory(lines, tentacles) {
+  const dated = lines.filter((r) => approved(r) && r.amount !== null && /^\d{4}-\d{2}-\d{2}$/.test(r['Date Added'] || ''));
+  const dates = [...new Set(dated.map((r) => r['Date Added']))].sort();
+  const runningHealth = (list) => {
+    let health = 0;
+    return dates.map((date) => {
+      health += sum(list.filter((r) => r['Date Added'] === date).map((r) => r.amount));
+      return Math.round(health * 100) / 100;
+    });
+  };
+  // Money in and out in each month, from the first month with a line to the last, empty ones included.
+  const months = [];
+  if (dates.length) {
+    const last = dates[dates.length - 1].slice(0, 7);
+    for (let [y, m] = dates[0].slice(0, 7).split('-').map(Number); ; m === 12 ? ((m = 1), y++) : m++) {
+      const month = y + '-' + String(m).padStart(2, '0');
+      const list = dated.filter((r) => r['Date Added'].startsWith(month));
+      const pennies = (n) => Math.round(n * 100) / 100 || 0; // never -0
+      months.push({ month, in: pennies(sum(list.filter((r) => r.amount > 0).map((r) => r.amount))), out: pennies(-sum(list.filter((r) => r.amount < 0).map((r) => r.amount))) });
+      if (month === last) break;
+    }
+  }
+  return {
+    dates,
+    months,
+    overall: runningHealth(dated),
+    tentacles: tentacles
+      .map((t) => ({ id: t.id, name: t.name, lines: dated.filter((r) => same(r.Tentacle, t.id)) }))
+      .filter((t) => t.lines.length)
+      .map((t) => ({ id: t.id, name: t.name, health: runningHealth(t.lines) })),
+  };
+}
+
+// ---------- compatibility ----------
+
+// Old headings, and what they're called now.
+const OLD_HEADINGS = { products: { Entity: 'Tentacle' }, transactions: { Entity: 'Tentacle' } };
+
+// What's wrong with a file's headings. `fixable` when Fix issues can sort it out.
+function headingProblems(columns, name) {
+  const problems = [];
+  const has = (h) => columns.some((c) => same(c, h));
+  const old = OLD_HEADINGS[name] || {};
+  for (const column of TABLES[name].columns) {
+    if (has(column.name)) continue;
+    const from = Object.keys(old).find((h) => old[h] === column.name && has(h));
+    problems.push(
+      from
+        ? { text: `The ${from} column should be called ${column.name}`, kind: 'fixable' }
+        : { text: `There's no ${column.name} column. Fix issues adds it${column.fallback ? `, with ${column.fallback} on every row` : ', blank on every row'}`, kind: 'fixable' }
+    );
+  }
+  if (name === 'transactions' && has('Direction'))
+    problems.push({ text: 'The Direction column is no longer used: an Amount is positive for money in and negative for money out. Fix issues makes each Out amount negative and removes the column', kind: 'fixable' });
+  return problems;
+}
+
+// The file with its headings fixed: old names renamed, a Direction column turned into signed
+// amounts, and missing columns added in their place. Columns of the user's own are kept, after.
+function fixHeadings(text, name) {
+  const { columns, rows } = parseTable(text, name);
+  const old = OLD_HEADINGS[name] || {};
+  const named = columns.map((h) => {
+    const from = Object.keys(old).find((o) => same(o, h));
+    return from && !columns.some((c) => same(c, old[from])) ? old[from] : h;
+  });
+  const direction = name === 'transactions' ? named.findIndex((h) => same(h, 'Direction')) : -1;
+  const amountAt = named.findIndex((h) => same(h, 'Amount'));
+  const signed = rows.map((row) => {
+    if (direction === -1 || amountAt === -1 || !same(row[direction], 'out')) return row;
+    const n = readNumber(row[amountAt]);
+    return n === null ? row : Object.assign(row.slice(), { [amountAt]: (-Math.abs(n)).toFixed(2) });
+  });
+  const keep = named.map((h, i) => i).filter((i) => i !== direction);
+  const own = keep.filter((i) => !TABLES[name].columns.some((c) => same(c.name, named[i])));
+  const headings = TABLES[name].columns.map((c) => c.name).concat(own.map((i) => named[i]));
+  const out = signed.map((row) =>
+    TABLES[name].columns
+      .map((c) => {
+        const i = named.findIndex((h) => same(h, c.name));
+        return i === -1 ? c.fallback || '' : row[i];
+      })
+      .concat(own.map((i) => row[i]))
+  );
+  return catalogText(text, headings, out);
+}
+
+// Rows that break the rules, as messages. The dashboard won't write them, but files edited by
+// hand can have them. Lines whose sign looks wrong are only warnings: a refund is allowed.
+function rowProblems(tables, tentacleIds) {
+  const problems = Object.fromEntries(TABLE_NAMES.map((n) => [n, []]));
+  for (const name of TABLE_NAMES) {
+    const all = records(tables[name], name, true);
+    const idName = idColumn(name);
+    if (!TABLES[name].grouped) {
+      const repeated = [...new Set(all.map((r) => r[idName].toLowerCase()).filter((id, i, list) => id && list.indexOf(id) !== i))];
+      repeated.forEach((id) => problems[name].push(`${all.find((r) => r[idName].toLowerCase() === id)[idName]} is on more than one row`));
+    }
+    all.forEach((r) => {
+      const others = all.filter((o) => o.index !== r.index);
+      const row = Object.assign({}, r);
+      // Grouped rows are checked against lines before them only, so a clash is listed once.
+      const error = rowError(name, row, TABLES[name].grouped ? others.filter((o) => o.index < r.index) : others.filter((o) => !same(o[idName], r[idName])), tables, tentacleIds);
+      if (error) problems[name].push(`Row ${r.index + 1}${r[idName] ? ` (${r[idName]})` : ''}: ${error.replace(/\.$/, '')}`);
+    });
+  }
+  records(tables.transactions, 'transactions').forEach((r) => {
+    const amount = readNumber(r.Amount);
+    const quantity = readNumber(r.Quantity);
+    if (amount === null || quantity === null || !amount) return;
+    const where = `Row ${r.index + 1} (${r['Transaction ID']})`;
+    if (same(r.Type, 'material') && quantity > 0 && amount > 0) problems.transactions.push(`${where} buys ${r.Item} but its Amount is money in. A purchase's Amount should be negative`);
+    if (same(r.Type, 'product') && quantity > 0 && amount > 0) problems.transactions.push(`${where} adds ${r.Item} to stock but its Amount is money in. Should the Quantity be negative, for a sale?`);
+    if (same(r.Type, 'product') && quantity < 0 && amount < 0) problems.transactions.push(`${where} sells ${r.Item} but its Amount is money out. A sale's Amount should be positive`);
+  });
+  return problems;
+}
+
+module.exports = {
+  TABLES,
+  TABLE_NAMES,
+  idColumn,
+  parseTable,
+  records,
+  readNumber,
+  nextId,
+  usesOf,
+  editInventoryCsv,
+  inventoryFigures,
+  headingProblems,
+  fixHeadings,
+  rowProblems,
+};

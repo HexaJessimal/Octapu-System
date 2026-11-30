@@ -8,5 +8,6 @@
 ## Notes
 
 ## Tasks
+**Task List**: Yes
 - [/] HEXAJESSIMAL [#R|1W] record new mix and post to soundcloud
   SCHEDULED: <2026-11-21 Sat>

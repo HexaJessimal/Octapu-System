@@ -413,7 +413,7 @@
 
 <template name="label-head"><th scope="col">{{label}}</th></template>
 
-<template name="label-row"><tr data-index="{{{index}}}">{{{cells}}}{{{actions}}}</tr></template>
+<template name="label-row"><tr data-index="{{{index}}}"{{#if className}} class="{{{className}}}"{{/if}}>{{{cells}}}{{{actions}}}</tr></template>
 
 <template name="label-cell"><td{{#if key}} data-cell="{{{key}}}"{{/if}}>{{{content}}}</td></template>
 
