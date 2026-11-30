@@ -65,7 +65,7 @@
 <template name="gantt-now"><div class="gantt-now" style="--column:{{{column}}};--lanes:{{{lanes}}}"></div></template>
 
 <template name="gantt-bar">
-  <a class="gantt-bar" href="{{href}}" title="{{detail}}" aria-label="{{detail}}" data-bar-of="{{folder}}" data-order="{{{order}}}"{{#if isLast}} data-end-of="{{folder}}"{{/if}} data-start="{{start}}" data-end="{{end}}" data-milestones="{{milestones}}"{{#if complete}} data-complete{{/if}} style="--bar:{{{background}}};--from:{{{from}}};--to:{{{to}}};--lane:{{{lane}}}"><span>{{label}}</span></a>
+  <a class="gantt-bar" href="{{href}}" data-card="{{{card}}}" aria-label="{{detail}}" data-bar-of="{{folder}}" data-order="{{{order}}}"{{#if isLast}} data-end-of="{{folder}}"{{/if}} data-start="{{start}}" data-end="{{end}}" data-milestones="{{milestones}}"{{#if complete}} data-complete{{/if}} style="--bar:{{{background}}};--from:{{{from}}};--to:{{{to}}};--lane:{{{lane}}}"><span>{{label}}</span></a>
 </template>
 
 <!-- A met dependency's arrow is in the complete colour, with its own arrowhead to match. -->
@@ -128,16 +128,42 @@
 </template>
 
 <!-- An event or application deadline on the Timeline. `at` is in months from its first month. -->
-<template name="gantt-mark"><div class="gantt-mark is-{{{kind}}}" style="--at:{{{at}}}" title="{{title}}"></div></template>
+<template name="gantt-mark"><div class="gantt-mark is-{{{kind}}}" style="--at:{{{at}}}" data-card="{{{card}}}"></div></template>
 
 <!-- An event of several days: a line at each end and a band between them. -->
-<template name="gantt-span"><div class="gantt-span is-{{{kind}}}" style="--from:{{{from}}};--to:{{{to}}}" title="{{title}}"></div></template>
+<template name="gantt-span"><div class="gantt-span is-{{{kind}}}" style="--from:{{{from}}};--to:{{{to}}}" data-card="{{{card}}}"></div></template>
 
-<!-- A catalog release on the Timeline, with its cover and name shown on hover. -->
-<template name="gantt-release">
-  <div class="gantt-mark is-release" style="--at:{{{at}}}">
-    <span class="release-card">{{#if image}}<img src="{{image}}" alt="" loading="lazy">{{/if}}<span class="release-name">{{title}}</span><span class="release-date">{{date}}</span></span>
-  </div>
+<!-- A catalog release on the Timeline; its card shows its cover and links to its record. -->
+<template name="gantt-release"><div class="gantt-mark is-release" style="--at:{{{at}}}" data-card="{{{card}}}"></div></template>
+
+<!-- The Timeline's hover card, one for the page, styled like the charts' tooltips. -->
+<template name="gantt-card"><div class="gantt-card" hidden></div></template>
+
+<!-- A timeframe's card: the project, its dates and progress, and how to change it or open it. -->
+<template name="gantt-card-bar">
+  <div class="gantt-card-title">{{title}}</div>
+  <div class="gantt-card-line">{{dates}}</div>
+  <div class="gantt-card-note">{{summary}}</div>
+  {{#if depends}}<div class="gantt-card-note">{{depends}}</div>{{/if}}
+  <div class="gantt-card-actions">{{#if editable}}<span class="gantt-card-hint">Click the bar to change this timeframe</span>{{/if}}<a class="md-link" href="{{href}}">{{link}}</a></div>
+</template>
+
+<!-- An application deadline or event's card, with a link to the event. -->
+<template name="gantt-card-event">
+  <div class="gantt-card-kind"><b class="legend-line is-{{{kind}}}" aria-hidden="true"></b>{{label}}</div>
+  <div class="gantt-card-title">{{title}}</div>
+  <div class="gantt-card-line">{{dates}}</div>
+  <div class="gantt-card-actions"><a class="md-link" href="{{href}}">Open event</a></div>
+</template>
+
+<!-- A release's card: its cover, name, date and catalog, with a link to its record. -->
+<template name="gantt-card-release">
+  {{#if image}}<img class="gantt-card-cover" src="{{image}}" alt="" loading="lazy">{{/if}}
+  <div class="gantt-card-kind"><b class="legend-line is-release" aria-hidden="true"></b>Release</div>
+  <div class="gantt-card-title">{{title}}</div>
+  <div class="gantt-card-line">{{date}}</div>
+  <div class="gantt-card-note">{{catalog}}</div>
+  <div class="gantt-card-actions"><a class="md-link" href="{{href}}">Open in the catalog</a></div>
 </template>
 
 <template name="legend-line"><span><b class="legend-line is-{{{kind}}}" aria-hidden="true"></b>{{label}}</span></template>

@@ -205,7 +205,7 @@
       link({ href: 'options.html', label: 'Options' }) +
       link({ href: 'help.html', label: 'Help Guide', className: data.helpUnread ? 'nav-unread' : '' }) +
       (window.PMS_MULTI_USER && window.PMS_USER ? component('nav-user', { name: window.PMS_USER }) : '') +
-      (data.logo ? component('nav-logo', { src: 'images/' + encodeURIComponent(data.logo) }) : '');
+      (data.logo ? component('nav-logo', { src: 'shared-images/' + encodeURIComponent(data.logo) }) : '');
   }
 
   // Log out goes back to the login page, which says you've logged out.

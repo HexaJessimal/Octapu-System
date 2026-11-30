@@ -305,7 +305,7 @@ Double-click an idea's name, its project dependency or its notes to change them.
 
 ## View the timeline
 
-The Timeline is on the Dashboard's Overview tab. Projects are graded through the colours of their milestones, and a project with no milestones is shown as `N/A` in the key. The tick boxes above it show or hide **Active** and **Inactive** projects, **Archive** ones while `SHOWARCHIVED` is ticked, and the **Deadlines**, **Bookings** and **Releases** lines. **Group by** puts the projects under a heading for each tentacle at the level you choose: **Parent** for your top-level tentacles, **Child** for the ones under them, or **Grandchild** for the ones under those. A project belongs to the group of its tentacle's parent, child or grandchild at that level, or to its own tentacle if that's higher up. Groups follow the order of your tentacles in the menu, with any project whose tentacle isn't known under **Other**. **None** shows the projects without groups. Archived projects are green, the complete colour. **3 months**, **6 months** and **12 months** zoom the chart in and out. Drag the small bar under the chart to make it taller or shorter, and double-click the bar to put it back. As you scroll sideways, rows with nothing within two months of the dates on screen are hidden, so the chart stays a sensible height however many years it covers. An event's application deadline is a cyan line until you've applied or it's booked. Its date is purple once it's booked, and grey until then. An event of several days has a line at each end, with a paler band between. Point at a line to see which event it is. Every record in a catalog with a **Release date** is a white line on that day. Point at it to see its cover, title and date. Where one item depends on another, it sits underneath with an arrow joining them. The arrow runs from the end of the first item to the first timeframe of the dependent one that starts on or after that end date, or, if it has none, to the latest one that starts before it. A dependency on certain milestones starts from the timeframe for those milestones, and an arrow is green, the complete colour, once what it waits for is complete. See [Make one project depend on another](#make-one-project-depend-on-another). A project with more than one timeframe has an arrow from each of its bars to the next. Select any bar to open it.
+The Timeline is on the Dashboard's Overview tab. Projects are graded through the colours of their milestones, and a project with no milestones is shown as `N/A` in the key. The tick boxes above it show or hide **Active** and **Inactive** projects, **Archive** ones while `SHOWARCHIVED` is ticked, and the **Deadlines**, **Bookings** and **Releases** lines. **Group by** puts the projects under a heading for each tentacle at the level you choose: **Parent** for your top-level tentacles, **Child** for the ones under them, or **Grandchild** for the ones under those. A project belongs to the group of its tentacle's parent, child or grandchild at that level, or to its own tentacle if that's higher up. Groups follow the order of your tentacles in the menu, with any project whose tentacle isn't known under **Other**. **None** shows the projects without groups. Archived projects are green, the complete colour. **3 months**, **6 months** and **12 months** zoom the chart in and out. Drag the small bar under the chart to make it taller or shorter, and double-click the bar to put it back. As you scroll sideways, rows with nothing within two months of the dates on screen are hidden, so the chart stays a sensible height however many years it covers. An event's application deadline is a cyan line until you've applied or it's booked. Its date is purple once it's booked, and grey until then. An event of several days has a line at each end, with a paler band between. Every record in a catalog with a **Release date** is a white line on that day. Point at any bar or line to see a card about it: a project's dates and progress, an event with a link to open it, or a release's cover, title and date with a link to it in its catalog. Where one item depends on another, it sits underneath with an arrow joining them. The arrow runs from the end of the first item to the first timeframe of the dependent one that starts on or after that end date, or, if it has none, to the latest one that starts before it. A dependency on certain milestones starts from the timeframe for those milestones, and an arrow is green, the complete colour, once what it waits for is complete. See [Make one project depend on another](#make-one-project-depend-on-another). A project with more than one timeframe has an arrow from each of its bars to the next. Select a bar to change that timeframe, just as with the pencil beside it on the project's page, or select the project's name to open it.
 
 [[IMAGE#Screenshots/38-TimelineView.png]]
 
@@ -377,7 +377,7 @@ These work anywhere you can write notes:
 - `[[ID#Any other heading]]` opens that tentacle's Scratchpad at that section.
 - `[[ID Project Title]]` opens that project, for example `[[LABEL Design A New Logo]]`. It's the project's name, as used for a Project Dependency.
 - `[[ID Project Title#Milestone]]` opens the project's Overview at that milestone, and `[[ID Project Title#Any other heading]]` opens its Scratchpad at that section.
-- `[[IMAGE#Screenshots/01-RunServer.png]]` shows an image from the `_Images` folder.
+- `[[IMAGE#Covers/single.png]]` shows an image from the entity's own `_Images` folder.
 - `[the text to show](https://example.com)` links to a website, and a web address written out in full becomes a link by itself.
 
 A few details:
@@ -501,7 +501,7 @@ Your files are organised like this:
 
 - `entities.csv`: the list of your entities.
 - `_Dashboard`: the dashboard's own code.
-- `_Images`: pictures used in your notes and this guide, shared by all your entities.
+- `_Images`: this guide's pictures and the logo, shared by all your entities. Each entity also has its own `_Images` folder for the pictures in its notes and catalogs.
 - `Label`, `Freelance` and so on: a folder for each entity, holding everything below.
 - `_Tentacles`: a folder per tentacle, named after its ID, with tentacles inside their parent, and `Reports.md`.
 - `_Options`: the settings files behind the Options page, including `Tentacles.csv`.
@@ -589,7 +589,7 @@ To add records, select the plus button beside the table. A blank record opens wi
 
 [[IMAGE#Screenshots/62-CatalogAdd.png]]
 
-To show a picture, put it in the `_Images` folder and write its name in double square brackets, such as `[[IMAGE#Logo.png]]` for your logo. Type dates the same way as everywhere else. Each **Release date** is shown on the Timeline, with the record's picture when you point at it.
+To show a picture, put it in the entity's own `_Images` folder and write its name in double square brackets, such as `[[IMAGE#Covers/single.png]]` for `_Images/Covers/single.png`. Type dates the same way as everywhere else. Each **Release date** is shown on the Timeline, with the record's picture and a link back to it when you point at it.
 
 Each catalog is saved as a spreadsheet file in the `_Catalogs` folder, so you can also open it in any spreadsheet program. Columns you add there appear in the dashboard too.
 
@@ -789,7 +789,7 @@ An entity whose folder already exists is added straight away. Choose it from the
 
 [[IMAGE#Screenshots/86-EntitySwitch.png]]
 
-Each browser remembers its own choice, so two people can work on different entities at once. Pages only ever show and change the entity that's chosen. This guide and your pictures in `_Images` are shared by them all.
+Each browser remembers its own choice, so two people can work on different entities at once. Pages only ever show and change the entity that's chosen. This guide, its pictures and the logo, in the main folder's `_Images`, are shared by them all. Each entity's other pictures are in its own `_Images`.
 
 When you've finished the guide, tick **Mark as read** below it. The green outline around **Help Guide** in the left menu then goes away.
 

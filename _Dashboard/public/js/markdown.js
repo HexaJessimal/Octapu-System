@@ -43,6 +43,9 @@
   // each opens.
   const LINKABLE_FILES = { contacts: 'contacts', events: 'events' };
   let currentNetworkingPage = null; // which file a [[#heading]] with no file name is in
+  // Where [[IMAGE#...]] pictures come from: the entity's own _Images, or the main folder's for
+  // the Help Guide (setImageBase).
+  let imageBase = 'images/';
 
   const unescape = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
@@ -53,7 +56,7 @@
     if (!m) return null;
     if (m[1].trim() === 'IMAGE' && m[2] && m[2].trim()) {
       const src = unescape(m[2].trim()).split('/').map(encodeURIComponent).join('/');
-      return component('md-image', { src: 'images/' + src, alt: m[3] ? m[3].trim() : m[2].trim() });
+      return component('md-image', { src: imageBase + src, alt: m[3] ? m[3].trim() : m[2].trim() });
     }
     const file = m[1].trim().replace(/\.md$/i, '').toLowerCase();
     const heading = (m[2] || '').trim();
@@ -420,6 +423,9 @@
       parseMeta,
       parseMilestones,
       normalise,
+      setImageBase: (base) => {
+        imageBase = base;
+      },
       setNetworkingPage: (page) => {
         currentNetworkingPage = page;
       },

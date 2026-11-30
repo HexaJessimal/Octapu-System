@@ -90,7 +90,7 @@ const FALLBACK_DATE_FORMAT = 'YYYY-MM-DD'; // only used if Options.csv doesn't s
 const FALLBACK_PROJECT_DIRS = 'Projects'; // only used if Options.csv has no PROJECTS row
 // Folders the dashboard uses for something else, so they can't also hold projects.
 const RESERVED_DIRS = new Set(
-  [DASHBOARD_DIR, ...['NETWORKING_DIR', 'CATALOGS_DIR', 'INVENTORY_DIR', 'TIME_MANAGEMENT_DIR'].map((name) => dataPaths(ROOT_DIR)[name]), ...RENAMED.filter((rule) => rule.folder).flatMap((rule) => [rule.to, rule.from])].map((dir) => path.basename(dir).toLowerCase())
+  [DASHBOARD_DIR, ...['NETWORKING_DIR', 'CATALOGS_DIR', 'INVENTORY_DIR', 'IMAGES_DIR', 'TIME_MANAGEMENT_DIR'].map((name) => dataPaths(ROOT_DIR)[name]), ...RENAMED.filter((rule) => rule.folder).flatMap((rule) => [rule.to, rule.from])].map((dir) => path.basename(dir).toLowerCase())
 );
 const ARCHIVED_FOLDER = /^\d{4}[.\-_]\d{2}[.\-_]\d{2}/;
 // A project is archived once its folder starts with a date or it has a Date Closed. Either

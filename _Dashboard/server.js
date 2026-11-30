@@ -8,7 +8,7 @@ const path = require('path');
 const { PRIORITIES, parseComponents, RECUR_VALUE, PROJECT_TYPES } = require('./todos');
 const { renameDir, waitingRenames } = require('./lib/renames');
 const {
-  requestContext, USER_COOKIE, DASHBOARD_DIR, PUBLIC_DIR, ROOT_DIR, HELP_FILE, IMAGES_DIR,
+  requestContext, USER_COOKIE, DASHBOARD_DIR, PUBLIC_DIR, ROOT_DIR, HELP_FILE, SHARED_IMAGES_DIR,
   ENTITY_COOKIE, dataPaths, disk, at, readEntities, entityRootOf, readCookie, selectedEntity,
   isInside, readIfExists, ENTITIES_FILE, OLD_ENTITIES_FILE,
 } = require('./lib/context');
@@ -326,11 +326,13 @@ async function serveStatic(req, res, urlPath) {
   return sendFileFrom(res, PUBLIC_DIR, rel);
 }
 
-// An image for an [[IMAGE#...]] link. Only pictures inside _Images/ can be fetched.
-function serveImage(res, urlPath) {
-  const rel = decodeURIComponent(urlPath.slice('/images'.length));
+// A picture under `prefix` (/images/ for the entity's own _Images, which [[IMAGE#...]] links
+// use; /shared-images/ for the main folder's, which only the Help Guide and the logo use). Only
+// pictures inside that folder can be fetched.
+function serveImage(res, urlPath, prefix, dir) {
+  const rel = decodeURIComponent(urlPath.slice(prefix.length - 1));
   if (!IMAGE_TYPES.has(path.extname(rel).toLowerCase())) return send(res, 404, 'Not found');
-  return sendFileFrom(res, IMAGES_DIR, rel);
+  return sendFileFrom(res, dir, rel);
 }
 
 async function sendFileFrom(res, root, rel) {
@@ -555,11 +557,12 @@ async function route(req, res) {
       if (!project) return sendJson(res, 404, { error: 'Project not found' });
       return sendJson(res, 200, project);
     }
-    if (url.pathname.startsWith('/images/')) return serveImage(res, url.pathname);
+    if (url.pathname.startsWith('/images/')) return serveImage(res, url.pathname, '/images/', at().IMAGES_DIR);
+    if (url.pathname.startsWith('/shared-images/')) return serveImage(res, url.pathname, '/shared-images/', SHARED_IMAGES_DIR);
     // The browser asks every page's site for this, so the menu's logo is the tab icon too.
     if (url.pathname === '/favicon.ico') {
       const logo = await findLogo();
-      return logo ? serveImage(res, '/images/' + encodeURIComponent(logo)) : send(res, 404, 'Not found');
+      return logo ? serveImage(res, '/shared-images/' + encodeURIComponent(logo), '/shared-images/', SHARED_IMAGES_DIR) : send(res, 404, 'Not found');
     }
     return serveStatic(req, res, url.pathname);
   } catch (err) {
@@ -572,7 +575,7 @@ async function route(req, res) {
 // already there is left alone.
 function requiredDirs(root) {
   const p = dataPaths(root);
-  return [p.NETWORKING_DIR, p.OPTIONS_DIR, p.TENTACLE_DIR, path.join(root, 'Projects'), p.TIME_MANAGEMENT_DIR, p.CATALOGS_DIR, p.INVENTORY_DIR];
+  return [p.NETWORKING_DIR, p.OPTIONS_DIR, p.TENTACLE_DIR, path.join(root, 'Projects'), p.TIME_MANAGEMENT_DIR, p.CATALOGS_DIR, p.INVENTORY_DIR, p.IMAGES_DIR];
 }
 function starterFiles(root) {
   const p = dataPaths(root);
@@ -631,10 +634,10 @@ async function prepareEntity(root) {
 async function createMissingFolders() {
   await warnOldEntitiesFile();
   for (const entity of await readEntities()) await prepareEntity(entityRootOf(entity));
-  await disk.mkdir(IMAGES_DIR, { recursive: true });
+  await disk.mkdir(SHARED_IMAGES_DIR, { recursive: true });
   await copyIfMissing(path.join(DEFAULTS_DIR, '_Help_Guide.md'), HELP_FILE);
-  await copyFolderIfMissing(path.join(DEFAULTS_DIR, 'Screenshots'), path.join(IMAGES_DIR, 'Screenshots'));
-  if (!(await findLogo())) await copyIfMissing(path.join(DEFAULTS_DIR, 'Logo.png'), path.join(IMAGES_DIR, 'Logo.png'));
+  await copyFolderIfMissing(path.join(DEFAULTS_DIR, 'Screenshots'), path.join(SHARED_IMAGES_DIR, 'Screenshots'));
+  if (!(await findLogo())) await copyIfMissing(path.join(DEFAULTS_DIR, 'Logo.png'), path.join(SHARED_IMAGES_DIR, 'Logo.png'));
 }
 
 createMissingFolders()

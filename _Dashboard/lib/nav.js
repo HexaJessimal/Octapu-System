@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { createMatcher, scanLines, formatDate, STORAGE_FORMAT } = require('../todos');
 const { parseBlocks, milestoneRows, lastReviewDate, addReview, rowParents, focusOutline } = require('../document-edits');
-const { HELP_FILE, IMAGES_DIR, disk, at, readIfExists, currentRoot } = require('./context');
+const { HELP_FILE, SHARED_IMAGES_DIR, disk, at, readIfExists, currentRoot } = require('./context');
 const {
   TENTACLE_PREFIX, NETWORKING_PREFIX, isArchived, readProjectDirs, listDirectory, listProjects,
   primaryFile, readProjectFile, projectTitle, readStatuses, readTentacles, readRoundupDays,
@@ -22,7 +22,7 @@ const { collectToReview, waitingTasks, collectFlaggedSections, readLastReview, d
 // The name of the logo in _Images/, whatever capitals it's written with, or null.
 async function findLogo() {
   try {
-    return (await fs.promises.readdir(IMAGES_DIR)).find((name) => /^logo\.(png|jpe?g|gif|webp|svg)$/i.test(name)) || null;
+    return (await fs.promises.readdir(SHARED_IMAGES_DIR)).find((name) => /^logo\.(png|jpe?g|gif|webp|svg)$/i.test(name)) || null;
   } catch (err) {
     if (err.code === 'ENOENT') return null;
     throw err;

@@ -13,6 +13,8 @@
       return;
     }
     read = data.read;
+    // The guide is shared by every entity, as are its pictures.
+    md.setImageBase('shared-images/');
     const guide = component('doc-article', { body: md.render(data.content) });
     contentEl.innerHTML = component('card-stack', { items: guide + component('help-read', { read, checked: String(read) }) });
     contentEl.querySelector('.doc').classList.add('zoomable-images');

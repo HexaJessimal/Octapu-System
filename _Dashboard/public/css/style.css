@@ -1344,6 +1344,10 @@ summary.nav-link {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+/* Its icon and name stay on one line, however long the name. */
+.nav-children .nav-link.nav-all {
+  flex-wrap: nowrap;
+}
 .nav-all::before {
   content: '\2261';
   font-size: 1.35em;
@@ -1624,10 +1628,11 @@ summary.nav-link {
   bottom: 0;
   pointer-events: auto;
 }
+/* A 2px line, in a 10px strip so it's easy to point at for its card. */
 .gantt-mark {
-  left: calc(var(--gantt-label) + var(--at) * var(--gantt-month) - 1px);
-  width: 2px;
-  background: var(--mark);
+  left: calc(var(--gantt-label) + var(--at) * var(--gantt-month) - 5px);
+  width: 10px;
+  background: linear-gradient(var(--mark), var(--mark)) center / 2px 100% no-repeat;
 }
 .gantt-mark.is-deadline {
   --mark: var(--project);
@@ -1661,49 +1666,61 @@ summary.nav-link {
 .legend-line.is-unbooked {
   background: var(--text-soft);
 }
-/* A release is a line in the text colour (white on the dark theme). It's wider than it
-   looks, so it's easy to point at, and shows a card with the cover beside it on hover. */
+/* A release is a line in the text colour (white on the dark theme). */
 .gantt-mark.is-release {
   --mark: var(--text);
-  width: 10px;
-  margin-left: -4px;
-  background: linear-gradient(var(--mark), var(--mark)) center / 2px 100% no-repeat;
 }
-.release-card {
-  position: absolute;
-  top: 34px;
-  left: 12px;
-  z-index: 2;
-  display: none;
+/* The Timeline's hover card for a timeframe, event or release, styled like the charts'
+   tooltips. It's fixed to the window, so the chart's scrolling area never cuts it off. */
+.gantt-card {
+  position: fixed;
+  top: var(--card-top, 0);
+  left: var(--card-left, 0);
+  z-index: 30;
+  display: flex;
   flex-direction: column;
-  gap: 2px;
-  width: 140px;
-  padding: 6px;
-  border: 1px solid var(--border);
+  gap: 3px;
+  max-width: 240px;
+  padding: 8px 10px;
+  border: 1px solid var(--surface-raised);
   border-radius: var(--radius-sm);
   background: var(--surface);
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--shadow-colour) 35%, transparent);
+  box-shadow: var(--shadow);
   font-size: 0.8rem;
 }
-.gantt-mark.is-release:hover .release-card {
-  display: flex;
-}
-.gantt-mark.is-release.is-flipped .release-card {
-  left: auto;
-  right: 12px;
-}
-.release-card img {
-  width: 100%;
+.gantt-card-cover {
+  width: 160px;
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: var(--radius-xs);
   margin-bottom: 4px;
 }
-.release-name {
+.gantt-card-kind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-soft);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.gantt-card-title {
   font-weight: 600;
 }
-.release-date {
+.gantt-card-note {
   color: var(--text-soft);
+}
+.gantt-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.gantt-card-hint {
+  color: var(--text-soft);
+  font-size: 0.75rem;
 }
 .legend-line.is-release {
   background: var(--text);

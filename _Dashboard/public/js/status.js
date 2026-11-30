@@ -497,11 +497,28 @@
 
   // A tick box per milestone, for limiting a timeframe to some of them. `chosen` is the
   // timeframe's current list, or null for all.
-  function milestoneFields(chosen) {
-    if (!milestones.length) return '';
+  // `list` is the page's milestones, or another project's for a form opened from the Timeline.
+  function milestoneFields(chosen, list = milestones) {
+    if (!list.length) return '';
     const key = (name) => name.trim().toLowerCase();
-    const boxes = milestones.map((m) => component('timeframe-milestone', { title: m.title, checked: !chosen || chosen.some((name) => key(name) === key(m.title)) }));
+    const boxes = list.map((m) => component('timeframe-milestone', { title: m.title, checked: !chosen || chosen.some((name) => key(name) === key(m.title)) }));
     return component('timeframe-milestones', { boxes: boxes.join('') });
+  }
+
+  // A project's timeframe form opened from another page (the Timeline), beside `anchor`: the
+  // same form as the project page's pencil, for timeframe `index` (written `entry`) of that
+  // project's `file`, with its `milestones` ({ title }) to choose from. Saving reloads every
+  // view, the Timeline's included.
+  function editTimeframe(anchor, { folder, file, index, entry, milestones: list }) {
+    closeMenu(false);
+    const ctrl = document.createElement('span');
+    Object.assign(ctrl.dataset, { folder, file, index: String(index), status: entry });
+    const { dates, milestones: chosen } = global.PMS.splitTimeframe(entry);
+    const [start, end = ''] = dates.split(/\s+to\s+/i);
+    const form = buildForm('Change this timeframe', monthFields(start, end) + milestoneFields(chosen, list), 'Save', (f) =>
+      submitForm(f, ctrl, 'api/timeframe-change', Object.assign({ index, from: entry, milestones: chosenMilestones(f) }, timeframeDates(f)))
+    );
+    openMenu(anchor, form);
   }
 
   // The ticked milestones, or none when they're all ticked, which means every milestone.
@@ -666,7 +683,8 @@
       if (!wasOpen) openMenu(caret);
       return;
     }
-    if (menu && !target.closest('.status-menu')) closeMenu(false);
+    // A click elsewhere closes an open menu, but not the click on whatever just opened it.
+    if (menu && !target.closest('.status-menu') && !menu.caret.contains(target)) closeMenu(false);
     // Only a task's own box. Tick boxes elsewhere, such as the Todos filter's, share the look.
     const box = target.closest('.check-box');
     const boxCtrl = box && box.closest('.status-control');
@@ -707,5 +725,5 @@
     true
   );
 
-  global.PMS.status = { iconOf, itemLink, setStatuses, setHeaderOptions, onChange, refresh, toast, confirmDelete, control, checkbox, rowMenu, setMilestones, onMilestoneAction, reviewedValue, dateInput, tentacleControl, leaderControl, projectStatusControl, projectTypeControl, timeframeControl, timeframeEntryControl, dateControl, dependencyControl };
+  global.PMS.status = { iconOf, itemLink, setStatuses, setHeaderOptions, onChange, refresh, toast, confirmDelete, control, checkbox, rowMenu, setMilestones, onMilestoneAction, reviewedValue, dateInput, tentacleControl, leaderControl, projectStatusControl, projectTypeControl, timeframeControl, timeframeEntryControl, editTimeframe, dateControl, dependencyControl };
 })(window);
