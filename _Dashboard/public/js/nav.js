@@ -9,14 +9,14 @@
   const STORAGE_KEY = 'pms.nav';
   const OPEN_KEY = 'pms.nav.open'; // tentacles opened to show those under them
   const DUE_SOON_DAYS = 2; // how long before its due date a roundup page turns yellow
-  // The Inventory group's pages, after its Overview: each is one CSV in _Inventory, named in the
-  // colour its IDs are written in (rules.js INVENTORY_INKS).
+  // The Finances & Inventory group's pages, after its Financial Overview: each is one CSV in
+  // _Inventory, named in the colour its IDs are written in (rules.js INVENTORY_INKS).
   const INVENTORY_TABLES = [
-    ['suppliers', 'Suppliers'],
-    ['materials', 'Materials'],
-    ['products', 'Products'],
-    ['recipes', 'Recipes'],
     ['transactions', 'Transactions'],
+    ['products', 'Products'],
+    ['materials', 'Materials'],
+    ['suppliers', 'Suppliers'],
+    ['recipes', 'Recipes'],
   ];
 
   // Groups are open until closed, and tentacles closed until opened.
@@ -187,8 +187,8 @@
       ) +
       group(
         'inventory',
-        'Inventory',
-        [{ href: 'inventory-overview.html', label: 'Overview', className: 'nav-all' }].concat(
+        'Finances & Inventory',
+        [{ href: 'inventory-overview.html', label: 'Financial Overview', className: 'nav-all' }].concat(
           INVENTORY_TABLES.map(([table, label]) => ({ href: 'inventory.html?table=' + table, label, className: window.PMS.rules.INVENTORY_INKS[table] || '' }))
         ),
         ''

@@ -3557,9 +3557,15 @@ a.inventory-tentacle:hover {
 .label-table .inventory-figure.is-loss {
   color: var(--alert);
 }
-/* Out of stock with nothing on order. */
-.label-table .inventory-figure.is-low {
+/* Stock warnings (rules.js stockWarning), on Stock, Available to produce and On order: none in
+   stock but some could be made, or none at all and none coming. */
+.label-table .inventory-figure.is-low,
+.inventory-stock.is-low {
   color: var(--caution);
+}
+.label-table .inventory-figure.is-none,
+.inventory-stock.is-none {
+  color: var(--alert);
 }
 .inventory-id {
   white-space: nowrap;
@@ -3868,6 +3874,27 @@ a.inventory-tentacle:hover {
   stroke-dasharray: 5 6;
   stroke-linecap: butt;
   opacity: 0.55;
+}
+/* A tentacle's projection: its own line style, but sparser. */
+.inventory-health-line.is-projected {
+  stroke-linecap: round;
+}
+.inventory-health-line.is-level-0.is-projected {
+  stroke-dasharray: 3 9;
+}
+.inventory-health-line.is-level-1.is-projected {
+  stroke-dasharray: 6 16;
+  stroke-linecap: butt;
+}
+.inventory-health-line.is-level-2.is-projected {
+  stroke-dasharray: 0 12;
+}
+/* Projected money in and out: outlines where the real months are filled. */
+.inventory-health-bar.is-projected {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 1.5;
+  opacity: 0.8;
 }
 .chart-key-line.inventory-health-key.is-projection {
   height: 0;

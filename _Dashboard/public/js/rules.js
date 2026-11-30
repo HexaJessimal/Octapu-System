@@ -215,6 +215,15 @@
     transactions: 'ink ink-transaction',
   };
 
+  // How worried to be about a material's or product's stock, for colouring its Stock, Available
+  // to produce and On order: '' while it's in stock or more is on order, 'low' (caution) when
+  // none is in stock but some could be made, 'none' (alert) when there's none, none to make
+  // and none coming. A material has no `available`.
+  function stockWarning({ stock, available, onOrder }) {
+    if (stock > 0 || onOrder > 0) return '';
+    return available > 0 ? 'low' : 'none';
+  }
+
   // A quantity without trailing zeros: 20, 1.5, -3.
   const formatQuantity = (n) => (n === null || n === undefined || !Number.isFinite(n) ? '' : String(Number(n.toFixed(3))).replace('-', '−'));
 
@@ -278,6 +287,7 @@
     formatMoney,
     formatQuantity,
     INVENTORY_INKS,
+    stockWarning,
     inventoryView,
   };
 });

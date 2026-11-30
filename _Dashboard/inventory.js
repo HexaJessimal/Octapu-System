@@ -466,40 +466,56 @@ function inventoryFigures(tables, tree, today = new Date()) {
     tentacles.push(Object.assign({ id, name: id, level: 0, unknown: true }, own, { total: own.health }));
   });
   const history = healthHistory(lines, tentacles, tree);
-  // Everything in stock, and everything that could be made, at its sale price.
-  const potential = Math.round(sum(products.filter((p) => p.salePrice !== null).map((p) => p.salePrice * (Math.max(0, p.stock) + (p.available || 0)))) * 100) / 100;
-  history.projection = projectionOf(history.overall.length ? history.overall[history.overall.length - 1] : 0, potential, today);
+  // Everything in stock, and everything that could be made, at its sale price: overall, and for
+  // each tentacle on the chart (a deeper tentacle's products count towards its chart ancestor).
+  const stockValue = (list) => Math.round(sum(list.filter((p) => p.salePrice !== null).map((p) => p.salePrice * (Math.max(0, p.stock) + (p.available || 0)))) * 100) / 100;
+  const potential = stockValue(products);
+  const lastOf = (values) => (values.length ? values[values.length - 1] : 0);
+  history.projection =
+    potential > 0
+      ? Object.assign(projectionOf(lastOf(history.overall), potential, today), {
+          tentacles: history.tentacles.map((t) =>
+            Object.assign({ id: t.id }, projectionOf(lastOf(t.health), stockValue(products.filter((p) => same(chartTentacleOf(tree, p.tentacle), t.id))), today))
+          ),
+        })
+      : null;
   return { totals: Object.assign(money(lines), { potential }), tentacles, materials, products, recipes: recipeLines, history };
 }
 
 // A rough projection of selling everything off over the six months after this one: each month
-// adds its share of `potential` (19%, 18%, 17%, 16%, 15%, then 15%) to the health so far. Null
-// when there's nothing to sell.
+// sells its share of `potential` (19%, 18%, 17%, 16%, 15%, then 15%) as money in, spends 15% of
+// that as money out, and adds what's left to the health so far.
 const PROJECTION_SHARES = [0.19, 0.18, 0.17, 0.16, 0.15, 0.15];
+const PROJECTION_COSTS = 0.15;
 function projectionOf(start, potential, today) {
-  if (!(potential > 0)) return null;
+  const pennies = (n) => Math.round(n * 100) / 100 || 0;
   let [year, month] = [today.getFullYear(), today.getMonth() + 1];
   let value = start;
   const months = PROJECTION_SHARES.map((share) => {
     month === 12 ? ((month = 1), year++) : month++;
-    value += potential * share;
-    return { month: year + '-' + String(month).padStart(2, '0'), share, value: Math.round(value * 100) / 100 };
+    const moneyIn = potential * share;
+    const moneyOut = moneyIn * PROJECTION_COSTS;
+    value += moneyIn - moneyOut;
+    return { month: year + '-' + String(month).padStart(2, '0'), share, in: pennies(moneyIn), out: pennies(moneyOut), value: pennies(value) };
   });
   return { start, potential, months };
+}
+
+// The tentacle a chart line is for: the tentacle itself, or its ancestor on the chart's last level.
+const CHART_LEVELS = 3;
+function chartTentacleOf(tree, id) {
+  let t = tree.find((o) => same(o.id, id));
+  while (t && t.level >= CHART_LEVELS) t = tree.find((o) => same(o.id, t.parent || ''));
+  return t ? t.id : id;
 }
 
 // Financial health over time: on each date with an Approved amount, the health so far, overall
 // and for each tentacle's own lines (as its Health column, but see below), plus each month's money in and out,
 // overall and for each tentacle, so the page can leave a hidden tentacle out of the bars.
 // The chart has a line for each of the top three levels of tentacles: anything deeper counts
-// towards its ancestor on the third level. Lines without a usable date are left out.
-const CHART_LEVELS = 3;
+// towards its ancestor on the third level (chartTentacleOf). Lines without a usable date are left out.
 function healthHistory(lines, tentacles, tree) {
-  const chartTentacle = (id) => {
-    let t = tree.find((o) => same(o.id, id));
-    while (t && t.level >= CHART_LEVELS) t = tree.find((o) => same(o.id, t.parent || ''));
-    return t ? t.id : id;
-  };
+  const chartTentacle = (id) => chartTentacleOf(tree, id);
   const dated = lines.filter((r) => approved(r) && r.amount !== null && /^\d{4}-\d{2}-\d{2}$/.test(r['Date Added'] || ''));
   const dates = [...new Set(dated.map((r) => r['Date Added']))].sort();
   const pennies = (n) => Math.round(n * 100) / 100 || 0; // never -0

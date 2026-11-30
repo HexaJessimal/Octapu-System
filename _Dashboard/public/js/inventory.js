@@ -196,9 +196,9 @@
   // A worked-out value. A profit is in the alert colour when the sale loses money, with its share
   // of the sale price in brackets, and like the cost per unit it's marked when something in the
   // recipe has no cost yet.
-  // A Stock of nothing (or less) is in the caution colour, unless more is on order.
-  function figureHtml(kind, value, incomplete, row, outOfStock = false) {
-    if (value === null || value === undefined) return component('inventory-figure', { text: '—' });
+  // `warning` colours a stock figure: 'low' (caution) or 'none' (alert), from rules.js stockWarning.
+  function figureHtml(kind, value, incomplete, row, warning = '') {
+    if (value === null || value === undefined) return component('inventory-figure', { text: '—', warning, title: WARNING_NOTES[warning] || '' });
     const text = kind === 'quantity' ? rules.formatQuantity(value) : rules.formatMoney(value, kind === 'unit');
     const unsure = incomplete && (kind === 'unit' || kind === 'profit');
     const price = kind === 'profit' && row ? readNumber(valueIn(row, 'Sale Price')) : null;
@@ -207,17 +207,21 @@
       margin: price ? '(' + Math.round((value / price) * 100) + '%)' : '',
       incomplete: unsure,
       loss: kind === 'profit' && value < 0,
-      low: outOfStock,
-      title: unsure ? 'Something in its recipe has no cost yet, so this leaves it out.' : outOfStock ? 'None in stock, and none on order' : '',
+      warning,
+      title: unsure ? 'Something in its recipe has no cost yet, so this leaves it out.' : WARNING_NOTES[warning] || '',
     });
   }
 
+  const WARNING_NOTES = { low: 'None in stock, but some could be made', none: 'None in stock, none to make and none on order' };
   // A row's worked-out value for a column key, such as its stock.
   const figureOf = (index, key) => {
     const at = data.computed.findIndex((c) => c.key === key);
     return at === -1 || !data.figures[index] ? null : data.figures[index].values[at];
   };
-  const outOfStock = (index, column) => column.key === 'stock' && figureOf(index, 'stock') <= 0 && !(figureOf(index, 'onOrder') > 0);
+  // Stock, Available to produce and On order share their row's warning.
+  const STOCK_KEYS = ['stock', 'available', 'onOrder'];
+  const warningOf = (index, column) =>
+    STOCK_KEYS.includes(column.key) ? rules.stockWarning({ stock: figureOf(index, 'stock'), available: figureOf(index, 'available'), onOrder: figureOf(index, 'onOrder') }) : '';
 
   // A heading: a sort button, a search box, or just its name.
   function headHtml(label) {
@@ -325,7 +329,7 @@
       className,
       cells:
         data.rows[index].map((value, i) => component('label-cell', { key: String(i), content: cellHtml(data.columns[i], value, data.rows[index], index) })).join('') +
-        data.computed.map((c, i) => figureHtml(c.kind, data.figures[index] && data.figures[index].values[i], data.figures[index] && data.figures[index].incomplete, data.rows[index], outOfStock(index, c))).join(''),
+        data.computed.map((c, i) => figureHtml(c.kind, data.figures[index] && data.figures[index].values[i], data.figures[index] && data.figures[index].incomplete, data.rows[index], warningOf(index, c))).join(''),
       // Every line can be deleted. Add a line is on a group's first line only.
       actions: component('inventory-actions', { addLine: data.grouped && first, id: valueIn(data.rows[index], idColumn()), noun: data.noun }),
     });

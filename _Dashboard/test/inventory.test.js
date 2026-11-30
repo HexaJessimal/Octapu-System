@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { parseTable, nextId, editInventoryCsv, inventoryFigures, headingProblems, fixHeadings, rowProblems } = require('../inventory');
-const { formatMoney, formatQuantity, inventoryView } = require('../public/js/rules');
+const { formatMoney, formatQuantity, inventoryView, stockWarning } = require('../public/js/rules');
 
 const FILES = {
   suppliers: 'Date Added,Supplier ID,Name,Links,Notes\r\n2026-07-20,S001,Bob,https://bob.example,\r\n2026-08-14,S002,Sandburger,,\r\n',
@@ -32,6 +32,7 @@ const TENTACLES = TREE.map((t) => t.id);
 const tables = (files = FILES) => Object.fromEntries(Object.entries(files).map(([name, text]) => [name, parseTable(text, name)]));
 const edit = (name, body, files = FILES) => editInventoryCsv(files[name], name, body, tables(files), TENTACLES);
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+const nearPenny = (a, b) => assert.ok(Math.abs(a - b) <= 0.005 + 1e-9, `${a} is not ${b} to the penny`);
 
 test('nextId follows the prefix and width the rows use', () => {
   const t = tables();
@@ -290,10 +291,23 @@ test('figures: potential, available to produce, and the six-month projection', (
   // Everything at its price: (4 in stock + 5 to make) x £10.
   assert.equal(totals.potential, 90);
   assert.deepEqual(history.projection.months.map((m) => m.month), ['2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05']);
-  close(history.projection.months[0].value, 122.32 + 90 * 0.19);
-  close(history.projection.months[5].value, 122.32 + 90);
+  nearPenny(history.projection.months[0].value, 122.32 + 90 * 0.19 * 0.85);
+  assert.deepEqual([history.projection.months[0].in, history.projection.months[0].out], [17.1, 2.57]); // 19% sold, 15% of that spent
+  nearPenny(history.projection.months[5].value, 122.32 + 90 * 0.85);
+  // Each tentacle on the chart from its own products: both are LABEL's, so MUSART carries on flat.
+  const [label, musart] = history.projection.tentacles;
+  nearPenny(label.months[5].value, -12 + 90 * 0.85);
+  assert.deepEqual([musart.id, musart.months[5].value, musart.months[5].in], ['MUSART', 134.32, 0]);
   // Nothing priced, no projection; no recipe, nothing to produce.
   assert.equal(inventoryFigures(tables(), TREE).history.projection, null);
   const noRecipe = inventoryFigures(tables(Object.assign({}, files, { recipes: 'Date Added,Recipe ID,Cat ID,Mat Type,Mat ID,Quantity\r\n' })), TREE);
   assert.equal(noRecipe.products[0].available, null);
+});
+
+test('stock warnings: none while in stock or on order, low when some could be made, none otherwise', () => {
+  assert.equal(stockWarning({ stock: 3, available: 0, onOrder: 0 }), '');
+  assert.equal(stockWarning({ stock: 0, available: 0, onOrder: 5 }), '');
+  assert.equal(stockWarning({ stock: 0, available: 2, onOrder: 0 }), 'low');
+  assert.equal(stockWarning({ stock: -1, available: null, onOrder: 0 }), 'none');
+  assert.equal(stockWarning({ stock: 0, onOrder: 0 }), 'none'); // a material
 });

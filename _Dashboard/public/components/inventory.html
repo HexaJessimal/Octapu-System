@@ -6,7 +6,7 @@
 <!-- A worked-out column's heading: greyed, as it can't be edited. -->
 <template name="inventory-figure-head"><th scope="col" class="inventory-figure">{{label}}</th></template>
 
-<template name="inventory-figure"><td class="inventory-figure{{#if incomplete}} is-incomplete{{/if}}{{#if loss}} is-loss{{/if}}{{#if low}} is-low{{/if}}"{{#if title}} title="{{title}}"{{/if}}>{{text}}{{#if margin}} <span class="inventory-margin">{{margin}}</span>{{/if}}</td></template>
+<template name="inventory-figure"><td class="inventory-figure{{#if incomplete}} is-incomplete{{/if}}{{#if loss}} is-loss{{/if}}{{#if warning}} is-{{{warning}}}{{/if}}"{{#if title}} title="{{title}}"{{/if}}>{{text}}{{#if margin}} <span class="inventory-margin">{{margin}}</span>{{/if}}</td></template>
 
 <!-- An ID in its table's colour (`ink`: ink ink-project, ink ink-material, ...). -->
 <template name="inventory-id"><strong class="inventory-id{{#if ink}} {{{ink}}}{{/if}}">{{id}}</strong></template>
@@ -152,7 +152,7 @@
 <template name="inventory-health-empty"><p class="inventory-note">The health chart starts with the first Approved transaction that has a date.</p></template>
 
 <!-- A month's money in (up from £0) or out (down from it), behind the lines. -->
-<template name="inventory-health-bar"><path class="chart-bar inventory-health-bar series-{{{series}}}" d="{{{d}}}"></path></template>
+<template name="inventory-health-bar"><path class="chart-bar inventory-health-bar series-{{{series}}}{{#if projected}} is-projected{{/if}}" d="{{{d}}}"></path></template>
 
 <template name="inventory-health-bar-key"><span class="chart-key"><span class="chart-key-box inventory-health-bar-key series-{{{series}}}"></span>{{label}}</span></template>
 
@@ -161,3 +161,5 @@
 <template name="inventory-health-tip-bar"><div class="chart-tip-row"><span class="chart-key-box inventory-health-bar-key series-{{{series}}}"></span><b>{{value}}</b> {{label}}</div></template>
 
 <template name="inventory-health-tip-note"><div class="chart-tip-row inventory-health-tip-note">{{text}}</div></template>
+
+<template name="inventory-stock"><span class="inventory-stock{{#if warning}} is-{{{warning}}}{{/if}}">{{text}}</span></template>
