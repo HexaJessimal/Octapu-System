@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Welcome · Octapu System</title>
+    <link rel="icon" href="favicon.ico" sizes="any" />
+    <link rel="icon" href="img/app-icon-192.png" type="image/png" sizes="192x192" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="api/colours.css" />
+  </head>
+  <body>
+    <!-- Shown by the installed app (launcher.js) the first time it starts, before there's a data
+         folder to read. It doesn't load the app's other scripts, which need one. -->
+    <main class="setup-wrap">
+      <div class="modal">
+        <form id="first-run-form">
+          <h2>Welcome to Octapu System</h2>
+          <p class="setup-note">Choose the folder Octapu keeps your data in. Everything is saved there as ordinary files, so you can open them in other apps, back them up, or share the folder with Syncthing.</p>
+          <label>
+            Data folder
+            <input id="first-run-folder" name="folder" autocomplete="off" spellcheck="false" required />
+          </label>
+          <p class="setup-note" id="first-run-kind" role="status"></p>
+          <p class="setup-note">If the folder already holds an Octapu setup (an <code>entities.csv</code>, or one organisation's folders), it's used just as it is and nothing in it is changed. A new folder starts with your own organisation and a Demo one to explore.</p>
+          <p class="form-error" role="alert" hidden></p>
+          <div class="modal-actions"><button type="submit" class="primary-button">Use this folder</button></div>
+        </form>
+        <p class="setup-note first-run-starting" id="first-run-starting" hidden>Starting Octapu System…</p>
+      </div>
+    </main>
+    <script src="js/first-run.js"></script>
+  </body>
+</html>

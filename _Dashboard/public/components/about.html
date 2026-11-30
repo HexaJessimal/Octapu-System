@@ -1,0 +1,20 @@
+<!-- The About page: the version, where the data is, and (in the installed app) changing it. -->
+
+<template name="about-page">
+  <section class="card about-card">
+    <dl class="facts">{{{facts}}}</dl>
+    {{#if installed}}
+      <form class="about-folder" id="about-folder-form">
+        <h2>Data folder</h2>
+        <p class="setup-note">Octapu keeps everything in this folder as ordinary files. Choose another folder to move to it: one that already holds an Octapu setup (an <code>entities.csv</code>, or one organisation's folders) is used just as it is, and an empty one starts a new setup. Nothing is copied or deleted, and Octapu starts again on the new folder.</p>
+        <label>Folder <input name="folder" value="{{folder}}" autocomplete="off" spellcheck="false" required /></label>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="modal-actions"><button type="submit" class="primary-button">Use this folder</button></div>
+      </form>
+    {{else}}
+      <p class="setup-note">This copy was started with <code>node _Dashboard/server.js</code>, so it uses the folder <code>_Dashboard</code> is in, or the one given with <code>--data</code> or the <code>OCTAPU_DATA</code> setting. Start <code>_Dashboard/launcher.js</code> (or the installed app) to choose a data folder here.</p>
+    {{/if}}
+  </section>
+</template>
+
+<template name="about-moving"><p class="setup-note" role="status">Starting Octapu System on {{folder}}…</p></template>

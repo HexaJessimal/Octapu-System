@@ -7,3 +7,6 @@
 .stfolder/
 .stignore
 .stversions/
+
+# The built program and installers (_Dashboard/dev/build.js).
+_Dashboard/dist/

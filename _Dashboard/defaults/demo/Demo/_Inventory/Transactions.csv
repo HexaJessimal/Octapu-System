@@ -1,0 +1,5 @@
+Date Added,Transaction ID,Tentacle,Amount,Type,Item,Quantity,Status,Notes
+2026-10-03,TRA0001,STUDIO,-250.00,Material,M1,100,Approved,Vinyl order
+2026-10-03,TRA0001,STUDIO,-60.00,Material,M2,100,Approved,Sleeves
+2026-10-20,TRA0002,STUDIO,400.00,,,,Approved,Studio hire
+2026-11-08,TRA0003,BAND,180.00,,,,Approved,Gig fee

@@ -36,6 +36,7 @@ const {
   incompatibleInventory, fixCompatibility,
 } = require('./lib/compatibility');
 const { readInventory, inventoryOverview, saveInventoryRow } = require('./lib/inventory');
+const { isApp, quitApp, changeDataFolder } = require('./lib/app');
 const { TABLES: INVENTORY_TABLES } = require('./inventory');
 const { collectTimeline, tentacleTimeline, timelineGroups, timelineEvents, timelineReleases } = require('./lib/timeline');
 const {
@@ -52,7 +53,8 @@ const {
   submitWeeklyFocus,
 } = require('./lib/nav');
 
-const VERSION = '0.8.6';
+const VERSION = '0.9.3';
+const APP_NAME = 'Octapu System';
 const HOST = process.env.PMS_HOST || '127.0.0.1';
 const PORT = Number(process.env.PMS_PORT) || 4173;
 
@@ -68,6 +70,7 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.gif': 'image/gif',
@@ -281,6 +284,7 @@ const isEventField = (body) =>
 const isCompatibilityFix = ({ type, key, file, main, leader }) =>
   ['projects', 'tentacles', 'events', 'core', 'inventory'].includes(type) && typeof key === 'string' && [file, main, leader].every((v) => v === undefined || typeof v === 'string');
 const isHelpRead = ({ read }) => typeof read === 'boolean';
+const isDataFolder = ({ folder }) => typeof folder === 'string';
 const isFocusSubmit = ({ items }) =>
   Array.isArray(items) && items.every((i) => i && typeof i.folder === 'string' && typeof i.text === 'string' && isDepth(i.depth));
 const isNamedInFile = (body) => inFile(body) && typeof body.name === 'string';
@@ -385,6 +389,11 @@ async function route(req, res) {
     if (url.pathname === '/api/archive-remove' && req.method === 'POST') return handleEdit(req, res, isNamedEntryRow, removeArchiveEntry);
     if (url.pathname === '/api/incubator-promote' && req.method === 'POST') return handleEdit(req, res, isPromotion, promoteIdea);
     if (url.pathname === '/api/help-read' && req.method === 'POST') return handleEdit(req, res, isHelpRead, setHelpRead);
+    // The installed app (launcher.js) only: stop it, or move it to another data folder.
+    if (url.pathname === '/api/quit' && req.method === 'POST') return handleEdit(req, res, () => true, quitApp);
+    if (url.pathname === '/api/data-folder' && req.method === 'POST') return handleEdit(req, res, isDataFolder, changeDataFolder);
+    // Which app this is, so the launcher can find one already running, and the About page.
+    if (url.pathname === '/api/version') return sendJson(res, 200, { app: APP_NAME, version: VERSION, data: ROOT_DIR, installed: isApp() });
     if (url.pathname === '/api/weekly-focus' && req.method === 'POST') return handleEdit(req, res, isFocusSubmit, submitWeeklyFocus);
     if (url.pathname === '/api/weekly-review' && req.method === 'POST') return handleEdit(req, res, isReviewSubmit, submitWeeklyReview);
     if (url.pathname === '/api/dependency' && req.method === 'POST') return handleEdit(req, res, isDependencyEdit, saveDependency);
@@ -487,6 +496,8 @@ async function route(req, res) {
         // The dropdown at the top of the menu, and which entity this browser has chosen.
         PMS_ENTITIES: (await readEntities()).filter((e) => e.dir),
         PMS_ENTITY: requestContext.getStore().entity.dir,
+        // Started as the installed app, which has Quit and a data folder that can be changed.
+        PMS_APP: isApp(),
       };
       // JSON can hold "</script>"-like text in a name, so "<" is escaped as well.
       const script = Object.entries(flags).map(([key, value]) => `window.${key} = ${JSON.stringify(value).replace(/</g, '\\u003c')};\n`).join('');
@@ -559,11 +570,8 @@ async function route(req, res) {
     }
     if (url.pathname.startsWith('/images/')) return serveImage(res, url.pathname, '/images/', at().IMAGES_DIR);
     if (url.pathname.startsWith('/shared-images/')) return serveImage(res, url.pathname, '/shared-images/', SHARED_IMAGES_DIR);
-    // The browser asks every page's site for this, so the menu's logo is the tab icon too.
-    if (url.pathname === '/favicon.ico') {
-      const logo = await findLogo();
-      return logo ? serveImage(res, '/shared-images/' + encodeURIComponent(logo), '/shared-images/', SHARED_IMAGES_DIR) : send(res, 404, 'Not found');
-    }
+    // The tab and taskbar icon is public/favicon.ico, the colour logo (dev/make-icons.js), as the
+    // menu's white logo disappears on light taskbars.
     return serveStatic(req, res, url.pathname);
   } catch (err) {
     console.error(err);
@@ -640,11 +648,20 @@ async function createMissingFolders() {
   if (!(await findLogo())) await copyIfMissing(path.join(DEFAULTS_DIR, 'Logo.png'), path.join(SHARED_IMAGES_DIR, 'Logo.png'));
 }
 
-createMissingFolders()
-  .catch((err) => console.error('Could not create the starting folders:', err.message))
-  .finally(() => {
-    server.listen(PORT, HOST, () => {
-      console.log(`Octapu System ${VERSION} running at http://${HOST}:${PORT}`);
-      readEntities().then((entities) => console.log('Entities: ' + entities.map((e) => `${e.name} (${e.dir || 'main folder'})`).join(', ')));
+// Settles once the server is listening (with its address), or fails if it can't, so
+// launcher.js knows when to open the window.
+const ready = new Promise((resolve, reject) => {
+  server.once('error', reject);
+  createMissingFolders()
+    .catch((err) => console.error('Could not create the starting folders:', err.message))
+    .finally(() => {
+      server.listen(PORT, HOST, () => {
+        console.log(`${APP_NAME} ${VERSION} running at http://${HOST}:${PORT}`);
+        console.log('Data folder: ' + ROOT_DIR);
+        readEntities().then((entities) => console.log('Entities: ' + entities.map((e) => `${e.name} (${e.dir || 'main folder'})`).join(', ')));
+        resolve({ host: HOST, port: PORT });
+      });
     });
-  });
+});
+
+module.exports = { ready, APP_NAME, VERSION };

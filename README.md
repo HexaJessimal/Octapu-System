@@ -1,6 +1,6 @@
 # Octapu System Dashboard
 
-Version 0.8.6
+Version 0.9.3
 
 A small, self-contained dashboard for the markdown-driven project management system in this folder. Markdown files are the source of truth, so you can keep editing them in any text editor. The dashboard only changes them when you make an edit in it.
 
@@ -44,7 +44,7 @@ The form comes back whenever one of `Status.csv`, `Tentacles.csv`, `Leaders.csv`
 
 Each time it starts, the dashboard creates any of these that are missing in every entity's folder: the `_Catalogs`, `_Inventory`, `_Images`, `_Tentacles`, `_Options`, `_Networking`, `Projects` and `_Time_Management` folders, starter `_Networking/Contacts.md` and `_Networking/Events.md` files, and a blank `_Tentacles/Reports.md` that each Review adds to. In the main folder it creates `_Images` and copies in `_Help_Guide.md`, the screenshots the guide uses (`_Images/Screenshots`) and a logo (`_Images/Logo.png`) from `_Dashboard/defaults`. The logo is only added if `_Images` has no logo of its own. Anything already there is left alone, so a deleted screenshot comes back but an edited guide is kept. To change what a new install gets, edit the copies in `_Dashboard/defaults`.
 
-A picture named `logo` in `_Images`, such as `_Images/Logo.png`, appears at the bottom of the left menu, with **OCTAPU SYSTEM** beside it in capitals in the Bytesized font, and links to the Dashboard. It's also the browser tab's icon: the server answers `/favicon.ico` with it. It can be a PNG, JPEG, GIF, WebP or SVG.
+A picture named `logo` in `_Images`, such as `_Images/Logo.png`, appears at the bottom of the left menu, with **OCTAPU SYSTEM** beside it in capitals in the Bytesized font, and links to the Dashboard. It can be a PNG, JPEG, GIF, WebP or SVG. The browser tab, app window and taskbar icon is the colour logo instead, `_Dashboard/public/favicon.ico` (made by `dev/make-icons.js` from `packaging/icon.png`), as a white logo disappears on a light taskbar. Every page also links `public/manifest.webmanifest` (name, colours, and 192 and 512 pixel icons in `public/img`), so Chrome and Edge can install Octapu as an app, and have the large logo for its window and taskbar pin.
 
 ## Running the dashboard
 
@@ -67,6 +67,33 @@ You can also run it from any directory. Paths are resolved relative to `server.j
 ```
 node /path/to/Octapu-System/_Dashboard/server.js
 ```
+
+Run this way, it uses the folder `_Dashboard` is in, unless `--data <folder>` or the `OCTAPU_DATA` environment variable names another. It never reads the installed app's settings, so an installed copy can't move it elsewhere.
+
+### The installed app
+
+The same dashboard also runs as a program, so nobody needs Node or a terminal. `_Dashboard/launcher.js` is its starting point (`node _Dashboard/launcher.js [--data <folder>] [--port <n>] [--no-open]` runs it from here too):
+
+- **Data folder:** `--data`, else `OCTAPU_DATA`, else the folder saved in the app's settings (`%APPDATA%\Octapu\config.json` on Windows, `~/.config/octapu/config.json` on Linux). The first time there's none, it shows a small page asking for one, suggesting `Documents/Octapu`.
+- **Existing setups are used as they are:** a folder with an `entities.csv`, or with one organisation's folders (`_Options`, `_Tentacles` and so on), is opened without creating or changing anything in it, so the app can be pointed at a folder you already use, such as a Syncthing one. Only an empty or new folder (or one with other, unrelated things in it) gets a starter `entities.csv` naming **My Organisation**, which the usual setup form then asks about, and a **Demo** organisation (`_Dashboard/defaults/demo`, made up) to explore.
+- **One at a time:** it starts on port 4173, or the next free one. Starting it while it's already running just opens another window on it.
+- **The window:** it opens in app mode, a window without an address bar, in the first of Chromium, Google Chrome or Edge (on every Windows 10 and 11) that's installed (on Linux: Chromium, Chrome, Brave, then Edge), or else in the default browser.
+- **Stopping:** **Quit Octapu** at the bottom of the menu, after asking, or closing the console window that shows its messages.
+- **About** (in the menu): the version and the data folder. In the installed app it can switch to another folder: the app saves it and starts again on it, with the same rules for existing setups. Nothing is copied or deleted.
+
+### Building the program
+
+`node _Dashboard/dev/build.js` builds it for the computer it runs on, into `_Dashboard/dist` (ignored by git), with Node and free tools only:
+
+- **The program** is Node's own, with `_Dashboard/sea-main.js` built in (Node's single executable applications, injected by `postject`, which `npx` fetches at build time and which never ships). The app's files sit beside it in `app/`, which `sea-main.js` loads them from.
+- **The icon** is the colour logo, `_Dashboard/packaging/icon.png`. `node _Dashboard/dev/make-icons.js` (Windows, using its own image library) turns it into `packaging/windows/octapu.ico` and the square `packaging/linux/octapu.png`; run it again after changing `icon.png`. On Windows the build gives `Octapu.exe` that icon and its own name and version with `rcedit` (MIT, fetched by npm into a temporary folder, never shipped), so the program, its shortcuts and the installer all show the logo. The `.deb` puts the PNG where Linux menus look for it.
+- **Windows:** `Octapu-System-<version>-windows-x64/` (`Octapu.exe` and `app/`), a `.zip` of it, and, if [Inno Setup](https://jrsoftware.org/isinfo.php) (free) is installed, an installer from `_Dashboard/packaging/windows/octapu.iss`: installed for the current user without needing an administrator, with Start-menu and optional desktop shortcuts and an uninstaller that never touches the data folder. The program isn't code-signed yet, so Windows warns about it the first time (More info, then Run anyway).
+- **Linux:** `Octapu-System-<version>-linux-x64/` (`octapu` and `app/`), a `.tar.gz`, and, where `dpkg-deb` is available, a `.deb` for Ubuntu, Mint and other Debian-based systems: the program in `/opt/octapu`, an `octapu` command, and a menu entry that opens in a terminal showing its messages. Build on Linux: each system's program is made from its own Node.
+- **Releases:** `_Dashboard/packaging/release.yml` is a GitHub Actions workflow that runs the tests and builds both on GitHub's Windows and Ubuntu machines when a `v*` tag is pushed, then attaches the files to that release. It does nothing here: `dev/export-clean.js` puts it in place.
+
+### A clean copy to publish
+
+`node _Dashboard/dev/export-clean.js <empty folder> [--check word,word]` copies only the app (`_Dashboard` without build output), this README, `.gitignore` and the release workflow (into `.github/workflows`) into an empty folder outside this one. Entity folders, `entities.csv`, `_Images`, the Help Guide copy, change logs and Syncthing files are never copied. `--check` lists every copied file that mentions any of the words, such as your name or email, so they can be reviewed first.
 
 ### Options
 
@@ -685,6 +712,10 @@ Label/                 one entity's folder, as named in entities.csv
 Freelance/             another entity's folder, laid out the same way
 _Dashboard/
   server.js            tiny HTTP server (Node built-ins only): routes, request checks, static files, start-up
+  launcher.js          the installed app's starting point: data folder, first run, port, window
+  appconfig.js         the app's settings file, the --data folder, and what a folder already holds
+  sea-main.js          the script built into the program, which loads launcher.js from app/
+  packaging/           the Windows installer script, the Linux menu entry and package details, and the release workflow
   lib/                 the server's work, one file per area (see How the code is organised)
   todos.js             finds status-prefixed items in markdown
   document-edits.js    blocks, milestones and single-line text edits
@@ -692,11 +723,14 @@ _Dashboard/
   inventory.js         inventory files: columns, checks, IDs, edits and the figures worked out from them
   changes.js           line diffs, change logs and Syncthing conflict copies
   test/                unit tests (node --test)
-  dev/                 checks to run against a copy of the data: API snapshot and page sweep
+  dev/                 checks to run against a copy of the data (API snapshot, page sweep), build.js and export-clean.js
+  defaults/demo/       the made-up Demo organisation a new data folder starts with
   defaults/Colours.csv the colours a new install starts with
   defaults/themes/     the DARK, LITE, MONO, CYAN and NEON themes
   public/
     setup.html         first-time setup form
+    first-run.html     the installed app's first page, choosing a data folder
+    about.html         version and data folder
     login.html         multi-user login
     home.html          the Dashboard: Overview, with the Timeline, and Report
     weekly-review.html Review page
@@ -760,6 +794,7 @@ _Dashboard/
 - **Rules both sides need**, such as how a priority token, a timeframe or a section's review line is written, and how a milestone's progress is counted, live once in `public/js/rules.js`. Pages load it as `PMS.rules`, and the server `require`s the same file.
 - **The server** is `server.js`, which only routes requests, checks them and serves files, and the modules in `lib/`. Each module only uses the ones above it in this list, so none of them depend on each other in a loop:
   - `context.js`: which entity a request works on, its data paths, and what the request has already read (a page load reads each file once, and any write clears what was kept)
+  - `app.js`: the installed app's Quit and change of data folder (only when launcher.js started the server)
   - `renames.js`: files and folders that have been renamed, listed and renamed by Compatibility's Core files page (old names are never read)
   - `store.js`: settings, project and tentacle folders, catalogs, and safe writes with change logs
   - `inventory.js`: reading and writing the Inventory CSVs, and the Overview's figures

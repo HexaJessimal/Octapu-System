@@ -204,9 +204,24 @@
       ], '') +
       link({ href: 'options.html', label: 'Options' }) +
       link({ href: 'help.html', label: 'Help Guide', className: data.helpUnread ? 'nav-unread' : '' }) +
+      link({ href: 'about.html', label: 'About' }) +
+      // The installed app can be stopped from here; a server started from a terminal can't.
+      (window.PMS_APP ? component('nav-quit') : '') +
       (window.PMS_MULTI_USER && window.PMS_USER ? component('nav-user', { name: window.PMS_USER }) : '') +
       (data.logo ? component('nav-logo', { src: 'shared-images/' + encodeURIComponent(data.logo) }) : '');
   }
+
+  // Quit stops the installed app after asking, then says so in place of the page.
+  root.addEventListener('click', async (e) => {
+    if (!e.target.closest('[data-quit]')) return;
+    if (!(await window.PMS.status.confirmDelete('Any changes are already saved.', 'Quit Octapu System?', 'Quit'))) return;
+    try {
+      await window.PMS.postJson('api/quit', {});
+    } catch (_) {
+      // It may have stopped before answering.
+    }
+    document.body.innerHTML = component('app-stopped');
+  });
 
   // Log out goes back to the login page, which says you've logged out.
   root.addEventListener('click', (e) => {

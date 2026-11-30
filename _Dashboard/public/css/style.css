@@ -3390,6 +3390,56 @@ a.home-stat:hover {
 #entity-picker .entity-select {
   margin: 20px 22px 0;
 }
+/* The installed app's first run, its "stopped" page, and the About page's folder form. */
+.first-run-starting,
+.app-stopped {
+  padding: 20px 22px;
+}
+.app-stopped {
+  display: grid;
+  gap: 10px;
+}
+.app-stopped h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.about-card {
+  display: grid;
+  gap: 18px;
+}
+.about-folder {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+}
+.about-folder h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.about-folder label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--text-soft);
+}
+.about-folder input {
+  padding: 8px 10px;
+  border: 1px solid var(--surface-raised);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+}
+/* Quit sits in the menu like a link, though it's a button. */
+.nav-link.nav-quit {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 #setup-fields:not([hidden]) {
   display: grid;
   gap: 12px;

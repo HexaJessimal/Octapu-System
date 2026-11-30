@@ -8,6 +8,7 @@ const path = require('path');
 const { AsyncLocalStorage } = require('async_hooks');
 const { parseCsv } = require('../todos');
 const { cleanDevice } = require('../changes');
+const { dataDirFrom } = require('../appconfig');
 
 // Change logs name the machine that made the change. It's this computer's name, never
 // something typed in, so each machine keeps writing to the same log.
@@ -20,7 +21,9 @@ const USER_COOKIE = 'pms_user';
 // The _Dashboard folder, which holds the app.
 const DASHBOARD_DIR = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.resolve(DASHBOARD_DIR, 'public');
-const ROOT_DIR = path.resolve(DASHBOARD_DIR, '..');
+// The data: the folder given with --data or OCTAPU_DATA (as the installed app's launcher does),
+// or else the folder _Dashboard sits in.
+const ROOT_DIR = dataDirFrom() || path.resolve(DASHBOARD_DIR, '..');
 // Shared by every entity: the guide, and the pictures it shows and the logo, stay in the main
 // folder. Each entity's own pictures are in its _Images (dataPaths IMAGES_DIR).
 const HELP_FILE = path.join(ROOT_DIR, '_Help_Guide.md');

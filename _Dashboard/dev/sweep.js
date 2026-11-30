@@ -39,6 +39,7 @@ function pagesFor(nav) {
     'options.html',
     'options.html?tab=agenda',
     'help.html',
+    'about.html',
   ].filter(Boolean);
 }
 

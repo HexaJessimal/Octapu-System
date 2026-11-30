@@ -102,3 +102,16 @@
   <div class="sidebar-head"><h2>Todos</h2></div>
   <p class="empty">{{text}}</p>
 </template>
+
+<!-- Stops the installed app (launcher.js), after asking. Only shown while it's running as one. -->
+<template name="nav-quit"><button type="button" class="nav-link nav-quit" data-quit><span class="nav-label">Quit Octapu</span></button></template>
+
+<!-- In place of the page once the installed app has stopped. -->
+<template name="app-stopped">
+  <main class="setup-wrap">
+    <div class="modal app-stopped">
+      <h2>Octapu System has stopped</h2>
+      <p class="setup-note">You can close this window. Start Octapu System again from its shortcut whenever you need it.</p>
+    </div>
+  </main>
+</template>

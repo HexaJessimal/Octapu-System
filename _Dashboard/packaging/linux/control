@@ -1,0 +1,12 @@
+Package: octapu-system
+Version: {{version}}
+Section: office
+Priority: optional
+Architecture: {{arch}}
+Recommends: xdg-utils
+Maintainer: Octapu System
+Description: Project, task and finance planning in plain markdown and CSV files
+ Octapu System is a local dashboard for projects, milestones, tasks, events,
+ catalogs and inventory, kept as ordinary files you can edit anywhere and
+ share between computers with Syncthing. It runs on this computer only and
+ opens in your browser.
