@@ -3418,11 +3418,60 @@ a.home-stat:hover {
 .about-card {
   display: grid;
   gap: 18px;
+  padding: 18px 24px;
 }
 .about-folder {
   display: grid;
   gap: 12px;
   max-width: 640px;
+}
+/* What's new: one folding section per version, divided like task rows. */
+.release-notes {
+  margin-top: 18px;
+  padding: 18px 24px 8px;
+}
+.release-notes h2 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+.release-intro p {
+  margin: 0 0 8px;
+  color: var(--text-soft);
+}
+.release-note {
+  border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+}
+.release-note summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.release-note summary::-webkit-details-marker {
+  display: none;
+}
+.release-note summary::before {
+  content: '▸';
+  width: 1em;
+  color: var(--text-soft);
+}
+.release-note[open] summary::before {
+  content: '▾';
+}
+.release-version {
+  font-weight: 600;
+}
+.release-current {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 0.75rem;
+}
+.release-note .doc {
+  padding: 0 0 12px 1.6em;
 }
 .about-folder h2 {
   margin: 0;

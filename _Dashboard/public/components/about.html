@@ -17,4 +17,20 @@
   </section>
 </template>
 
+<!-- The release notes from _Dashboard/CHANGELOG.md: this version's open, older ones folded. -->
+<template name="release-notes">
+  <section class="card release-notes">
+    <h2>What's new</h2>
+    {{#if intro}}<div class="doc release-intro">{{{intro}}}</div>{{/if}}
+    {{{versions}}}
+  </section>
+</template>
+
+<template name="release-note">
+  <details class="release-note"{{#if open}} open{{/if}}>
+    <summary><span class="release-version">{{version}}</span>{{#if current}}<span class="release-current">This version</span>{{/if}}</summary>
+    <div class="doc">{{{body}}}</div>
+  </details>
+</template>
+
 <template name="about-moving"><p class="setup-note" role="status">Starting Octapu System on {{folder}}…</p></template>

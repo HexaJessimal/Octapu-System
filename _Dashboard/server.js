@@ -53,7 +53,7 @@ const {
   submitWeeklyFocus,
 } = require('./lib/nav');
 
-const VERSION = '0.9.6';
+const VERSION = '0.9.7';
 const APP_NAME = 'Octapu System';
 const HOST = process.env.PMS_HOST || '127.0.0.1';
 const PORT = Number(process.env.PMS_PORT) || 4173;
@@ -411,6 +411,10 @@ async function route(req, res) {
     if (url.pathname === '/api/data-folder' && req.method === 'POST') return handleEdit(req, res, isDataFolder, changeDataFolder);
     // Which app this is, so the launcher can find one already running, and the About page.
     if (url.pathname === '/api/version') return sendJson(res, 200, { app: APP_NAME, version: VERSION, data: ROOT_DIR, installed: isApp() });
+    // The release notes the About page shows (not /api/changelog, which is a document's edits).
+    if (url.pathname === '/api/release-notes') {
+      return sendJson(res, 200, { content: (await readIfExists(path.join(DASHBOARD_DIR, 'CHANGELOG.md'))) || '', dateFormat: await readDateFormat() });
+    }
     if (url.pathname === '/api/weekly-focus' && req.method === 'POST') return handleEdit(req, res, isFocusSubmit, submitWeeklyFocus);
     if (url.pathname === '/api/weekly-review' && req.method === 'POST') return handleEdit(req, res, isReviewSubmit, submitWeeklyReview);
     if (url.pathname === '/api/dependency' && req.method === 'POST') return handleEdit(req, res, isDependencyEdit, saveDependency);

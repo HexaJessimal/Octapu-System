@@ -1,6 +1,6 @@
 # Octapu System Dashboard
 
-Version 0.9.6
+Version 0.9.7
 
 A small, self-contained dashboard for the markdown-driven project management system in this folder. Markdown files are the source of truth, so you can keep editing them in any text editor. The dashboard only changes them when you make an edit in it.
 
@@ -81,7 +81,7 @@ The same dashboard also runs as a program, so nobody needs Node or a terminal. `
 - **One at a time:** it starts on port 4173, or the next free one. Starting it while it's already running just opens another window on it.
 - **The window:** it opens in app mode, a window without an address bar, in the first of Chromium, Google Chrome or Edge (on every Windows 10 and 11) that's installed (on Linux: Chromium, Chrome, Brave, then Edge), or else in the default browser.
 - **Stopping:** **Quit Octapu** at the bottom of the menu, after asking, or closing the console window that shows its messages.
-- **About** (in the menu): the version and the data folder. In the installed app it can switch to another folder: the app saves it and starts again on it, with the same rules for existing setups. Nothing is copied or deleted.
+- **About** (in the menu): the version, the data folder, and **What's new**: the release notes in `_Dashboard/CHANGELOG.md` (`GET /api/release-notes`), one folding section per `## version`, newest first, with the running version's open and marked. In the installed app it can switch to another folder: the app saves it and starts again on it, with the same rules for existing setups. Nothing is copied or deleted.
 
 ### Building the program
 
@@ -740,6 +740,7 @@ Inkwell/               one entity's folder, as named in entities.csv (a made-up 
   _Options/           the CSV files behind the Options page, Tentacles.csv among them
 EightArms/             another made-up example, laid out the same way
 _Dashboard/
+  CHANGELOG.md         release notes, a section per version, shown on the About page
   server.js            tiny HTTP server (Node built-ins only): routes, request checks, static files, start-up
   launcher.js          the installed app's starting point: data folder, first run, port, window
   appconfig.js         the app's settings file, the --data folder, and what a folder already holds

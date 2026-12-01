@@ -6,7 +6,7 @@ Everything you see in the dashboard is stored in plain markdown and CSV files in
 
 ## Install Node and run the server
 
-If you have the installed app, start **Octapu System** from the Start menu (Windows) or your applications menu (Ubuntu or Mint) instead: there's nothing else to install. The first time, it asks which folder to keep your data in. Choose a new folder to start fresh, with your own organisation and a Demo one to look around, or a folder you already use with Octapu to carry on with it just as it is. It opens in its own window, which you can pin to the taskbar like any other app. **Quit Octapu**, at the bottom of the menu, stops it, and **About** shows the version, where your data is, and can switch to another folder.
+If you have the installed app, start **Octapu System** from the Start menu (Windows) or your applications menu (Ubuntu or Mint) instead: there's nothing else to install. The first time, it asks which folder to keep your data in. Choose a new folder to start fresh, with your own organisation and a Demo one to look around, or a folder you already use with Octapu to carry on with it just as it is. It opens in its own window, which you can pin to the taskbar like any other app. **Quit Octapu**, at the bottom of the menu, stops it, and **About** shows the version, where your data is, and can switch to another folder. Under that, **What's new** lists the main changes in each version, with this version's open: select an older one to read it.
 
 To run it with Node instead:
 
