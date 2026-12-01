@@ -165,43 +165,47 @@
             ...(roundup.waitingTasks ? [{ value: roundup.waitingTasks, className: 'nav-count-waiting', label: 'Waiting tasks and flagged sections' }] : []),
           ];
 
+    // Parts of the dashboard switched off in Options (CONTACTS, EVENTS, …) have no menu entries.
+    const on = Object.assign({ contacts: true, events: true, catalogs: true, financeInventory: true, timeManagement: true }, window.PMS_FEATURES);
+    const when = (shown, html) => (shown ? html : '');
+
     root.innerHTML =
       entityPicker() +
       link({ href: './', label: 'Dashboard' }) +
       link({ href: 'incubator.html', label: 'Incubator' }) +
       tentacleGroup(data.tentacles) +
-      group('roundup', 'Time Management', [
+      when(on.timeManagement, group('roundup', 'Time Management', [
         Object.assign(roundupLink('weekly-review.html', 'Review', roundup.review, roundup.interval), { counts: reviewCounts }),
         roundupLink('weekly-plan.html', 'Plan', roundup.plan, roundup.interval),
-      ], '') +
+      ], '')) +
       (data.directories || []).map(directoryGroup).join('') +
       // With ARCHIVEMODE HEADERS, archived projects are kept in _Archive.md, shown on its own page.
       (window.PMS_SHOW_ARCHIVED && window.PMS_ARCHIVE_MODE !== 'FULL' ? link({ href: 'archive.html', label: 'Archive Index' }) : '') +
-      group(
+      when(on.catalogs, group(
         'catalogs',
         'Catalogs',
         [{ href: 'catalogs.html', label: 'All catalogs', className: 'nav-all' }].concat(
           (data.catalogs || []).map((c) => ({ href: 'catalog.html?file=' + encodeURIComponent(c.file), label: c.name }))
         ),
         ''
-      ) +
-      group(
+      )) +
+      when(on.financeInventory, group(
         'inventory',
         'Finances & Inventory',
         [{ href: 'inventory-overview.html', label: 'Financial Overview', className: 'nav-all' }].concat(
           INVENTORY_TABLES.map(([table, label]) => ({ href: 'inventory.html?table=' + table, label, className: window.PMS.rules.INVENTORY_INKS[table] || '' }))
         ),
         ''
-      ) +
-      link({ href: 'networking.html?page=contacts', label: 'Contacts' }) +
-      link({ href: 'networking.html?page=events', label: 'Events' }) +
+      )) +
+      when(on.contacts, link({ href: 'networking.html?page=contacts', label: 'Contacts' })) +
+      when(on.events, link({ href: 'networking.html?page=events', label: 'Events' })) +
       group('compatibility', 'Compatibility', [
         compatibilityLink('tentacles', 'Tentacles', data.compatibility),
         compatibilityLink('projects', 'Projects', data.compatibility),
-        compatibilityLink('events', 'Events', data.compatibility),
+        on.events && compatibilityLink('events', 'Events', data.compatibility),
         compatibilityLink('core', 'Core files', data.compatibility),
-        compatibilityLink('inventory', 'Inventory', data.compatibility),
-      ], '') +
+        on.financeInventory && compatibilityLink('inventory', 'Inventory', data.compatibility),
+      ].filter(Boolean), '') +
       link({ href: 'options.html', label: 'Options' }) +
       link({ href: 'help.html', label: 'Help Guide', className: data.helpUnread ? 'nav-unread' : '' }) +
       link({ href: 'about.html', label: 'About' }) +

@@ -9,6 +9,9 @@
   if (!contentEl) return;
   const tentacle = contentEl.dataset.tentacle || '';
   const LINE_KINDS = ['deadlines', 'bookings', 'releases'];
+  // Events and releases are left off while EVENTS or CATALOGS is switched off in Options.
+  const features = Object.assign({ events: true, catalogs: true }, window.PMS_FEATURES);
+  const SWITCHED_OFF = [].concat(features.events ? [] : ['deadlines', 'bookings'], features.catalogs ? [] : ['releases']);
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   // The same states and colours as the milestone progress bar.
   const STATE_COLOURS = { done: 'var(--complete)', partial: 'var(--caution)', todo: 'var(--pending)', none: 'var(--alert)' };
@@ -269,7 +272,7 @@
     { kind: 'deadlines', label: 'Deadlines' },
     { kind: 'bookings', label: 'Bookings' },
     { kind: 'releases', label: 'Releases' },
-  ].filter(({ kind }) => (kind !== 'archive' || window.PMS_SHOW_ARCHIVED) && !(tentacle && LINE_KINDS.includes(kind)));
+  ].filter(({ kind }) => (kind !== 'archive' || window.PMS_SHOW_ARCHIVED) && !(tentacle && LINE_KINDS.includes(kind)) && !SWITCHED_OFF.includes(kind));
   const HIDDEN_KEY = 'pms.timeline.hidden';
   function readHidden() {
     try {
@@ -623,10 +626,14 @@
       ...(tentacle
         ? []
         : [
-            component('legend-line', { kind: 'deadline', label: 'Application deadline' }),
-            component('legend-line', { kind: 'event', label: 'Booked event' }),
-            component('legend-line', { kind: 'unbooked', label: 'Event not booked' }),
-            component('legend-line', { kind: 'release', label: 'Release' }),
+            ...(features.events
+              ? [
+                  component('legend-line', { kind: 'deadline', label: 'Application deadline' }),
+                  component('legend-line', { kind: 'event', label: 'Booked event' }),
+                  component('legend-line', { kind: 'unbooked', label: 'Event not booked' }),
+                ]
+              : []),
+            features.catalogs ? component('legend-line', { kind: 'release', label: 'Release' }) : '',
           ]),
     ];
     contentEl.innerHTML =

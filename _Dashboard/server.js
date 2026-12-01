@@ -15,7 +15,7 @@ const {
 const {
   field, isArchived, readProjectDirs, listProjects, projectName, dependencyKey, readStatuses,
   readTentacles, readLeaders, SWITCH_OPTIONS, CHOICE_OPTIONS, readOptionsWithSwitches,
-  readArchiveMode, readSwitch, readShowArchived, readDateFormat, enqueueWrite, collectCatalogs,
+  readArchiveMode, readSwitch, readShowArchived, readFeatures, readDateFormat, enqueueWrite, collectCatalogs,
   readCatalog, NETWORKING,
 } = require('./lib/store');
 const { collectTodos, changeStatus, checkBox } = require('./lib/tasks');
@@ -53,7 +53,7 @@ const {
   submitWeeklyFocus,
 } = require('./lib/nav');
 
-const VERSION = '0.9.3';
+const VERSION = '0.9.5';
 const APP_NAME = 'Octapu System';
 const HOST = process.env.PMS_HOST || '127.0.0.1';
 const PORT = Number(process.env.PMS_PORT) || 4173;
@@ -326,8 +326,25 @@ async function serveStatic(req, res, urlPath) {
     if (needed !== (rel === '/setup.html')) return redirect(needed ? '/setup.html' : '/');
     if (!needed && rel !== '/login.html' && (await readSwitch('MULTIUSER')) && !(await loggedInUser(req))) return redirect('/login.html');
     if (rel === '/login.html' && !(await readSwitch('MULTIUSER'))) return redirect('/');
+    // A part of the dashboard switched off in Options sends its pages to the Dashboard.
+    const feature = pageFeature(rel, new URL(req.url, 'http://localhost').searchParams);
+    if (feature && !(await readFeatures())[feature]) return redirect('/');
   }
   return sendFileFrom(res, PUBLIC_DIR, rel);
+}
+
+// The switch (readFeatures) a page belongs to, or null for pages always shown.
+const FEATURE_PAGES = {
+  '/catalogs.html': 'catalogs',
+  '/catalog.html': 'catalogs',
+  '/inventory.html': 'financeInventory',
+  '/inventory-overview.html': 'financeInventory',
+  '/weekly-review.html': 'timeManagement',
+  '/weekly-plan.html': 'timeManagement',
+};
+function pageFeature(rel, query) {
+  if (rel === '/networking.html') return query.get('page') === 'events' ? 'events' : 'contacts';
+  return FEATURE_PAGES[rel] || null;
 }
 
 // A picture under `prefix` (/images/ for the entity's own _Images, which [[IMAGE#...]] links
@@ -472,7 +489,15 @@ async function route(req, res) {
       // A tentacle page's Timeline has only its own projects, and no event or release lines.
       const tentacle = url.searchParams.get('tentacle');
       if (tentacle) return sendJson(res, 200, { rows: await tentacleTimeline(tentacle), events: [], releases: [], dateFormat: await readDateFormat() });
-      return sendJson(res, 200, { rows: await collectTimeline(), groups: await timelineGroups(), events: await timelineEvents(), releases: await timelineReleases(), dateFormat: await readDateFormat() });
+      // Events and releases only while their parts of the dashboard are shown.
+      const features = await readFeatures();
+      return sendJson(res, 200, {
+        rows: await collectTimeline(),
+        groups: await timelineGroups(),
+        events: features.events ? await timelineEvents() : [],
+        releases: features.catalogs ? await timelineReleases() : [],
+        dateFormat: await readDateFormat(),
+      });
     }
     if (url.pathname === '/api/history') {
       const file = { review: at().REVIEW_FILE, focus: at().FOCUS_FILE }[url.searchParams.get('page')];
@@ -498,6 +523,8 @@ async function route(req, res) {
         PMS_ENTITY: requestContext.getStore().entity.dir,
         // Started as the installed app, which has Quit and a data folder that can be changed.
         PMS_APP: isApp(),
+        // Which parts of the dashboard this entity shows (the Options page's switches).
+        PMS_FEATURES: await readFeatures(),
       };
       // JSON can hold "</script>"-like text in a name, so "<" is escaped as well.
       const script = Object.entries(flags).map(([key, value]) => `window.${key} = ${JSON.stringify(value).replace(/</g, '\\u003c')};\n`).join('');

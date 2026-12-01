@@ -1,3 +1,6 @@
 id,Name,Parent
-STUDIO,Northwind Studio,
-BAND,Glass Harbour,STUDIO
+INK,Inkwell Records,
+TIDE,The Tidepools,INK
+TIDEV,Tidepools Video Crew,TIDE
+CORAL,Coral Static,INK
+SHOP,Inkwell Shop,INK

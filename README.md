@@ -1,6 +1,6 @@
 # Octapu System Dashboard
 
-Version 0.9.3
+Version 0.9.5
 
 A small, self-contained dashboard for the markdown-driven project management system in this folder. Markdown files are the source of truth, so you can keep editing them in any text editor. The dashboard only changes them when you make an edit in it.
 
@@ -15,9 +15,11 @@ An **entity** is a separate organisation with its own data, such as a record lab
 
 ```
 Name,Directory
-Record Label,Label
-Freelance Work,Freelance
+Inkwell Records,Inkwell
+Eight Arms Studio,EightArms
 ```
+
+These two ship as made-up examples, run by an octopus called Quacken, and show every feature: Inkwell Records is a record label with three levels of tentacles, catalogs, a year of finances and a review history, and Eight Arms Studio is a design studio with the `LITE` theme, `ARCHIVEMODE` `FULL` and Catalogs switched off. The installed app's Demo (`_Dashboard/defaults/demo`) is a trimmed copy of Inkwell Records.
 
 `Directory` is a folder directly inside the main folder. Everything an entity holds lives in it: `_Catalogs`, `_Inventory`, `_Images`, `_Tentacles`, `_Options`, `_Networking`, `_Time_Management`, `_Archive.md`, `_Incubator.md` and its project directories, which `PROJECTS` names relative to that folder. The Help Guide, this README, `HelpGuide.pdf` and the main `_Images` folder (the guide's screenshots and the logo) are shared, and stay in the main folder. Every other picture, such as a catalog cover, is in the entity's own `_Images`.
 
@@ -215,7 +217,7 @@ Both Review and Plan have a **History** tab, showing their log file as one card 
 
 Offers everything that hasn't been assigned yet, with one box for each source: anything in an `UNASSIGNED` type status, and any unticked checkbox with no status. The boxes cover milestone items in active projects, then every task and status-tagged line in each tentacle, then tasks under a Contacts contact or an Events entry. Each item shows its milestone, heading, contact or event beside it. Every box, in this list and in **Focus**, has an arrow to collapse it, remembered in your browser.
 
-- Each box shows, in small text beside its title, the file its items are from, relative to the entity's folder (`path` from `editableFile`, e.g. `Projects/+LABEL_A_New_Idea/A_Second_Project_File.md`).
+- Each box shows, in small text beside its title, the file its items are from, relative to the entity's folder (`path` from `editableFile`, e.g. `Projects/+TIDE_Deep_Water_LP/Lyrics.md`).
 - A project with a timeframe that includes today is highlighted and tagged **Suggested**. The colour is `project` in Options > Colours.
 - An item is highlighted if it's the only incomplete item left in its milestone, in the colour `caution`. Waiting items count as incomplete, as they do on the milestone progress bars. Cancelled items don't.
 - **Subtasks** are indented under their parent, with a line down their left, in both lists. A subtask whose parent isn't in the same list (for example, because the parent is already assigned) says "Subtask of <parent>" beside its milestone. The server sends each row's `depth` and `parentLine` (`rowParents` in `document-edits.js`).
@@ -276,25 +278,25 @@ The **Archive** button at the top of a project page asks first, then sets the pr
 - **`HEADERS`** (the default) copies the project's header into the entity's `_Archive.md`, and leaves its folder alone. This is for a folder you'll move off this computer, to a NAS say, while Syncthing shares the record:
 
   ```
-  ## LABEL Design A New Logo
-  **Date Created**: 2026-11-10
-  **Date Closed**: 2026-11-17
-  **Active Timeframe**: 2026-11-10 to 2026-11-30
+  ## INK Inkwell Rebrand
+  **Date Created**: 2024-09-20
+  **Date Closed**: 2025-03-07
+  **Active Timeframe**: 2024-10-01 to 2025-02-28
   **Project Dependency**:
-  **Leader** : #Hexajessimal
+  **Leader** : #Quacken
   ```
 
   The Timeline's Archive rows come from this file, and folders whose names start with a date are ignored. The projects list has no Archived filter. Instead, while `SHOWARCHIVED` is on, **Archive Index** in the menu lists the file, newest first. Its plus button adds an entry by hand, asking for the tentacle and title, then optionally Date Created, Date Closed, a timeframe, its Project Dependencies (the same picker as a project's, with milestones) and a tentacle. The minus button on an entry removes it from the file after asking. Double-click an entry's name or one of its fields to change it, as written in the file (dates as `YYYY-MM-DD`). A field the entry hasn't got is added in **Raw**, which shows and edits the whole file, as on a project page. In multi-user mode there's a **Changelog** tab too.
 
   An entry's title is written like a project's name, so a project, or another entry, can depend on it. Its Project Dependency list includes the archive's entries, marked (archived), and the Timeline draws arrows to and from them.
-- **`FULL`** also renames the folder to start with today's date, such as `2026-11-17_LABEL_Design_A_New_Logo`, and writes nothing to `_Archive.md`. The Timeline's Archive rows come from those folders and any project with a Date Closed, and while `SHOWARCHIVED` is on the projects list's **Archived** filter lists those folders.
+- **`FULL`** also renames the folder to start with today's date, such as `2026-11-17_TIDE_Deep_Water_LP`, and writes nothing to `_Archive.md`. The Timeline's Archive rows come from those folders and any project with a Date Closed, and while `SHOWARCHIVED` is on the projects list's **Archived** filter lists those folders.
 
 ### Incubator
 
 Ideas for projects, kept in the entity's `_Incubator.md`, one card each. The plus button asks for a title, a tentacle, its Project Dependencies (the same picker as a project's, with milestones) and notes, and adds the idea at the end of the file, creating it if needed:
 
 ```
-## LABEL Merch Line
+## SHOP Merch Line
 **Project Dependency**:
 
 T-shirts first, then hoodies.
@@ -333,15 +335,15 @@ Every markdown file directly inside a project or tentacle folder is checked, eac
 
 ### Catalogs
 
-Each catalog is a CSV file in the `_Catalogs` folder, named after its tag and name with underscores for spaces, such as `_Catalogs/RLS_Record_Label_Studios.csv`. Other files in the folder are ignored.
+Each catalog is a CSV file in the `_Catalogs` folder, named after its tag and name with underscores for spaces, such as `_Catalogs/INK_Inkwell_Records.csv`. Other files in the folder are ignored.
 
 - **All catalogs** lists every catalog with its tag and how many records it holds. The plus button asks for a name and a tag of 2 or 3 letters, suggested from the name's initials, then creates the file and opens it. A tag can only be used by one catalog, and a name can't contain `\ / : * ? " < > |` or `_`.
 - **A catalog** is a table of its records. A new catalog has the columns **Catalog #**, **Image**, **Tentacle**, **Title**, **Medium** and **Release date**, and any column added to the file by hand appears too.
   - Double-click a value to change it. Enter saves and Escape cancels.
-  - The plus button opens a blank record at the bottom of the table, with the next catalog number filled in: the tag and one more than the highest number so far, such as `RLS003`. Tab moves between the fields. Return saves it and opens another, until Escape stops. A record with nothing typed is removed without saving.
+  - The plus button opens a blank record at the bottom of the table, with the next catalog number filled in: the tag and one more than the highest number so far, such as `INK005`. Tab moves between the fields. Return saves it and opens another, until Escape stops. A record with nothing typed is removed without saving.
   - The minus button at the end of a row deletes the record after asking.
   - A catalog number can't be used twice in one catalog.
-  - Values show as inline markdown, so `[[IMAGE#Octapu/cover1.png]]` shows that picture from the entity's `_Images` and links work.
+  - Values show as inline markdown, so `[[IMAGE#covers/shallows.svg]]` shows that picture from the entity's `_Images` and links work.
   - A column with "date" in its name, such as **Release date**, is shown and typed in your `DATEFORMAT`, and stored as `YYYY-MM-DD`.
 
 ### Inventory
@@ -381,7 +383,14 @@ The Inventory pages and a catalog's list use the whole width between the sidebar
 
 Each page has three tabs. The first lists entries as cards, **Scratchpad** shows everything else in the file, edited as on a project page, and **Raw** shows and edits the whole file.
 
-**Contacts** lists each `###` entry under `## Contacts` in `_Networking/Contacts.md`, with the fields Contact Details, Links, Events & Associations and Notes. `**Events**` also counts as Events & Associations, and any label ending in Notes, such as `**Octapu Notes**`, counts as Notes and keeps its own name.
+**Contacts** lists each `###` entry under `## Contacts` in `_Networking/Contacts.md`, with the fields Contact Details, Links, Events & Associations and Notes. `**Events**` also counts as Events & Associations, and any label ending in Notes, such as `**Label Notes**`, counts as Notes and keeps its own name.
+
+The Contacts list has its own tools, not shared with Events:
+
+- **Folding:** each contact's card has the Scratchpad blocks' arrow and starts folded to its heading row (name, review date, flag and minus button), unless it's flagged for review. A card opened or closed stays that way while the page is open, through edits and reloads, but a new visit starts folded again (an in-memory set of titles in `networking.js`).
+- **Search:** a box above the list narrows it by name as you type, ignoring case. Only the list is redrawn, so the box keeps its focus. It isn't kept.
+- **Sort:** an **A–Z** / **Z–A** button orders the contacts by name within each heading. Each browser keeps the choice per entity in localStorage (`pms.contacts.sort.<entity>`).
+- **Links:** a link to a contact (`networking.html?page=contacts#Name`) clears a search that would hide it, and opens and outlines its card.
 
 **Events** lists each `####` entry in `_Networking/Events.md` in two lists, whatever the file's own `##` headings: **Upcoming Events**, soonest first with undated ones last, and **Past Events**, most recent first, once the Event Date's last day has gone by. Its fields are Artist/s, Application Deadline, Event Date, Application Submitted, Booking Confirmed, Venue, Main Contact, Details, Payment and Tasks.
 
@@ -395,13 +404,13 @@ A field is a line holding just that bold label, and its value is the text up to 
 
 The plus button adds an entry, at the end of the file's last heading on the Events page, and the minus button on a card deletes it after confirming. The `---` lines around an entry stay in the file. Statuses and checkboxes work as they do on project pages. Tasks under a contact or an event appear in the Todos sidebar and on the Plan and Review pages.
 
-A reference in double square brackets becomes a link wherever it appears in the dashboard, and the entry it points to is scrolled to and outlined. `[[Contacts#Scheme Boy (Varispeed)]]` links to that heading in `Contacts.md`, and `[[Events#Infest|the gig]]` shows "the gig" as the link's text. On a Networking page, `[[#Brawny]]` with no file name looks on that page first, and then on the other one. A name also finds a heading that adds something in brackets, so `Scott` finds `Scott (SWOLE)`. 
+A reference in double square brackets becomes a link wherever it appears in the dashboard, and the entry it points to is scrolled to and outlined. `[[Contacts#Coral Reyes]]` links to that heading in `Contacts.md`, and `[[Events#Harbour Days|the gig]]` shows "the gig" as the link's text. On a Networking page, `[[#Barnacle Bill]]` with no file name looks on that page first, and then on the other one. A name also finds a heading that adds something in brackets, so `Pearl` finds `Pearl (Photos)`. 
 
-A reference starting with an `id` from `_Options/Tentacles.csv` links to that tentacle's page. `[[FISTING]]` opens its Overview, `[[FISTING#Tasks]]` goes to that task list on the Overview if `## Tasks` is marked as a task list, and any other heading, such as `[[OCTAPU#Dates of Note]]`, opens its Scratchpad at that section. If the heading isn't found, the page opens and shows a short message. IDs are case-sensitive, so `FISTING` links and `Fisting` doesn't. The list of IDs is re-read each time a page loads.
+A reference starting with an `id` from `_Options/Tentacles.csv` links to that tentacle's page. `[[TIDE]]` opens its Overview, `[[TIDE#Tasks]]` goes to that task list on the Overview if `## Tasks` is marked as a task list, and any other heading, such as `[[INK#Label budget]]`, opens its Scratchpad at that section. If the heading isn't found, the page opens and shows a short message. IDs are case-sensitive, so `TIDE` links and `Tide` doesn't. The list of IDs is re-read each time a page loads.
 
-A reference that is a project's name, its tentacle ID and title as used for a Project Dependency, links to that project. It's checked before tentacle IDs, and capitals and extra spaces don't matter. `[[LABEL Design A New Logo]]` opens its Overview, a milestone heading such as `[[LABEL Design A New Logo#Final Proof]]` (or a task list on an Ongoing project) opens the Overview with that card expanded, scrolled to and outlined, and any other heading opens its Scratchpad at that block. Archived projects aren't linked.
+A reference that is a project's name, its tentacle ID and title as used for a Project Dependency, links to that project. It's checked before tentacle IDs, and capitals and extra spaces don't matter. `[[TIDE Deep Water LP]]` opens its Overview, a milestone heading such as `[[TIDE Deep Water LP#Record]]` (or a task list on an Ongoing project) opens the Overview with that card expanded, scrolled to and outlined, and any other heading opens its Scratchpad at that block. Archived projects aren't linked.
 
-`[[IMAGE#Octapu/cover1.png]]` shows that picture from the entity's own `_Images` folder (`Label/_Images/Octapu/cover1.png` for the Record Label), kept to a size that fits the page. The Help Guide is the exception: its `[[IMAGE#Screenshots/...]]` pictures come from the main folder's `_Images`, which it shares with the logo. It can be `.png`, `.jpg`, `.gif` or `.webp`.
+`[[IMAGE#covers/shallows.svg]]` shows that picture from the entity's own `_Images` folder (`Inkwell/_Images/covers/shallows.svg` for Inkwell Records), kept to a size that fits the page. The Help Guide is the exception: its `[[IMAGE#Screenshots/...]]` pictures come from the main folder's `_Images`, which it shares with the logo. It can be `.png`, `.jpg`, `.gif`, `.webp` or `.svg`.
 
 Any other reference stays as plain text.
 
@@ -409,7 +418,21 @@ Until it's converted, a hand-written Event Date is read day-first, as `25.07.26`
 
 ### Options
 
-**General** edits the values in `_Options/Options.csv`, including the `PROJECTS` directory list. `SHOWARCHIVED`, `SYNCCONFLICTS` and `MULTIUSER` are tick boxes. The dropdowns are `ARCHIVEMODE`, `HEADERS` or `FULL` (see Archiving a project); `THEME`, `DARK` (the default), `LITE`, `MONO`, `CYAN` or `NEON` (the files in `_Dashboard/defaults/themes/`; CYAN is almost all cyan on black, with soft mint, sand, periwinkle, dusty pink and lavender for the status, priority and tentacle colours, just far enough from the cyan to tell apart; NEON is #ff00c7 neon pink on black, with mint, yellow, electric blue, red-orange and indigo for the status, priority and tentacle colours, checked for at least 4.5:1 contrast and clearly different hues), or `CUSTOM` (the Colours tab); and `CORNERS`, `ROUND` (the default) or `SQUARE`, which takes the rounding off every box, button and label but leaves circles round. They're always listed, even if the file doesn't have them yet.
+**General** edits the values in `_Options/Options.csv`, including the `PROJECTS` directory list. `SHOWARCHIVED`, `SYNCCONFLICTS`, `MULTIUSER` and the five parts switches below are tick boxes. The dropdowns are `ARCHIVEMODE`, `HEADERS` or `FULL` (see Archiving a project); `THEME`, `DARK` (the default), `LITE`, `MONO`, `CYAN` or `NEON` (the files in `_Dashboard/defaults/themes/`; CYAN is almost all cyan on black, with soft mint, sand, periwinkle, dusty pink and lavender for the status, priority and tentacle colours, just far enough from the cyan to tell apart; NEON is #ff00c7 neon pink on black, with mint, yellow, electric blue, red-orange and indigo for the status, priority and tentacle colours, checked for at least 4.5:1 contrast and clearly different hues), or `CUSTOM` (the Colours tab); and `CORNERS`, `ROUND` (the default) or `SQUARE`, which takes the rounding off every box, button and label but leaves circles round. They're always listed, even if the file doesn't have them yet.
+
+#### Hiding parts of the dashboard
+
+Five switches, all `TRUE` by default (`SWITCH_OPTIONS` in lib/store.js, read together by `readFeatures()` and sent to pages as `PMS_FEATURES`), hide whole parts of the dashboard for an entity that doesn't use them. They only change what's shown: no markdown or CSV is changed, and switching one back on brings everything back.
+
+| Switch | Hides |
+|---|---|
+| `CONTACTS` | the Contacts page and menu link, and contacts' tasks in the Todos, Dashboard, Plan and Review |
+| `EVENTS` | the Events page and menu link, events' tasks, the Timeline's Deadlines and Bookings lines and tick boxes, the agenda's Deadlines and Bookings cards, and Compatibility > Events |
+| `CATALOGS` | the Catalogs pages and menu group, the Timeline's Releases, and the agenda's Catalogs card |
+| `FINANCEINVENTORY` | the Finances & Inventory pages and menu group, and Compatibility > Inventory |
+| `TIMEMANAGEMENT` | the Review and Plan pages and their menu group with its counts, the Dashboard's Next review, Next plan and Current plan, and the Options page's Agenda tab |
+
+A hidden page redirects to the Dashboard (`serveStatic`: `networking.html?page=contacts` or `events`, `catalogs.html`, `catalog.html`, `inventory.html`, `inventory-overview.html`, `weekly-review.html`, `weekly-plan.html`). `networkingFiles()` leaves out a hidden Contacts.md or Events.md, so its tasks are neither listed nor archived by a review until it's shown again. `/api/timeline` sends no events or releases while theirs is off, and the agenda's rules for a hidden part stay in `AgendaItems.csv` but give no card.
 
 #### Working as a team
 
@@ -458,7 +481,7 @@ Once a project's header has been archived (the **Archive** button in `HEADERS` m
 - **Next status** offers every status, including defaults for any type with no row of its own. `Automatic` leaves it blank, which moves to the first status of the next type. Renaming a status updates any `Next` pointing to it, and deleting one clears them.
 - **Leader tags** can't be edited. A tag is `#` followed by the name with any punctuation removed, and it changes with the name.
 
-**Agenda** lists `_Time_Management/AgendaItems.csv`, edited in the same way, and creates it with its first row. **Type** is `text`, `REVIEW` or `REVIEW_ALL`: a rule `[[REVIEW|LABEL]]` is shown as the type `REVIEW` and the item `LABEL`, and saved back in that form. For a rule, **Item** is a dropdown of every target the type allows: `Dashboard`, each tentacle ID and each non-archived project (`ID#Title`) for `REVIEW`, and each group, `Tentacles#ID` for each tentacle with tentacles, and each `PROJECTS` directory for `REVIEW_ALL`. A target that no longer exists stays in its row's dropdown. Changing a rule's type picks the first target of the new type, and changing it to `text` keeps the target as the text. The Checked column isn't shown.
+**Agenda** lists `_Time_Management/AgendaItems.csv`, edited in the same way, and creates it with its first row. **Type** is `text`, `REVIEW` or `REVIEW_ALL`: a rule `[[REVIEW|INK]]` is shown as the type `REVIEW` and the item `INK`, and saved back in that form. For a rule, **Item** is a dropdown of every target the type allows: `Dashboard`, each tentacle ID and each non-archived project (`ID#Title`) for `REVIEW`, and each group, `Tentacles#ID` for each tentacle with tentacles, and each `PROJECTS` directory for `REVIEW_ALL`. A target that no longer exists stays in its row's dropdown. Changing a rule's type picks the first target of the new type, and changing it to `text` keeps the target as the text. The Checked column isn't shown.
 
 **Entities** lists `entities.csv` in the main folder, shared by every entity, edited in the same way: double-click a Name or Directory to change it, the plus button adds a row and the minus button removes one. A Directory has the same rules as in the file. Adding an entity whose folder doesn't exist makes the folder, chooses the new entity and opens first-time setup, which makes its folders and files; a folder that exists is just added. Removing one only takes its row out of the file, leaving the folder alone, and the last row can't be removed. A Directory that isn't there yet is marked "not made yet". Every change reloads the page, as the entity dropdown lists them.
 
@@ -470,7 +493,7 @@ Status names and leader tags are written into your markdown files. Renaming or d
 
 ### Tentacle folders
 
-Each tentacle has a folder named after its `id` inside `_Tentacles/`, nested inside its parent's folder when it has a `Parent`. For example, `_Tentacles/OCTAPU/PIXELGRINDER/Pixelgrinder.md`. The markdown file is named after the tentacle's `Name`; if there's no file with that exact name, the first markdown file in the folder is used. A tentacle whose `Parent` isn't in the CSV is left out.
+Each tentacle has a folder named after its `id` inside `_Tentacles/`, nested inside its parent's folder when it has a `Parent`. For example, `_Tentacles/INK/TIDE/The Tidepools.md`. The markdown file is named after the tentacle's `Name`; if there's no file with that exact name, the first markdown file in the folder is used. A tentacle whose `Parent` isn't in the CSV is left out.
 
 Each top-level tentacle has one page, with a tab for itself and a tab for each tentacle under it. Each level of tabs is a row: the top-level tentacle, then those under it, then those under the open tab's tentacle at each level down. Tabs above the open one are underlined faintly. The tabs are coloured by level in the theme's purples, kept apart from the status colours: the top-level tentacle in `surface-raised` lightened towards the text colour, the level below in `tentacle`, the third level in `accent`, and anything deeper grey. The Overview's facts show **Created**, **Reviewed**, **Incomplete tasks** and **Parent**, which links to the parent's tab, or says **None (top level)**.
 
@@ -555,8 +578,8 @@ Status names come only from the CSV, which is re-read on every page load, so you
 
 When a row enters a `DONE` type status through the dashboard, it gets a `CLOSED` date and time on the line below it. Moving between two `DONE` type statuses keeps the original date.
 
-- Markdown line openers are skipped before looking for the status: indents, `>` quotes, `#` headings, `-` `*` `+` bullets, numbered lists, `[ ]` / `[x]` checkboxes, and bold or italic markers. So `- [ ] **JESSIE** book the venue` counts as `JESSIE`.
-- Statuses are case-sensitive whole words: `JESSIE` matches, `Jessie` doesn't.
+- Markdown line openers are skipped before looking for the status: indents, `>` quotes, `#` headings, `-` `*` `+` bullets, numbered lists, `[ ]` / `[x]` checkboxes, and bold or italic markers. So `- [ ] **QUACKEN** book the venue` counts as `QUACKEN`.
+- Statuses are case-sensitive whole words: `QUACKEN` matches, `Quacken` doesn't.
 - Ignored: `<!-- HTML comments -->`, `%% Obsidian comments %%`, `#+BEGIN_COMMENT` blocks, fenced code, and struck-through lines.
 - **Filter**: five dropdowns, laid out in two columns with **Sort**. Each opens a list of tick boxes, and you can tick as many as you like. A row shows if it matches any ticked choice in a dropdown, and passes every dropdown.
   - **Type:** the status types. Every type is ticked except `ARCHIVED`, so archived items only show when you tick it. Unticking every type shows nothing.
@@ -604,7 +627,7 @@ The dropdown lists the statuses without type headings. Each shows its type's ico
 
 Every task row, on document pages and in the Todos sidebar, ends with a grey menu button:
 
-- **Cancel** strikes the whole row through, status included, and unticks its checkbox: `- [ ] ~~JESSIE Book the venue~~`. It then drops off the todo list and out of milestone progress.
+- **Cancel** strikes the whole row through, status included, and unticks its checkbox: `- [ ] ~~QUACKEN Book the venue~~`. It then drops off the todo list and out of milestone progress.
 - **Delete** asks you to confirm, then removes the row with everything nested under it: its `CLOSED`, `SCHEDULED` or `DEADLINE` lines and its subtasks at every depth.
 - **Move to** (tasks in a Milestone project's milestone) lists the other milestones. The row, the rows nested under it and their planning lines move to the end of the chosen milestone, de-indented to the top level.
 - **Promote to new milestone** (the same tasks) removes the row and its own planning lines, adds a `###` milestone named after its text at the end of `## Milestones`, and puts the rows nested under it there, de-indented.
@@ -624,7 +647,7 @@ The top of each project file follows this pattern:
 **Date Reviewed**: 2026-07-01
 **Date Closed**:
 **Active Timeframe**: 2026-02-01 to 2026-03-15, 2026-06-01 to 2026-06-30
-**Project Dependency**: PIXELGRINDER Project Two
+**Project Dependency**: TIDE Deep Water LP
 **Leader** : #Name
 ```
 
@@ -633,7 +656,7 @@ The top of each project file follows this pattern:
 - **A section's review:** a milestone, a Scratchpad block (`##`), an event or contact entry, or an Incubator idea can have its own `**Date Reviewed**:` and `**Flagged for Review**: Yes` lines, straight under its heading (before an entry's `---`). The flag button beside its title adds them, and the date shows in small text under the title. A flagged section has a yellow border and is listed in the Review page's yellow **Flagged sections** box, and counted in the yellow number beside Review. **Mark as reviewed** removes the flag line and sets the section's date to today, and for a project or tentacle file also its Date Reviewed (`POST /api/section-flag`, `POST /api/section-reviewed`). These lines are never shown as content or treated as fields.
 - **Date Closed:** a single date, in the `DATEFORMAT` set in `_Options/Options.csv`. Click the plus to add one or the pencil to change it. Saving an empty box clears the date.
 - **Active Timeframe:** empty by default. Click the plus button next to it and choose a start and end month and year. A timeframe always runs from the first day of its start month to the last day of its end month, and is stored as full dates. Each new timeframe is added to the end of the line, separated by a comma. If a file doesn't have the line yet, the first timeframe adds it below `Date Created`. The Overview tab lists the timeframes one per row, each with a pencil to change its dates and a cross to delete it. The file keeps them on the single comma-separated line. A timeframe can be limited to some milestones, named in brackets after its dates and separated by semicolons: `2026-11-01 to 2027-02-28 (Write songs; Record)`. The Add and Change forms have a tick box per milestone; leaving them all ticked writes no brackets. The names show under the dates on the Overview, the Timeline colours that bar by those milestones only, and a name that isn't a milestone is listed on Compatibility.
-- **Project Dependency:** empty by default. It lists the projects this one waits for, separated by commas, each optionally followed by the milestones it waits for in brackets, separated by semicolons, as a timeframe's are: `MUSART First album (Mix; Release), LABEL Merch Store`. A name is the other project's folder name without the status prefix and with spaces for underscores. A single name, as earlier versions wrote, is one dependency on the whole project. On the Overview tab, the plus button (a pencil once set) opens a dialog with a row per dependency: a project, chosen from every project that isn't archived apart from this one and any that already depend on it by any route (with `ARCHIVEMODE` set to `HEADERS`, the entries in `_Archive.md` follow, marked (archived)), and tick boxes of its milestones. None ticked, or all of them, is the whole project. **Add a dependency** adds a row and the minus button removes one. Saving (`POST /api/dependency` with `dependencies: [{ name, milestones }]`) writes the whole list, and an empty one clears the field. The Overview shows each as a link with its milestones. On the Timeline:
+- **Project Dependency:** empty by default. It lists the projects this one waits for, separated by commas, each optionally followed by the milestones it waits for in brackets, separated by semicolons, as a timeframe's are: `TIDE Deep Water LP (Mix and master; Release), SHOP Merch Restock`. A name is the other project's folder name without the status prefix and with spaces for underscores. A single name, as earlier versions wrote, is one dependency on the whole project. On the Overview tab, the plus button (a pencil once set) opens a dialog with a row per dependency: a project, chosen from every project that isn't archived apart from this one and any that already depend on it by any route (with `ARCHIVEMODE` set to `HEADERS`, the entries in `_Archive.md` follow, marked (archived)), and tick boxes of its milestones. None ticked, or all of them, is the whole project. **Add a dependency** adds a row and the minus button removes one. Saving (`POST /api/dependency` with `dependencies: [{ name, milestones }]`) writes the whole list, and an empty one clears the field. The Overview shows each as a link with its milestones. On the Timeline:
   - A dependent project sits directly below the first of its dependencies that's on the chart.
   - Each dependency has its own arrow. On the whole project, it leaves the end of the project's last bar. On some milestones, it leaves the bar ending last of those whose timeframe names one of them, or, if none does, of those for the whole project (no brackets); with neither, there's no arrow.
   - The arrow arrives at the dependent project's first bar that starts on or after the day the bar it leaves ends, or, if it has none, the latest bar starting before that. Days are compared, not months (`barDays`, `departureBar` and `arrivalBar` in timeline.js, from each bar's `data-start`, `data-end` and `data-milestones`).
@@ -655,7 +678,7 @@ In the row that opens when you add a checkbox to a milestone, a task to a task l
 
 Every status has a priority selector next to it. Click it to choose `-` (no priority), `A`, `B`, `C` or `R`.
 
-In the markdown, a priority is a token straight after the status, such as `- [/] JESSIE [#A] Book the venue`. `-` means there's no token, so nothing extra is written to your files.
+In the markdown, a priority is a token straight after the status, such as `- [/] QUACKEN [#A] Book the venue`. `-` means there's no token, so nothing extra is written to your files.
 
 **R** marks a recurring task, in cyan. Choosing it asks how often, from 1 to 10 days, weeks, months or years, written in the token as `[#R|5D]`, `[#R|2W]`, `[#R|3M]` or `[#R|1Y]` (`D`, `W`, `M`, `Y`). A token with a count outside 1 to 10, or another unit, isn't read as a priority.
 
@@ -668,7 +691,7 @@ In the markdown, a priority is a token straight after the status, such as `- [/]
 The sidebar shows any `CLOSED`, `SCHEDULED` or `DEADLINE` dates set on the lines directly below an item:
 
 ```markdown
-- [/] JESSIE Book the venue
+- [/] QUACKEN Book the venue
   SCHEDULED: <2026-08-13 Thu> DEADLINE: <2026-08-20 Thu>
 ```
 
@@ -698,7 +721,7 @@ _Help_Guide.md         the step by step guide shown in the dashboard
 HelpGuide.pdf          the same guide as a PDF, to read or print without the dashboard
 _Images/               the Help Guide's screenshots and the logo, shared by every entity (each entity has its own _Images for its pictures)
 entities.csv           the entities (Name,Directory), each a folder beside it
-Label/                 one entity's folder, as named in entities.csv
+Inkwell/               one entity's folder, as named in entities.csv (a made-up example)
   Projects/            its projects (each directory in PROJECTS, relative to this folder)
   _Incubator.md        ideas for projects
   _Task_Archive.md     tasks each review has taken out of their files once archived
@@ -709,7 +732,7 @@ Label/                 one entity's folder, as named in entities.csv
   _Catalogs/           a TAG_Name.csv per catalog
   _Inventory/          Suppliers, Materials, Products, Recipes and Transactions CSVs
   _Options/           the CSV files behind the Options page, Tentacles.csv among them
-Freelance/             another entity's folder, laid out the same way
+EightArms/             another made-up example, laid out the same way
 _Dashboard/
   server.js            tiny HTTP server (Node built-ins only): routes, request checks, static files, start-up
   launcher.js          the installed app's starting point: data folder, first run, port, window

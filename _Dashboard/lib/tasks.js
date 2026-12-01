@@ -12,7 +12,7 @@ const {
   TENTACLE_PREFIX, NETWORKING_PREFIX, field, NETWORKING, isNetworkingField, isArchived,
   listProjects, readProjectFile, projectTitle, readStatuses, readTentacles,
   readDateFormat, tentaclePlace, tentacleFiles, updateProjectFile, projectTentacleId,
-  projectTentacleName, topTentacleName, networkingPage,
+  projectTentacleName, topTentacleName, networkingPage, readFeatures,
 } = require('./store');
 
 // Where statuses count. In project and tentacle files: checkbox rows in milestones and task
@@ -215,7 +215,10 @@ async function allTentacleFiles() {
 // The Contacts and Events files. `entryAt` finds the contact or event a line belongs to.
 async function networkingFiles() {
   const files = [];
+  // A page switched off in Options (CONTACTS, EVENTS) gives no todos, review rows or archiving.
+  const features = await readFeatures();
   for (const [name, page] of Object.entries(NETWORKING)) {
+    if (features[name] === false) continue;
     const full = path.join(at().NETWORKING_DIR, page.file);
     const content = await readIfExists(full);
     if (content === null) continue;

@@ -2353,8 +2353,20 @@ li.drop-after {
 .scratch-block .block-head + .scratch-body {
   margin-top: 10px;
 }
-.scratch-block.is-collapsed .scratch-body {
+.scratch-block.is-collapsed .scratch-body,
+.scratch-block.is-collapsed .entry-fields {
   display: none;
+}
+/* The Contacts page's search and sort. */
+.contacts-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.contacts-tools .contacts-search {
+  flex: 0 1 320px;
+  margin-top: 0;
 }
 .scratch-block.is-collapsed .collapse-button::before {
   transform: rotate(-90deg);

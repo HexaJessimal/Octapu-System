@@ -39,7 +39,7 @@ const NETWORKING = {
       field('Contact Details'),
       field('Links'),
       field('Events & Associations', /^events( & associations)?$/i),
-      field('Notes', /^(.+ )?notes$/i), // also Octapu Notes, Pixelgrinder Notes and Label Notes
+      field('Notes', /^(.+ )?notes$/i), // also Label Notes, Studio Notes and so on
       field('Tasks'), // where a contact's tasks count, as on an event
     ],
   },
@@ -306,7 +306,17 @@ const readLeaders = () => readLabelFile(at().LEADERS_FILE, parseLeaders, []);
 
 // On/off options and their values when Options.csv doesn't have them. The Options page always
 // lists them, and saving one adds it to the file.
-const SWITCH_OPTIONS = { SHOWARCHIVED: 'FALSE', SYNCCONFLICTS: 'FALSE', MULTIUSER: 'FALSE' };
+// The last five show or hide whole parts of the dashboard. They change nothing in the files.
+const SWITCH_OPTIONS = {
+  SHOWARCHIVED: 'FALSE',
+  SYNCCONFLICTS: 'FALSE',
+  MULTIUSER: 'FALSE',
+  CONTACTS: 'TRUE',
+  EVENTS: 'TRUE',
+  CATALOGS: 'TRUE',
+  FINANCEINVENTORY: 'TRUE',
+  TIMEMANAGEMENT: 'TRUE',
+};
 const SWITCH_VALUES = ['TRUE', 'FALSE'];
 
 // Options with a fixed set of values, shown as a dropdown, and the value used when the file
@@ -339,8 +349,18 @@ async function readChoice(key) {
 const readArchiveMode = () => readChoice('ARCHIVEMODE');
 
 // SHOWARCHIVED: archived rows stay visible on project, tentacle, Contacts and Events pages.
-const readSwitch = async (key) => ((await readOptions())[key] || '').toUpperCase() === 'TRUE';
+// A switch missing from Options.csv takes its default from SWITCH_OPTIONS.
+const readSwitch = async (key) => ((await readOptions())[key] || SWITCH_OPTIONS[key] || '').toUpperCase() === 'TRUE';
 const readShowArchived = () => readSwitch('SHOWARCHIVED');
+
+// Which parts of the dashboard this entity shows (the CONTACTS ... TIMEMANAGEMENT switches).
+// They only hide things: nothing in any file changes when one is off.
+async function readFeatures() {
+  const [contacts, events, catalogs, financeInventory, timeManagement] = await Promise.all(
+    ['CONTACTS', 'EVENTS', 'CATALOGS', 'FINANCEINVENTORY', 'TIMEMANAGEMENT'].map(readSwitch)
+  );
+  return { contacts, events, catalogs, financeInventory, timeManagement };
+}
 
 async function readRoundupDays() {
   const options = await readOptions();
@@ -637,6 +657,7 @@ module.exports = {
   readArchiveMode,
   readSwitch,
   readShowArchived,
+  readFeatures,
   readRoundupDays,
   readDateFormat,
   dayNumber,

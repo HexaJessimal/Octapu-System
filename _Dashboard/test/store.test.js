@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { writeFileSafely, cleanDependencies } = require('../lib/store');
+const { writeFileSafely, cleanDependencies, SWITCH_OPTIONS } = require('../lib/store');
 const { waitingRenames } = require('../lib/renames');
 const { dataPaths } = require('../lib/context');
 
@@ -66,4 +66,9 @@ test('cleanDependencies checks each choice and tidies its milestones', () => {
   assert.deepEqual(cleanDependencies([{ name: 'MUSART First album', milestones: ['Write', 'Record', 'Mix'] }], choices), { list: [{ name: 'MUSART First album', milestones: null }] });
   assert.ok(cleanDependencies([{ name: 'Elsewhere', milestones: null }], choices).error);
   assert.ok(cleanDependencies([{ name: 'LABEL Old Logo', milestones: null }, { name: 'LABEL Old Logo', milestones: null }], choices).error);
+});
+
+test('the parts of the dashboard that can be hidden are shown unless switched off', () => {
+  for (const key of ['CONTACTS', 'EVENTS', 'CATALOGS', 'FINANCEINVENTORY', 'TIMEMANAGEMENT']) assert.equal(SWITCH_OPTIONS[key], 'TRUE', key);
+  for (const key of ['SHOWARCHIVED', 'SYNCCONFLICTS', 'MULTIUSER']) assert.equal(SWITCH_OPTIONS[key], 'FALSE', key);
 });

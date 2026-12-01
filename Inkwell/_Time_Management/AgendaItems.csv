@@ -1,0 +1,10 @@
+Type,Item,Checked
+rule,[[REVIEW|Dashboard]],false
+rule,[[REVIEW_ALL|TopTentacles]],false
+rule,[[REVIEW|TIDE#Deep Water LP]],false
+rule,[[REVIEW_ALL|Active]],false
+text,Check the shop orders and stock,false
+rule,[[REVIEW_ALL|Deadlines]],false
+rule,[[REVIEW_ALL|Bookings]],false
+rule,[[REVIEW_ALL|Catalogs]],false
+rule,[[REVIEW_ALL|Incubator]],false
