@@ -1,17 +1,36 @@
-// The About page: the version and where the data is kept. In the installed app the data folder
-// can be changed here: the app saves it, starts again on it, and this page waits, then reloads.
+// The About page: the version, where the data is kept, and the release notes. In the installed
+// app the data folder can be changed here: the app saves it, starts again on it, and this page
+// waits, then reloads.
 (function () {
   'use strict';
-  const { component, getJson, postJson, loadError, showFormError, UNREACHABLE } = window.PMS;
+  const { component, getJson, postJson, loadError, showFormError, UNREACHABLE, markdown: md, setDateFormat } = window.PMS;
 
   const contentEl = document.getElementById('content');
 
-  function render(info) {
+  function render(info, notes) {
     const fact = (label, value) => component('fact', { label, value: window.PMS.escapeHtml(value) });
-    contentEl.innerHTML = component('about-page', {
-      facts: fact('Version', info.version) + fact('Data folder', info.data) + fact('Running as', info.installed ? 'The installed app' : 'node _Dashboard/server.js'),
-      installed: info.installed,
-      folder: info.data,
+    contentEl.innerHTML =
+      component('about-page', {
+        facts: fact('Version', info.version) + fact('Data folder', info.data) + fact('Running as', info.installed ? 'The installed app' : 'node _Dashboard/server.js'),
+        installed: info.installed,
+        folder: info.data,
+      }) + releaseNotes(notes, info.version);
+  }
+
+  // CHANGELOG.md as one folding section per `## version`, newest first. The running version's
+  // is open (or the newest, if it isn't listed); the file's own `#` title is the card's.
+  function releaseNotes(text, version) {
+    if (!text.trim()) return '';
+    const [intro, ...sections] = text.split(/^## /m);
+    const notes = sections.map((section) => {
+      const [first, ...rest] = section.split(/\r?\n/);
+      return { version: first.trim(), body: rest.join('\n') };
+    });
+    const current = notes.findIndex((n) => n.version === version);
+    const open = current === -1 ? 0 : current;
+    return component('release-notes', {
+      intro: md.render(intro.replace(/^#\s.*$/m, '').trim()),
+      versions: notes.map((n, i) => component('release-note', { version: n.version, body: md.render(n.body.trim()), open: i === open, current: i === current })).join(''),
     });
   }
 
@@ -44,8 +63,12 @@
     }
   });
 
-  getJson('api/version')
-    .then(render)
+  // The release notes are extra: without them the page still shows the version and folder.
+  Promise.all([getJson('api/version'), getJson('api/release-notes').catch(() => ({ content: '' }))])
+    .then(([info, notes]) => {
+      setDateFormat(notes.dateFormat); // release dates in DATEFORMAT, as everywhere else
+      render(info, notes.content || '');
+    })
     .catch((err) => {
       contentEl.innerHTML = loadError('the version', err);
     });

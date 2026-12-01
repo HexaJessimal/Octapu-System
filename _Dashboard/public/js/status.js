@@ -608,9 +608,14 @@
     if (first) first.focus();
   }
 
-  // The calendar fills in the typed field, so dates stay in the DATEFORMAT.
+  // The calendar fills in the typed field, so dates stay in the DATEFORMAT. It opens on the
+  // date already typed, if there is one.
+  const typedField = (native) => native.parentElement.querySelector('input:not(.date-native), textarea');
   function openCalendar(button) {
     const picker = button.parentElement.querySelector('.date-native');
+    const typed = typedField(picker);
+    const stored = typed && global.PMS.storedDateOf(typed.value);
+    if (stored) picker.value = stored;
     try {
       picker.showPicker();
     } catch (_) {
@@ -620,7 +625,12 @@
 
   document.addEventListener('change', (e) => {
     if (!e.target.matches || !e.target.matches('.date-native')) return;
-    e.target.parentElement.querySelector('input[name]').value = displayDate(e.target.value);
+    const typed = typedField(e.target);
+    if (!typed) return;
+    typed.value = 'storedDate' in typed.dataset ? e.target.value : displayDate(e.target.value);
+    // Back in the typed field, so Return saves and the page sees the change.
+    typed.dispatchEvent(new Event('input', { bubbles: true }));
+    typed.focus();
   });
 
   document.addEventListener('click', (e) => {

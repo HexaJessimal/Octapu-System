@@ -3418,11 +3418,60 @@ a.home-stat:hover {
 .about-card {
   display: grid;
   gap: 18px;
+  padding: 18px 24px;
 }
 .about-folder {
   display: grid;
   gap: 12px;
   max-width: 640px;
+}
+/* What's new: one folding section per version, divided like task rows. */
+.release-notes {
+  margin-top: 18px;
+  padding: 18px 24px 8px;
+}
+.release-notes h2 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+.release-intro p {
+  margin: 0 0 8px;
+  color: var(--text-soft);
+}
+.release-note {
+  border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+}
+.release-note summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.release-note summary::-webkit-details-marker {
+  display: none;
+}
+.release-note summary::before {
+  content: '▸';
+  width: 1em;
+  color: var(--text-soft);
+}
+.release-note[open] summary::before {
+  content: '▾';
+}
+.release-version {
+  font-weight: 600;
+}
+.release-current {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 0.75rem;
+}
+.release-note .doc {
+  padding: 0 0 12px 1.6em;
 }
 .about-folder h2 {
   margin: 0;
@@ -3566,6 +3615,102 @@ a.home-stat:hover {
 }
 .catalog-new-row td {
   padding: 6px 6px;
+}
+/* The Image column's picker: a button showing the chosen picture, opening .image-menu. */
+.image-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 220px;
+  padding: 4px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+.image-picker:hover,
+.image-picker[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+.image-picker-thumb {
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: var(--radius-hair);
+}
+.image-picker-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.image-picker-name.is-empty,
+.image-picker-caret {
+  color: var(--text-soft);
+}
+/* One panel per folder level, each beside the folder that opened it. */
+.image-menu {
+  position: fixed;
+  z-index: 30;
+  min-width: 200px;
+  max-width: 280px;
+  max-height: min(420px, calc(100vh - 16px));
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--surface-raised);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+}
+.image-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+.image-menu-item:hover,
+.image-menu-item:focus-visible {
+  background: var(--surface-raised);
+}
+.image-menu-item.is-none {
+  color: var(--text-soft);
+}
+.image-menu-thumb {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: var(--radius-hair);
+}
+.image-menu-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.image-menu-arrow {
+  color: var(--text-soft);
+}
+.image-menu-empty {
+  margin: 4px 8px;
+  font-size: 0.85rem;
+  color: var(--text-soft);
 }
 .catalog-new-row .inline-field {
   min-width: 90px;
@@ -4550,9 +4695,13 @@ a.inventory-tentacle:hover {
   color: var(--text-soft);
   cursor: pointer;
 }
-.date-field input[name] {
+.date-field > input:not(.date-native) {
   flex: 1;
   min-width: 0;
+}
+/* In a table cell, the box keeps room for a date beside its calendar button. */
+td .date-field > input:not(.date-native) {
+  min-width: 7.5em;
 }
 .status-menu.timeframe-form .date-pick:hover,
 .date-field .date-pick:hover {

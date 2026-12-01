@@ -5,7 +5,7 @@
 // (newest first by default), searched and filtered from the whole file, 50 IDs to a page.
 (function () {
   'use strict';
-  const { markdown: md, escapeHtml, status, component, element, getJson, postJson, loadError, clearSelection, inlineEditor, displayDate, setDateFormat, showFormError, UNREACHABLE, rules } = window.PMS;
+  const { markdown: md, escapeHtml, status, component, element, getJson, postJson, loadError, clearSelection, inlineEditor, displayDate, setDateFormat, showFormError, UNREACHABLE, rules, dateField } = window.PMS;
 
   const contentEl = document.getElementById('content');
   const titleEl = document.getElementById('page-title');
@@ -317,7 +317,7 @@
         } else if (column.name === 'Status') {
           content = statuses.length === 1 ? cellHtml(heading, records[0].Status || 'Approved', first, group[0].index) : component('inventory-status', { state: 'pending', text: 'Part pending' });
         } else if (column.name === 'Notes') {
-          content = expanded ? component('inventory-total-note', { text: 'Total of ' + lines.length + ' lines' }) : component('inventory-total-note', { note: firstNote, text: '(+ ' + more + ' more)' });
+          content = expanded ? component('inventory-total-note', { text: 'Total of ' + lines.length + ' lines' }) : component('inventory-total-note', { note: firstNote ? md.inline(firstNote) : '', text: '(+ ' + more + ' more)' });
         }
         return component('label-cell', { key: editable ? String(i) : '', content });
       })
@@ -477,7 +477,8 @@
     const options = optionsFor(column, row);
     if (!options) {
       const placeholder = column.kind === 'date' ? data.dateFormat : column.kind === 'money' ? '£, - for money out' : column.kind === 'price' ? '£' : column.kind === 'links' ? 'Links, split by commas' : column.name;
-      return component('inventory-input', { name: column.name, placeholder });
+      const input = component('inventory-input', { name: column.name, placeholder });
+      return column.kind === 'date' ? dateField(input) : input;
     }
     // A value typed by hand that isn't a choice stays selectable, so editing doesn't lose it.
     const value = row[column.name] || '';

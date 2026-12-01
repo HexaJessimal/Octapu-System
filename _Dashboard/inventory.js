@@ -476,20 +476,17 @@ function inventoryFigures(tables, tree, today = new Date()) {
   });
   const history = healthHistory(lines, tentacles, tree);
   const series = recurringSeries(lines, isoDate(today));
-  // Everything in stock, and everything that could be made, at its sale price: overall, and for
-  // each tentacle on the chart (a deeper tentacle's products count towards its chart ancestor).
-  const stockValue = (list) => Math.round(sum(list.filter((p) => p.salePrice !== null).map((p) => p.salePrice * (Math.max(0, p.stock) + (p.available || 0)))) * 100) / 100;
-  const potential = stockValue(products);
   const lastOf = (values) => (values.length ? values[values.length - 1] : 0);
+  // Overall, and for each tentacle on the chart from its own months and payments.
   history.projection =
-    potential > 0 || series.length
-      ? Object.assign(projectionOf(lastOf(history.overall), potential, today, series), {
+    history.dates.length || series.length
+      ? Object.assign(projectionOf(lastOf(history.overall), history.months, today, series), {
           tentacles: history.tentacles.map((t) =>
             Object.assign(
               { id: t.id },
               projectionOf(
                 lastOf(t.health),
-                stockValue(products.filter((p) => same(chartTentacleOf(tree, p.tentacle), t.id))),
+                t.months,
                 today,
                 series.filter((s) => same(chartTentacleOf(tree, s.tentacle), t.id))
               )
@@ -497,31 +494,41 @@ function inventoryFigures(tables, tree, today = new Date()) {
           ),
         })
       : null;
-  return { totals: Object.assign(money(lines), { potential }), tentacles, materials, products, recipes: recipeLines, history };
+  return { totals: money(lines), tentacles, materials, products, recipes: recipeLines, history };
 }
 
-// A rough projection of selling everything off over the six months after this one: each month
-// sells its share of `potential` (19%, 18%, 17%, 16%, 15%, then 15%) as money in, spends 15% of
-// that as money out, adds each repeating payment in `series` falling due that month, and adds
-// what's left to the health so far.
-const PROJECTION_SHARES = [0.19, 0.18, 0.17, 0.16, 0.15, 0.15];
-const PROJECTION_COSTS = 0.15;
-function projectionOf(start, potential, today, series = []) {
+// A rough projection of the six months after this one: each month's money in and out are the
+// same month's of last year (from `history`, the { month, in, out } list) plus 10%, with each
+// repeating payment in `series` falling due that month added on. What's left is added to the
+// health so far.
+const PROJECTION_MONTHS = 6;
+const PROJECTION_GROWTH = 1.1;
+function projectionOf(start, history, today, series = []) {
   const pennies = (n) => Math.round(n * 100) / 100 || 0;
   let [year, month] = [today.getFullYear(), today.getMonth() + 1];
   let value = start;
-  const names = PROJECTION_SHARES.map(() => {
+  const names = Array.from({ length: PROJECTION_MONTHS }, () => {
     month === 12 ? ((month = 1), year++) : month++;
     return year + '-' + String(month).padStart(2, '0');
   });
   const due = recurringByMonth(series, names);
-  const months = PROJECTION_SHARES.map((share, i) => {
-    const moneyIn = potential * share + due[i].in;
-    const moneyOut = potential * share * PROJECTION_COSTS + due[i].out;
+  const months = names.map((name, i) => {
+    const lastYear = (Number(name.slice(0, 4)) - 1) + name.slice(4);
+    const before = history.find((m) => m.month === lastYear) || { in: 0, out: 0 };
+    const moneyIn = before.in * PROJECTION_GROWTH + due[i].in;
+    const moneyOut = before.out * PROJECTION_GROWTH + due[i].out;
     value += moneyIn - moneyOut;
-    return { month: names[i], share, in: pennies(moneyIn), out: pennies(moneyOut), recurringIn: pennies(due[i].in), recurringOut: pennies(due[i].out), value: pennies(value) };
+    return {
+      month: name,
+      lastYear: { month: lastYear, in: before.in, out: before.out },
+      in: pennies(moneyIn),
+      out: pennies(moneyOut),
+      recurringIn: pennies(due[i].in),
+      recurringOut: pennies(due[i].out),
+      value: pennies(value),
+    };
   });
-  return { start, potential, months };
+  return { start, months };
 }
 
 // ---------- repeating payments ----------

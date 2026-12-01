@@ -215,7 +215,7 @@
       return points;
     };
     // A line's projection carries it on from where it ends, a point at the end of each projected
-    // month as that month's share of its stock is sold and 15% of that is spent.
+    // month: last year's same month plus 10%, and the repeating payments due in it.
     const projectedOf = (s) => {
       if (!future.length || !s.projection) return [];
       const last = pointsOf(s.values).pop();
@@ -223,7 +223,7 @@
       return [start].concat(
         future.map((month) => {
           const m = s.projection.months.find((p) => p.month === month);
-          return { day: monthStart(nextMonth(month)), value: m.value, month, in: m.in, out: m.out, share: m.share };
+          return { day: monthStart(nextMonth(month)), value: m.value, month, in: m.in, out: m.out, lastYear: m.lastYear, recurringIn: m.recurringIn, recurringOut: m.recurringOut };
         })
       );
     };
@@ -336,7 +336,6 @@
       futureBars,
       projectedX,
       projections: shown.map((s) => ({ s, points: projectedOf(s).slice(1) })).filter((p) => p.points.length),
-      potential: projection ? projection.potential : 0,
     };
     return component('inventory-health-chart', {
       zooms: ZOOMS.map((months) => component('inventory-health-zoom', { months, pressed: String(months === zoom) })).join(''),
@@ -360,15 +359,20 @@
     const tip = card.querySelector('.chart-tip');
     let at;
     if (hit.dataset.index.startsWith('p')) {
-      // A projected month: where each shown line reaches, how much of the stock that month
-      // sells, and its projected money in and out.
+      // A projected month: where each shown line reaches, what it's based on, and its projected
+      // money in and out.
       const k = Number(hit.dataset.index.slice(1));
       at = drawn.projectedX[k];
-      const share = (drawn.projections[0] || { points: [] }).points[k];
+      const basis = (drawn.projections[0] || { points: [] }).points[k];
+      const repeating = basis && basis.recurringIn - basis.recurringOut;
       tip.innerHTML =
         component('chart-tip-head', { date: 'Projected for ' + monthName(drawn.future[k]) }) +
         drawn.projections.map(({ s, points }) => component('inventory-health-tip-row', { colour: s.colour, style: s.overall ? 'is-projection' : s.style, value: formatMoney(points[k].value), label: s.label })).join('') +
-        (share ? component('inventory-health-tip-note', { text: 'Selling ' + Math.round(share.share * 100) + '% of ' + formatMoney(drawn.potential) + ' of stock, less 15% costs' }) : '') +
+        (basis
+          ? component('inventory-health-tip-note', {
+              text: monthName(basis.lastYear.month) + ' plus 10%' + (repeating || basis.recurringIn ? ', with ' + formatMoney(repeating) + ' of repeating payments' : ''),
+            })
+          : '') +
         monthTip(drawn.futureBars[k]);
     } else {
       const i = Number(hit.dataset.index);

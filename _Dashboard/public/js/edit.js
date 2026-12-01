@@ -55,7 +55,12 @@
     open = true;
     const editor = inlineEditor({
       host: target,
-      field: multiline ? component('inline-textarea', { rows: Math.min(30, Math.max(6, from.split('\n').length + 2)) }) : component('inline-input'),
+      // A date written as stored (data-date) gets the calendar, which fills it in that way too.
+      field: multiline
+        ? component('inline-textarea', { rows: Math.min(30, Math.max(6, from.split('\n').length + 2)) })
+        : 'date' in target.dataset
+          ? global.PMS.dateField(component('inline-input-stored-date'), /^\d{4}-\d{2}-\d{2}$/.test(from.trim()) ? from.trim() : '')
+          : component('inline-input'),
       value: from,
       unchanged: (field) => (multiline ? field.value : field.value.trim()) === from,
       send: (field) => saveRequest(target, field.value),

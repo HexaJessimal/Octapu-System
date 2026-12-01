@@ -6,7 +6,7 @@ Everything you see in the dashboard is stored in plain markdown and CSV files in
 
 ## Install Node and run the server
 
-If you have the installed app, start **Octapu System** from the Start menu (Windows) or your applications menu (Ubuntu or Mint) instead: there's nothing else to install. The first time, it asks which folder to keep your data in. Choose a new folder to start fresh, with your own organisation and a Demo one to look around, or a folder you already use with Octapu to carry on with it just as it is. It opens in its own window, which you can pin to the taskbar like any other app. **Quit Octapu**, at the bottom of the menu, stops it, and **About** shows the version, where your data is, and can switch to another folder.
+If you have the installed app, start **Octapu System** from the Start menu (Windows) or your applications menu (Ubuntu or Mint) instead: there's nothing else to install. The first time, it asks which folder to keep your data in. Choose a new folder to start fresh, with your own organisation and a Demo one to look around, or a folder you already use with Octapu to carry on with it just as it is. It opens in its own window, which you can pin to the taskbar like any other app. **Quit Octapu**, at the bottom of the menu, stops it, and **About** shows the version, where your data is, and can switch to another folder. Under that, **What's new** lists the main changes in each version, with this version's open: select an older one to read it.
 
 To run it with Node instead:
 
@@ -612,19 +612,19 @@ Select the plus button beside **All catalogs**, type a name and check the tag. T
 
 [[IMAGE#Screenshots/60-NewCatalog.png]]
 
-A catalog starts with the columns **Catalog #**, **Image**, **Tentacle**, **Title**, **Medium** and **Release date**. Double-click any value to change it, and use the minus button at the end of a row to delete a record.
+A catalog starts with the columns **Catalog #**, **Image**, **Tentacle**, **Title**, **Medium** and **Release date**. Double-click any value to change it, and use the minus button at the end of a row to delete a record. The tentacle (or **Owner**, as in the example) is chosen from a list of your tentacles, and links to its page. Dates have a calendar button beside them, as everywhere else.
 
 [[IMAGE#Screenshots/61-CatalogTable.png]]
 
 To add records, select the plus button beside the table. A blank record opens with the next catalog number filled in, such as `INK005`.
 
-1. Type into the first box, and press Tab to move to the next.
+1. Type into the first box, and press Tab to move to the next. Choose the image and the tentacle from their lists, and the date from the calendar or by typing it.
 2. Press Return to save the record. Another blank record opens, so you can keep adding.
 3. Press Escape when you're done.
 
 [[IMAGE#Screenshots/62-CatalogAdd.png]]
 
-To show a picture, put it in the entity's own `_Images` folder and write its name in double square brackets, such as `[[IMAGE#covers/shallows.svg]]` for `_Images/covers/shallows.svg`. Type dates the same way as everywhere else. Each **Release date** is shown on the Timeline, with the record's picture and a link back to it when you point at it.
+To show a picture, put it in the entity's own `_Images` folder, then select the **Image** box: it lists the pictures there, and pointing at a folder, such as `covers`, opens its pictures beside it. Choose **No image** to clear it. The picture is saved as its name in double square brackets, such as `[[IMAGE#covers/shallows.svg]]` for `_Images/covers/shallows.svg`, which you can also write by hand. Each **Release date** is shown on the Timeline, with the record's picture and a link back to it when you point at it.
 
 Each catalog is saved as a spreadsheet file in the `_Catalogs` folder, so you can also open it in any spreadsheet program. Columns you add there appear in the dashboard too.
 
@@ -650,13 +650,13 @@ When a monthly or annual payment is due within the next seven days, a faded copy
 
 Each kind of ID has its own colour, matching its name in the menu: suppliers in orange, products in the project colour, materials in yellow, recipes in pink and transactions in the accent colour, with tentacles in the tentacle colour. Select a tentacle, supplier, product or material to go to it.
 
-Every table shows the newest rows first, 50 to a page, with page buttons underneath. Select the **Date Added** heading to show the oldest first instead. On Materials you can also sort by **Supplier**, and on Suppliers by **Supplier ID**. Type in the box under **Name** (or **Supplier** on Materials) to search the whole table, not just the page you're on. On Transactions, the buttons above the table show or hide credits, debits, materials, products, recurring (monthly and annual) lines, other lines (with no Type), approved and pending lines, and are remembered until you change them.
+Every table shows the newest rows first, 50 to a page, with page buttons underneath. Select the **Date Added** heading to show the oldest first instead. On Materials you can also sort by **Supplier**, and on Suppliers by **Supplier ID**. Type in the box under **Name** (or **Supplier** on Materials) to search the whole table, not just the page you're on. Dates have a calendar button beside them, and a **Notes** value can hold links written as on project pages, such as `[[TIDE Deep Water LP]]` or `[[Contacts#Coral Reyes]]`. On Transactions, the buttons above the table show or hide credits, debits, materials, products, recurring (monthly and annual) lines, other lines (with no Type), approved and pending lines, and are remembered until you change them.
 
 Each material shows what it cost per item at its last order, how many you have, and how many are on order. Each product shows what it costs to make, from its recipe and those latest prices, and how many you have. Give a product a **Sale Price** and it also shows the **Profit per sale**: the sale price less what it costs to make, with how much of the sale price that is in brackets, in red if you'd lose money on each one. **Potential** is what the product's stock would sell for, and **Available to produce** is how many more you could make from the materials you have. When there's none in stock and none on order, the stock, available to produce and on order figures turn yellow if more could be made, or red if not. In the example, the Deep Water LP has none in stock but 30 could be pressed, and the Lantern cassettes have sold out with no shells left to make more.
 
 [[IMAGE#Screenshots/94-Products.png]]
 
-Once products have sale prices, the Overview's chart also shows a projection: select **Projection** above it and the overall line carries on as a dashed line for six months, as if everything in stock, and everything you could make, sold over that time, less 15% of each month's sales in costs, plus every monthly and annual payment falling due in those months. Outline bars show each projected month's money in and out, and each tentacle you show carries on too, more faintly. Making products doesn't use up materials by itself: add a material line with a negative Quantity when you use them.
+The Overview's chart can also show a projection: select **Projection** above it and the overall line carries on as a dashed line for the next six months. Each month takes the money in and out from the same month last year, adds 10% to each, then adds every monthly and annual payment falling due that month. Point at a projected month to see which month of last year it's based on. Outline bars show each projected month's money in and out, and each tentacle you show carries on too, more faintly. Making products doesn't use up materials by itself: add a material line with a negative Quantity when you use them.
 
 Select **Financial Overview** to see the money in and out, your financial health (money in minus money out) with a chart of how it has changed over the last 3, 6 or 12 months (choose with the buttons beside its title; a faint straight line across the whole chart shows the overall trend over those months, as a rough forecast; the thick line is the total, and each thinner line is one tentacle: solid for top-level tentacles, dashed for the level below and dotted for the level below that, with any deeper tentacles counted in their parent's line, and behind them green bars rise for the money in each month and red bars fall for the money out; point at the chart to see the figures for a date and its month, and select a name above the chart to show or hide its line; at first only the overall line and its trend show, and the bars are the overall money in and out while the overall line shows), the same for each tentacle with and without the tentacles under it, and for each product what it costs to make, how many were made and sold, the money spent on its materials, the money it has brought in, and its profit (the money brought in less the money spent on materials, in green or, when it has lost money, red). Only approved lines count. Pending ones are shown underneath.
 

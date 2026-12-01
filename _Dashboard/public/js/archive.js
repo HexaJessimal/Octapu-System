@@ -25,7 +25,9 @@
   const option = (value, label, selected) => component('option', { value, label, selected: Boolean(selected) });
   // A field shows its value as read, and edits the value as written in the file. A field the
   // entry hasn't got can only be added in Raw.
-  const field = (label, value, raw) => component('archive-field', { label, value: value || 'Not set', attrs: raw && raw.line ? editing.attrs('value', raw.line, raw.value) : '' });
+  // A date field (`date`) gets the calendar, which fills it in as stored, YYYY-MM-DD.
+  const field = (label, value, raw, date) =>
+    component('archive-field', { label, value: value || 'Not set', attrs: raw && raw.line ? editing.attrs('value', raw.line, raw.value) + (date ? ' data-date' : '') : '' });
 
   function card(entry, index) {
     const dependency = window.PMS.dependencyLinks(entry.dependencies);
@@ -37,8 +39,8 @@
       attrs: editing.attrs('block', entry.line, entry.title),
       name: entry.title,
       fields: [
-        field('Date Created', escapeHtml(displayDate(entry.created)), entry.raw.created),
-        field('Date Closed', escapeHtml(displayDate(entry.closed)), entry.raw.closed),
+        field('Date Created', escapeHtml(displayDate(entry.created)), entry.raw.created, true),
+        field('Date Closed', escapeHtml(displayDate(entry.closed)), entry.raw.closed, true),
         field('Active Timeframe', escapeHtml(entry.timeframes.map(displayDates).join(', ')), entry.raw.timeframe),
         field('Project Dependency', dependency, entry.raw.dependency),
         field('Leader', escapeHtml(leader ? leader.name : entry.leader), entry.raw.leader),
