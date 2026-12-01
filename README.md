@@ -83,7 +83,7 @@ The same dashboard also runs as a program, so nobody needs Node or a terminal. `
 
 ### Building the program
 
-`node _Dashboard/dev/build.js` builds it for the computer it runs on, into `_Dashboard/dist` (ignored by git), with Node and free tools only:
+`node _Dashboard/dev/build.js` builds it for the computer it runs on, into `_Dashboard/dist` (ignored by git), with Node and free tools only. It needs **Node 20.12 or later** (24 recommended), because the program is made from the Node that runs the build; running the dashboard itself still works on Node 18. Ubuntu's and Linux Mint's own Node is too old (18 or 12), so on Linux download the "Standalone Binary" of the current LTS from nodejs.org, unpack it anywhere (no sudo), and run the build with its `bin/node`. The build checks and says so.
 
 - **The program** is Node's own, with `_Dashboard/sea-main.js` built in (Node's single executable applications, injected by `postject`, which `npx` fetches at build time and which never ships). The app's files sit beside it in `app/`, which `sea-main.js` loads them from.
 - **The icon** is the colour logo, `_Dashboard/packaging/icon.png`. `node _Dashboard/dev/make-icons.js` (Windows, using its own image library) turns it into `packaging/windows/octapu.ico` and the square `packaging/linux/octapu.png`; run it again after changing `icon.png`. On Windows the build gives `Octapu.exe` that icon and its own name and version with `rcedit` (MIT, fetched by npm into a temporary folder, never shipped), so the program, its shortcuts and the installer all show the logo. The `.deb` puts the PNG where Linux menus look for it.

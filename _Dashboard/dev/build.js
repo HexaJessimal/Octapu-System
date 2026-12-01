@@ -85,8 +85,17 @@ function setWindowsIcon(program, work) {
   ]);
 }
 
+// The temporary folder goes whether the build works or not.
 function buildProgram(outDir) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'octapu-build-'));
+  try {
+    return buildProgramIn(outDir, work);
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+}
+
+function buildProgramIn(outDir, work) {
   const blob = path.join(work, 'sea-prep.blob');
   const config = path.join(work, 'sea-config.json');
   fs.writeFileSync(config, JSON.stringify({ main: path.join(DASHBOARD_DIR, 'sea-main.js'), output: blob, disableExperimentalSEAWarning: true }, null, 2));
@@ -105,7 +114,6 @@ function buildProgram(outDir) {
   const npxCli = npmScript('npx-cli.js');
   if (npxCli) run(process.execPath, [npxCli, ...args]);
   else run('npx', args);
-  fs.rmSync(work, { recursive: true, force: true });
   return program;
 }
 
@@ -193,7 +201,20 @@ function packageLinux(outDir) {
   fs.rmSync(root, { recursive: true, force: true });
 }
 
+// Building a program needs Node 20.12 or later, and the program is that Node, so an old one
+// (such as Linux Mint's own, 18 or 12) is stopped here with what to do instead.
+const MIN_NODE = [20, 12];
+function checkNode() {
+  const [major, minor] = process.versions.node.split('.').map(Number);
+  if (major > MIN_NODE[0] || (major === MIN_NODE[0] && minor >= MIN_NODE[1])) return;
+  const linux = process.platform === 'linux'
+    ? '\nOn Ubuntu or Linux Mint, the version in its own software sources is too old. Download the Linux "Standalone Binary" of the current LTS from https://nodejs.org/en/download, unpack it, and run the build with its bin/node, for example:\n  ~/node-v24.18.1-linux-x64/bin/node _Dashboard/dev/build.js\nNo installing or sudo is needed. (NodeSource or nvm also give a current Node.)'
+    : '\nInstall the current LTS from https://nodejs.org.';
+  throw new Error(`Node ${process.versions.node} can't build the program: it needs Node ${MIN_NODE.join('.')} or later (24 is recommended, as the program is built from the Node that runs this).${linux}`);
+}
+
 function main() {
+  checkNode();
   const outDir = path.join(DIST_DIR, NAME);
   console.log(`Building ${NAME}`);
   fs.rmSync(outDir, { recursive: true, force: true });
