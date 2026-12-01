@@ -28,6 +28,13 @@
   </td>
 </template>
 
+<!-- A repeating payment's next line, estimated: faded, and added for real by its plus. -->
+<template name="inventory-estimate-row">
+  <tr class="inventory-estimate" title="{{title}}">{{{cells}}}
+    <td class="label-actions inventory-actions"><button type="button" class="add-button" data-add-estimate="{{{n}}}" title="Add as an approved transaction today" aria-label="Add {{notes}} as an approved transaction today"></button></td>
+  </tr>
+</template>
+
 <!-- A transaction's total row: its ID with an arrow saying whether its lines are showing. -->
 <template name="inventory-total-id"><span class="inventory-total-toggle" aria-hidden="true">{{#if expanded}}▾{{else}}▸{{/if}}</span><strong class="inventory-id{{#if ink}} {{{ink}}}{{/if}}">{{id}}</strong></template>
 

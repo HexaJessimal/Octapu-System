@@ -146,3 +146,19 @@ Date Added,Transaction ID,Tentacle,Amount,Type,Item,Quantity,Status,Notes
 2026-11-28,TRA0049,INK,-144.00,Material,M3,120,Pending,"Cassette repress, waiting for the invoice"
 2026-11-29,TRA0050,CORAL,330.00,Product,INK003,-15,Pending,Wholesale order from Tidepool Records
 2026-11-24,TRA0051,CORAL,63.00,Product,INK002,-7,Approved,The last Lantern cassettes
+2025-12-06,TRA0052,INK,-95.00,Annual,,,Approved,Distribution fee
+2026-06-20,TRA0053,INK,-12.00,Monthly,,,Approved,Website hosting
+2026-07-04,TRA0054,INK,-150.00,Monthly,,,Approved,Studio rent
+2026-07-20,TRA0055,INK,-12.00,Monthly,,,Approved,Website hosting
+2026-08-04,TRA0056,INK,-150.00,Monthly,,,Approved,Studio rent
+2026-08-10,TRA0057,TIDE,60.00,Monthly,,,Approved,Fan club subscriptions
+2026-08-20,TRA0058,INK,-12.00,Monthly,,,Approved,Website hosting
+2026-09-04,TRA0059,INK,-150.00,Monthly,,,Approved,Studio rent
+2026-09-10,TRA0060,TIDE,60.00,Monthly,,,Approved,Fan club subscriptions
+2026-09-20,TRA0061,INK,-12.00,Monthly,,,Approved,Website hosting
+2026-10-04,TRA0062,INK,-150.00,Monthly,,,Approved,Studio rent
+2026-10-10,TRA0063,TIDE,60.00,Monthly,,,Approved,Fan club subscriptions
+2026-10-20,TRA0064,INK,-12.00,Monthly,,,Approved,Website hosting
+2026-11-04,TRA0065,INK,-150.00,Monthly,,,Approved,Studio rent
+2026-11-10,TRA0066,TIDE,60.00,Monthly,,,Approved,Fan club subscriptions
+2026-11-20,TRA0067,INK,-12.00,Monthly,,,Approved,Website hosting

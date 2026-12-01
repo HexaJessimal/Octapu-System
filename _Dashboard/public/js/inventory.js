@@ -70,6 +70,7 @@
     [
       ['materials', 'Materials', (r) => same(r.Type, 'material')],
       ['products', 'Products', (r) => same(r.Type, 'product')],
+      ['recurring', 'Recurring', (r) => same(r.Type, 'monthly') || same(r.Type, 'annual')],
       ['other', 'Other', (r) => !String(r.Type || '').trim()],
     ],
     [
@@ -334,6 +335,53 @@
       actions: component('inventory-actions', { addLine: data.grouped && first, id: valueIn(data.rows[index], idColumn()), noun: data.noun }),
     });
 
+  // A repeating payment due within a week, or overdue, faded above the first page's rows with
+  // Estimated as its status. Its plus adds it as an Approved transaction dated today.
+  function estimateRows() {
+    return (data.estimates || [])
+      .map((estimate, n) => {
+        const row = data.columns.map((h) => String(estimate.values[columnOf(h).name] || ''));
+        return { estimate, n, row };
+      })
+      .filter(({ row }) => keeps(row))
+      .map(({ estimate, n, row }) =>
+        component('inventory-estimate-row', {
+          title: (estimate.overdue ? 'Was expected on ' : 'Expected on ') + displayDate(estimate.due) + ', from ' + estimate.from,
+          cells: data.columns
+            .map((heading, i) => {
+              const column = columnOf(heading);
+              if (column.kind === 'id') return component('label-cell', { content: '' });
+              if (column.name === 'Status') return component('label-cell', { content: component('inventory-status', { state: 'estimated', text: 'Estimated' }) });
+              return component('label-cell', { content: cellHtml(heading, row[i], row, -1, true) });
+            })
+            .join(''),
+          n,
+          notes: estimate.values.Notes || '',
+        })
+      )
+      .join('');
+  }
+
+  async function addEstimate(button) {
+    const estimate = data.estimates[Number(button.dataset.addEstimate)];
+    if (!estimate) return;
+    button.disabled = true;
+    const today = new Date();
+    const values = Object.assign({}, estimate.values, {
+      'Date Added': [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-'),
+      'Transaction ID': '',
+      Status: 'Approved',
+    });
+    try {
+      const result = await post({ action: 'add', values });
+      if (!result.ok) status.toast(result.error || 'Could not add that.');
+      await load();
+    } catch (_) {
+      button.disabled = false;
+      status.toast(UNREACHABLE);
+    }
+  }
+
   // The rows on the current page, the count beside the title and the pager.
   function drawRows() {
     const { columns, rows, computed } = data;
@@ -343,7 +391,7 @@
     // several shows them on its total row instead.
     const collapses = (g) => view.collapse && g.length > 1;
     firstLines = new Set(shown.groups.filter((g) => !collapses(g)).map((g) => g[0].index));
-    contentEl.querySelector('tbody').innerHTML = shown.groups.length
+    contentEl.querySelector('tbody').innerHTML = (shown.page === 1 ? estimateRows() : '') + (shown.groups.length
       ? shown.groups
           .map((group, n) => {
             const start = !data.grouped || n === 0 ? '' : 'is-group-start';
@@ -359,7 +407,7 @@
             return total + (expanded ? group.map(({ index }) => lineRow(index, 'is-group-line inventory-total-line', false)).join('') : '');
           })
           .join('')
-      : component('label-no-rows', { span, message: rows.length ? 'Nothing matches the search or filters.' : '' });
+      : component('label-no-rows', { span, message: rows.length ? 'Nothing matches the search or filters.' : '' }));
     contentEl.querySelector('.ms-count').textContent = shown.shown === shown.total ? String(shown.total) : shown.shown + ' of ' + shown.total;
     contentEl.querySelector('[data-pager]').innerHTML = shown.pages > 1 ? pagerHtml(shown) : '';
   }
@@ -711,6 +759,8 @@
       return;
     }
     if (e.target.closest('[data-add-record]')) return startAdding();
+    const estimate = e.target.closest('[data-add-estimate]');
+    if (estimate) return addEstimate(estimate);
     const line = e.target.closest('[data-add-line]');
     if (line) {
       // A closed transaction opens first, so the new line goes in under the others.

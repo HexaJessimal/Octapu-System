@@ -4,7 +4,7 @@
 
 const path = require('path');
 const { toStoredDate, formatDate, STORAGE_FORMAT } = require('../todos');
-const { TABLES, TABLE_NAMES, parseTable, records, nextId, editInventoryCsv, inventoryFigures } = require('../inventory');
+const { TABLES, TABLE_NAMES, parseTable, records, nextId, editInventoryCsv, inventoryFigures, recurringEstimates } = require('../inventory');
 const { at, disk, readIfExists } = require('./context');
 const { readTentacles, tentacleTree, readDateFormat, writeFileSafely } = require('./store');
 
@@ -77,6 +77,8 @@ async function readInventory(name) {
     figures: byRow.map((f) => Object.assign({ values: computed.map((c) => f[c.key]) }, f.incomplete ? { incomplete: true } : {})),
     choices: choicesOf(tables, tentacles),
     next: nextId(name, table),
+    // Repeating payments due within a week (or overdue), shown faded at the top of Transactions.
+    estimates: name === 'transactions' ? recurringEstimates(tables, formatDate(new Date(), STORAGE_FORMAT)) : [],
     dateFormat,
   };
 }

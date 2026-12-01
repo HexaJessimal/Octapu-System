@@ -3,7 +3,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseTable, nextId, editInventoryCsv, inventoryFigures, headingProblems, fixHeadings, rowProblems } = require('../inventory');
+const { parseTable, nextId, editInventoryCsv, inventoryFigures, recurringEstimates, headingProblems, fixHeadings, rowProblems } = require('../inventory');
 const { formatMoney, formatQuantity, inventoryView, stockWarning } = require('../public/js/rules');
 
 const FILES = {
@@ -302,6 +302,41 @@ test('figures: potential, available to produce, and the six-month projection', (
   assert.equal(inventoryFigures(tables(), TREE).history.projection, null);
   const noRecipe = inventoryFigures(tables(Object.assign({}, files, { recipes: 'Date Added,Recipe ID,Cat ID,Mat Type,Mat ID,Quantity\r\n' })), TREE);
   assert.equal(noRecipe.products[0].available, null);
+});
+
+test('repeating payments: rules, estimates within a week, lapsing, and the projection', () => {
+  const files = Object.assign({}, FILES, {
+    transactions:
+      FILES.transactions +
+      '2026-10-03,TRA0007,LABEL,-50.00,Monthly,,,Approved,Studio rent\r\n' +
+      '2026-11-03,TRA0008,LABEL,-50.00,Monthly,,,Approved,Studio rent\r\n' +
+      '2025-12-06,TRA0009,MUSART,120.00,Annual,,,Approved,Fan club\r\n' +
+      '2026-09-01,TRA0010,LABEL,-9.99,Monthly,,,Approved,Old hosting\r\n' +
+      '2026-10-20,TRA0011,LABEL,-15.00,Monthly,,,Approved,Cancelled thing\r\n' +
+      '2026-10-25,TRA0012,LABEL,-15.00,,,,Approved,Cancelled thing\r\n',
+  });
+  // Rent is due 2026-12-03 and the fan club 2026-12-06, both within a week of 2026-12-01. Hosting
+  // lapsed 6 weeks after 2026-09-01, and the cancelled thing's latest line isn't Monthly.
+  const estimates = recurringEstimates(tables(files), '2026-12-01');
+  assert.deepEqual(estimates.map((e) => [e.from, e.due, e.values.Amount, e.values.Notes]), [
+    ['TRA0008', '2026-12-03', '-50.00', 'Studio rent'],
+    ['TRA0009', '2026-12-06', '120.00', 'Fan club'],
+  ]);
+  assert.deepEqual(recurringEstimates(tables(files), '2026-11-20').map((e) => e.from), []);
+  // Overdue but within 6 weeks of the last rent: still estimated; after that it's gone.
+  assert.equal(recurringEstimates(tables(files), '2026-12-14')[0].overdue, true);
+  assert.deepEqual(recurringEstimates(tables(files), '2026-12-16').map((e) => e.from), ['TRA0009']);
+  // The projection adds rent every month and the fan club once a year (not in these six months).
+  const { history } = inventoryFigures(tables(files), TREE, new Date(2026, 11, 1));
+  assert.deepEqual(history.projection.months.map((m) => m.recurringOut), [50, 50, 50, 50, 50, 50]);
+  assert.deepEqual(history.projection.months.map((m) => m.recurringIn), [0, 0, 0, 0, 0, 0]);
+  assert.equal(history.projection.months[0].out, 50);
+  assert.equal(history.projection.months[0].month, '2027-01');
+  // A Monthly line needs Notes to name it, and has no Item or Quantity.
+  const body = (values) => ({ action: 'add', values: Object.assign({ 'Date Added': '2026-12-01', Tentacle: 'LABEL', Amount: '-5', Type: 'Monthly', Status: 'Approved' }, values) });
+  assert.match(edit('transactions', body({})).error, /Notes/);
+  assert.match(edit('transactions', body({ Notes: 'Hosting', Item: 'M1', Quantity: '1' })).error, /no Item or Quantity/);
+  assert.ok(edit('transactions', body({ Notes: 'Hosting' })).text.includes('Monthly,,,Approved,Hosting'));
 });
 
 test('stock warnings: none while in stock or on order, low when some could be made, none otherwise', () => {

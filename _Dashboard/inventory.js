@@ -3,7 +3,7 @@
 // Pure text functions only; lib/inventory.js does the file work.
 'use strict';
 
-const { parseCsv } = require('./todos');
+const { parseCsv, addPeriod } = require('./todos');
 const { catalogText } = require('./catalogs');
 
 // Each file's columns, in the order a new file is written. A column's kind decides how it's
@@ -75,7 +75,8 @@ const TABLES = {
       { name: 'Quantity', kind: 'amount', required: true },
     ],
   },
-  // A transaction is every line with its Transaction ID, such as a sale and its postage.
+  // A transaction is every line with its Transaction ID, such as a sale and its postage. A
+  // Monthly or Annual line is a payment that repeats: see recurringSeries.
   transactions: {
     title: 'Transactions',
     noun: 'transaction line',
@@ -88,7 +89,7 @@ const TABLES = {
       { name: 'Transaction ID', kind: 'id' },
       { name: 'Tentacle', kind: 'tentacle', required: true },
       { name: 'Amount', kind: 'money', required: true },
-      { name: 'Type', kind: 'choice', choices: ['Material', 'Product'] },
+      { name: 'Type', kind: 'choice', choices: ['Material', 'Product', 'Monthly', 'Annual'] },
       { name: 'Item', kind: 'item', by: 'Type' },
       { name: 'Quantity', kind: 'quantity' },
       { name: 'Status', kind: 'choice', choices: ['Pending', 'Approved'], required: true, fallback: 'Approved' },
@@ -99,6 +100,9 @@ const TABLES = {
 const TABLE_NAMES = Object.keys(TABLES);
 // A Type or Mat Type names the table its item comes from.
 const ITEM_TABLES = { material: 'materials', product: 'products' };
+// A transaction Type that repeats, and how many months apart.
+const RECURRING = { monthly: 1, annual: 12 };
+const recurringMonths = (type) => RECURRING[String(type || '').trim().toLowerCase()] || 0;
 
 const idColumn = (name) => TABLES[name].columns.find((c) => c.kind === 'id').name;
 const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
@@ -223,7 +227,12 @@ function rowError(name, row, others, tables, tentacleIds) {
   }
   // An item needs a type to say where it's from, and a quantity of it.
   const item = TABLES[name].columns.find((c) => c.kind === 'item');
-  if (item && item.name in row) {
+  // A repeating payment has no item or quantity, and its Notes name it, as that's how its
+  // next payment is matched to it.
+  if (name === 'transactions' && recurringMonths(row.Type)) {
+    if (row.Item || row.Quantity) return `A ${row.Type} line has no Item or Quantity.`;
+    if ('Notes' in row && !row.Notes) return `Name a ${row.Type} line in its Notes, such as Studio rent.`;
+  } else if (item && item.name in row) {
     const from = typeTable(row[item.by]);
     if (row[item.by] && !row[item.name]) return `Choose the ${row[item.by].toLowerCase()} for ${item.name}.`;
     if (!row[item.by] && row[item.name]) return `Choose a ${item.by} for ${row[item.name]}.`;
@@ -466,16 +475,25 @@ function inventoryFigures(tables, tree, today = new Date()) {
     tentacles.push(Object.assign({ id, name: id, level: 0, unknown: true }, own, { total: own.health }));
   });
   const history = healthHistory(lines, tentacles, tree);
+  const series = recurringSeries(lines, isoDate(today));
   // Everything in stock, and everything that could be made, at its sale price: overall, and for
   // each tentacle on the chart (a deeper tentacle's products count towards its chart ancestor).
   const stockValue = (list) => Math.round(sum(list.filter((p) => p.salePrice !== null).map((p) => p.salePrice * (Math.max(0, p.stock) + (p.available || 0)))) * 100) / 100;
   const potential = stockValue(products);
   const lastOf = (values) => (values.length ? values[values.length - 1] : 0);
   history.projection =
-    potential > 0
-      ? Object.assign(projectionOf(lastOf(history.overall), potential, today), {
+    potential > 0 || series.length
+      ? Object.assign(projectionOf(lastOf(history.overall), potential, today, series), {
           tentacles: history.tentacles.map((t) =>
-            Object.assign({ id: t.id }, projectionOf(lastOf(t.health), stockValue(products.filter((p) => same(chartTentacleOf(tree, p.tentacle), t.id))), today))
+            Object.assign(
+              { id: t.id },
+              projectionOf(
+                lastOf(t.health),
+                stockValue(products.filter((p) => same(chartTentacleOf(tree, p.tentacle), t.id))),
+                today,
+                series.filter((s) => same(chartTentacleOf(tree, s.tentacle), t.id))
+              )
+            )
           ),
         })
       : null;
@@ -484,21 +502,94 @@ function inventoryFigures(tables, tree, today = new Date()) {
 
 // A rough projection of selling everything off over the six months after this one: each month
 // sells its share of `potential` (19%, 18%, 17%, 16%, 15%, then 15%) as money in, spends 15% of
-// that as money out, and adds what's left to the health so far.
+// that as money out, adds each repeating payment in `series` falling due that month, and adds
+// what's left to the health so far.
 const PROJECTION_SHARES = [0.19, 0.18, 0.17, 0.16, 0.15, 0.15];
 const PROJECTION_COSTS = 0.15;
-function projectionOf(start, potential, today) {
+function projectionOf(start, potential, today, series = []) {
   const pennies = (n) => Math.round(n * 100) / 100 || 0;
   let [year, month] = [today.getFullYear(), today.getMonth() + 1];
   let value = start;
-  const months = PROJECTION_SHARES.map((share) => {
+  const names = PROJECTION_SHARES.map(() => {
     month === 12 ? ((month = 1), year++) : month++;
-    const moneyIn = potential * share;
-    const moneyOut = moneyIn * PROJECTION_COSTS;
+    return year + '-' + String(month).padStart(2, '0');
+  });
+  const due = recurringByMonth(series, names);
+  const months = PROJECTION_SHARES.map((share, i) => {
+    const moneyIn = potential * share + due[i].in;
+    const moneyOut = potential * share * PROJECTION_COSTS + due[i].out;
     value += moneyIn - moneyOut;
-    return { month: year + '-' + String(month).padStart(2, '0'), share, in: pennies(moneyIn), out: pennies(moneyOut), value: pennies(value) };
+    return { month: names[i], share, in: pennies(moneyIn), out: pennies(moneyOut), recurringIn: pennies(due[i].in), recurringOut: pennies(due[i].out), value: pennies(value) };
   });
   return { start, potential, months };
+}
+
+// ---------- repeating payments ----------
+
+const isoDate = (d) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+
+// A payment not confirmed this long after it was expected has stopped: a Monthly one 6 weeks
+// after its last line, an Annual one 6 weeks after its due date.
+const LAPSE_DAYS = 42;
+
+// Monthly and Annual lines repeat. A payment's lines share its Tentacle and Notes, and the latest
+// of them (by date, then place in the file) says when the next is due: a month or a year on. If
+// that latest line isn't Monthly or Annual, or it has lapsed by `today` (YYYY-MM-DD), the payment
+// has stopped. `lines` are records with `amount`; lines without a date or amount are left out.
+function recurringSeries(lines, today) {
+  const keyOf = (r) => String(r.Tentacle || '').trim().toLowerCase() + '|' + String(r.Notes || '').trim().toLowerCase();
+  const dated = lines.filter((r) => r.amount !== null && /^\d{4}-\d{2}-\d{2}$/.test(r['Date Added'] || ''));
+  const keys = new Set(dated.filter((r) => recurringMonths(r.Type)).map(keyOf));
+  const latest = new Map();
+  dated.forEach((r) => {
+    const key = keyOf(r);
+    if (!keys.has(key)) return;
+    const was = latest.get(key);
+    if (!was || r['Date Added'] > was['Date Added'] || (r['Date Added'] === was['Date Added'] && r.index > was.index)) latest.set(key, r);
+  });
+  return [...latest.values()]
+    .filter((r) => recurringMonths(r.Type))
+    .map((r) => {
+      const months = recurringMonths(r.Type);
+      const due = addPeriod(r['Date Added'], months, 'M');
+      const lapses = addPeriod(months === 1 ? r['Date Added'] : due, LAPSE_DAYS, 'D');
+      return { id: r['Transaction ID'], index: r.index, tentacle: r.Tentacle, type: r.Type, notes: r.Notes, amount: r.amount, last: r['Date Added'], months, due, lapses };
+    })
+    .filter((s) => !today || today <= s.lapses);
+}
+
+// Each month's money in and out from the payments falling due in it, for the months named
+// (YYYY-MM, in order).
+function recurringByMonth(series, months) {
+  const totals = months.map(() => ({ in: 0, out: 0 }));
+  if (!months.length) return totals;
+  const last = months[months.length - 1];
+  series.forEach((s) => {
+    for (let date = s.due; date.slice(0, 7) <= last; date = addPeriod(date, s.months, 'M')) {
+      const at = months.indexOf(date.slice(0, 7));
+      if (at === -1) continue;
+      if (s.amount > 0) totals[at].in += s.amount;
+      else totals[at].out -= s.amount;
+    }
+  });
+  return totals;
+}
+
+// The payments due within `days` of `today` (YYYY-MM-DD), or overdue but not lapsed: each one's
+// next line, estimated from its latest, for the Transactions page to offer at the top.
+const ESTIMATE_DAYS = 7;
+function recurringEstimates(tables, today, days = ESTIMATE_DAYS) {
+  const lines = records(tables.transactions, 'transactions').map((r) => Object.assign(r, { amount: readNumber(r.Amount) }));
+  const until = addPeriod(today, days, 'D');
+  return recurringSeries(lines, today)
+    .filter((s) => s.due <= until)
+    .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : a.index - b.index))
+    .map((s) => ({
+      from: s.id,
+      due: s.due,
+      overdue: s.due < today,
+      values: { 'Date Added': s.due, Tentacle: s.tentacle, Amount: s.amount.toFixed(2), Type: s.type, Notes: s.notes },
+    }));
 }
 
 // The tentacle a chart line is for: the tentacle itself, or its ancestor on the chart's last level.
@@ -648,6 +739,8 @@ module.exports = {
   usesOf,
   editInventoryCsv,
   inventoryFigures,
+  recurringSeries,
+  recurringEstimates,
   headingProblems,
   fixHeadings,
   rowProblems,

@@ -3730,6 +3730,16 @@ a.inventory-tentacle:hover {
 .inventory-status.is-pending {
   color: var(--pending);
 }
+.inventory-status.is-estimated {
+  color: var(--pending);
+}
+/* A repeating payment's estimated next line: faded, all but its plus button. */
+.label-table tr.inventory-estimate td:not(.label-actions) {
+  opacity: 0.5;
+}
+.label-table tr.inventory-estimate .inventory-status.is-estimated {
+  font-style: italic;
+}
 .inventory-status.is-approved {
   color: var(--text-soft);
 }
