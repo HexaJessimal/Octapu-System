@@ -111,6 +111,9 @@
 
 <template name="inline-input"><input class="inline-field"></template>
 
+<!-- A date written into the file as typed, so the calendar fills it in as YYYY-MM-DD. -->
+<template name="inline-input-stored-date"><input class="inline-field" data-stored-date placeholder="YYYY-MM-DD"></template>
+
 <template name="inline-textarea"><textarea class="inline-field" rows="{{{rows}}}"></textarea></template>
 
 <template name="toast"><div class="status-toast" role="alert">{{message}}</div></template>

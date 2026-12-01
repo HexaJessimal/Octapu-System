@@ -43,7 +43,28 @@
 <!-- A blank record being typed in after pressing the plus button. -->
 <template name="catalog-new-row"><tr class="catalog-new-row">{{{cells}}}<td></td></tr></template>
 
-<template name="catalog-new-cell"><td><input class="inline-field" data-new="{{{index}}}" placeholder="{{placeholder}}" aria-label="{{label}}" autocomplete="off"></td></template>
+<template name="catalog-new-cell"><td>{{{field}}}</td></template>
+
+<!-- A record's fields, in a new record or a cell being edited. `attrs` marks a new record's. -->
+<template name="catalog-input"><input class="inline-field" {{{attrs}}} placeholder="{{placeholder}}" autocomplete="off"></template>
+
+<template name="catalog-select"><select class="inline-field" {{{attrs}}}>{{{options}}}</select></template>
+
+<!-- The Image column's picker: the chosen picture and its name, opening a menu of the entity's
+     _Images with its folders opening beside it. -->
+<template name="image-picker"><button type="button" class="inline-field image-picker" data-image-picker aria-haspopup="menu" aria-expanded="false" {{{attrs}}}>{{{face}}}</button></template>
+
+<template name="image-picker-face">{{#if src}}<img class="image-picker-thumb" src="{{src}}" alt="">{{/if}}<span class="image-picker-name{{#if empty}} is-empty{{/if}}">{{label}}</span><span class="image-picker-caret" aria-hidden="true">▾</span></template>
+
+<template name="image-menu"><div class="image-menu" role="menu">{{{items}}}</div></template>
+
+<template name="image-menu-none"><button type="button" role="menuitem" class="image-menu-item is-none" data-image-choice="">No image</button></template>
+
+<template name="image-menu-folder"><button type="button" role="menuitem" aria-haspopup="menu" class="image-menu-item is-folder" data-image-folder="{{path}}"><span class="image-menu-name">{{name}}</span><span class="image-menu-arrow" aria-hidden="true">›</span></button></template>
+
+<template name="image-menu-image"><button type="button" role="menuitem" class="image-menu-item" data-image-choice="{{path}}"><img class="image-menu-thumb" src="{{src}}" alt="" loading="lazy"><span class="image-menu-name">{{name}}</span></button></template>
+
+<template name="image-menu-empty"><p class="image-menu-empty">No pictures in _Images yet.</p></template>
 
 <template name="catalog-new-hint">
   <tr class="catalog-new-hint">

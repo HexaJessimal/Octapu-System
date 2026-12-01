@@ -40,7 +40,7 @@
 
 <template name="inventory-total-count"><span class="inventory-total-more inventory-total-count">{{text}}</span></template>
 
-<template name="inventory-total-note">{{#if note}}{{note}} {{/if}}<span class="inventory-total-more">{{text}}</span></template>
+<template name="inventory-total-note">{{#if note}}{{{note}}} {{/if}}<span class="inventory-total-more">{{text}}</span></template>
 
 <!-- A new row being typed in. A new line's ID is its group's, so it isn't a field. -->
 <template name="inventory-new-row"><tr class="catalog-new-row">{{{cells}}}<td></td></tr></template>

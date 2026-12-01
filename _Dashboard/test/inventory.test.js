@@ -275,12 +275,12 @@ test('figures: each recipe line costs its quantity times its material or product
   assert.equal(noCost[2].incomplete, true);
 });
 
-test('figures: potential, available to produce, and the six-month projection', () => {
+test('figures: potential and available to produce', () => {
   // RLC001 needs 1 M1 and 2 M2; 10 M1 and 10 M2 are in stock, so 5 could be made.
   const files = Object.assign({}, FILES, {
     products: 'Date Added,Cat ID,Tentacle,Name,Sale Price,Notes\r\n2026-08-14,RLC001,LABEL,Sandburgers,10,\r\n2026-08-14,RLC002,LABEL,Meal deal,,\r\n',
   });
-  const { products, totals, history } = inventoryFigures(tables(files), TREE, new Date(2026, 10, 30));
+  const { products } = inventoryFigures(tables(files), TREE, new Date(2026, 10, 30));
   const burger = products.find((p) => p.id === 'RLC001');
   assert.equal(burger.stock, 4);
   assert.equal(burger.available, 5);
@@ -288,20 +288,29 @@ test('figures: potential, available to produce, and the six-month projection', (
   // RLC002 needs 2 RLC001 (4 in stock), and has no price.
   assert.equal(products[1].available, 2);
   assert.equal(products[1].potential, null);
-  // Everything at its price: (4 in stock + 5 to make) x £10.
-  assert.equal(totals.potential, 90);
-  assert.deepEqual(history.projection.months.map((m) => m.month), ['2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05']);
-  nearPenny(history.projection.months[0].value, 122.32 + 90 * 0.19 * 0.85);
-  assert.deepEqual([history.projection.months[0].in, history.projection.months[0].out], [17.1, 2.57]); // 19% sold, 15% of that spent
-  nearPenny(history.projection.months[5].value, 122.32 + 90 * 0.85);
-  // Each tentacle on the chart from its own products: both are LABEL's, so MUSART carries on flat.
-  const [label, musart] = history.projection.tentacles;
-  nearPenny(label.months[5].value, -12 + 90 * 0.85);
-  assert.deepEqual([musart.id, musart.months[5].value, musart.months[5].in], ['MUSART', 134.32, 0]);
-  // Nothing priced, no projection; no recipe, nothing to produce.
-  assert.equal(inventoryFigures(tables(), TREE).history.projection, null);
   const noRecipe = inventoryFigures(tables(Object.assign({}, files, { recipes: 'Date Added,Recipe ID,Cat ID,Mat Type,Mat ID,Quantity\r\n' })), TREE);
   assert.equal(noRecipe.products[0].available, null);
+});
+
+test("figures: the projection repeats last year's months plus 10%", () => {
+  // From July 2027, the six months after are August 2027 to January 2028.
+  const { history } = inventoryFigures(tables(), TREE, new Date(2027, 6, 31));
+  const months = history.projection.months;
+  assert.deepEqual(months.map((m) => m.month), ['2027-08', '2027-09', '2027-10', '2027-11', '2027-12', '2028-01']);
+  // August 2026's Approved lines: £138.86 in and £16.54 out, each plus 10%. Pending lines don't count.
+  assert.deepEqual(months[0].lastYear, { month: '2026-08', in: 138.86, out: 16.54 });
+  assert.deepEqual([months[0].in, months[0].out], [152.75, 18.19]);
+  nearPenny(months[0].value, 122.32 + (138.86 - 16.54) * 1.1);
+  // Nothing last September onwards, so the line carries on flat.
+  assert.deepEqual([months[1].in, months[1].out], [0, 0]);
+  nearPenny(months[5].value, months[0].value);
+  // Each tentacle on the chart from its own months.
+  const [label, musart] = history.projection.tentacles;
+  nearPenny(label.months[0].value, -12 + (4.54 - 16.54) * 1.1);
+  assert.deepEqual([musart.id, musart.months[0].in], ['MUSART', 147.75]);
+  // No dated lines and no repeating payments, no projection.
+  const empty = Object.assign({}, FILES, { transactions: 'Date Added,Transaction ID,Tentacle,Amount,Type,Item,Quantity,Status,Notes\r\n' });
+  assert.equal(inventoryFigures(tables(empty), TREE).history.projection, null);
 });
 
 test('repeating payments: rules, estimates within a week, lapsing, and the projection', () => {

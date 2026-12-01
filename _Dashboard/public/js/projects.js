@@ -422,6 +422,26 @@
     return text.replace(/(?<![0-9])(?<![0-9][-./_])\d{4}-\d{2}-\d{2}(?![0-9])(?![-./_][0-9])/g, displayDate);
   }
 
+  // A date typed in the display format (or as YYYY-MM-DD) as YYYY-MM-DD, or '' if it isn't one.
+  // Only used to open the calendar on the typed date: the server checks what's saved.
+  function storedDateOf(text) {
+    const typed = String(text || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(typed)) return typed;
+    const order = [];
+    const pattern = dateFormat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/YYYY|YY|MM|DD/g, (token) => {
+      order.push(token);
+      return token === 'YYYY' ? '(\\d{4})' : '(\\d{1,2})';
+    });
+    const m = typed.match(new RegExp('^' + pattern + '$'));
+    if (!m) return '';
+    const part = (token) => m[order.indexOf(token) + 1];
+    const year = part('YYYY') || (part('YY') ? '20' + part('YY').padStart(2, '0') : '');
+    return year && part('MM') && part('DD') ? [year, part('MM').padStart(2, '0'), part('DD').padStart(2, '0')].join('-') : '';
+  }
+
+  // Any field (its HTML) with the calendar button every date field has, as status.js handles.
+  const dateField = (field, stored = '') => component('date-field', { field, stored });
+
   // The fixed status types, in order. Status names always come from _Options/Status.csv.
   const TYPES = ['UNASSIGNED', 'ASSIGNED', 'WAITING', 'DONE', 'ARCHIVED'];
 
@@ -482,6 +502,8 @@
     setDateFormat,
     displayDate,
     displayDates,
+    storedDateOf,
+    dateField,
     component,
     element,
     UNREACHABLE,

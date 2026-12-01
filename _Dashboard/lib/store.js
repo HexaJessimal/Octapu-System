@@ -598,7 +598,41 @@ async function readCatalog(file) {
   const catalog = await findCatalog(file);
   if (!catalog) return null;
   const { columns, rows } = parseCatalog(await readCatalogFile(catalog));
-  return Object.assign({ columns, rows, dateColumns: columns.filter(isDateColumn), next: nextCatalogNumber(catalog.tag, rows), dateFormat: await readDateFormat() }, catalog);
+  const [dateFormat, images, tentacles] = await Promise.all([readDateFormat(), listImages(), readTentacles()]);
+  return Object.assign(
+    {
+      columns,
+      rows,
+      dateColumns: columns.filter(isDateColumn),
+      next: nextCatalogNumber(catalog.tag, rows),
+      dateFormat,
+      // For the Image column's picker and the Owner (or Tentacle) column's dropdown.
+      images,
+      tentacles: tentacleTree(tentacles).map(({ id, name, level }) => ({ id, name, level })),
+    },
+    catalog
+  );
+}
+
+// Every picture in the entity's _Images, as a tree of folders, for the catalog's image picker.
+// Paths use forward slashes, as [[IMAGE#...]] links do. Folders with no pictures are left out.
+const IMAGE_FILE = /\.(png|jpe?g|gif|webp|svg)$/i;
+async function listImages(dir = at().IMAGES_DIR, prefix = '') {
+  let entries;
+  try {
+    entries = await readDir(dir);
+  } catch {
+    return { folders: [], images: [] };
+  }
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true });
+  const shown = entries.filter((e) => !e.name.startsWith('.')).sort(byName);
+  const folders = await Promise.all(
+    shown.filter((e) => e.isDirectory()).map(async (e) => Object.assign({ name: e.name, path: prefix + e.name }, await listImages(path.join(dir, e.name), prefix + e.name + '/')))
+  );
+  return {
+    folders: folders.filter((f) => f.folders.length || f.images.length),
+    images: shown.filter((e) => e.isFile() && IMAGE_FILE.test(e.name)).map((e) => ({ name: e.name, path: prefix + e.name })),
+  };
 }
 
 module.exports = {
