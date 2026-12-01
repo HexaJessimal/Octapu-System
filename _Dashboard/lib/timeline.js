@@ -109,6 +109,10 @@ async function timelineReleases() {
           date: day,
           image: cover ? 'images/' + cover[1].trim().split('/').map(encodeURIComponent).join('/') : null,
           catalog: catalog.name,
+          // The catalog file and the record's number (its first column, as on the catalog page),
+          // so the Timeline can link to the record.
+          file: catalog.file,
+          id: row[0].trim(),
         }];
       });
     })

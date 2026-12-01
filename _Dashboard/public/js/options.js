@@ -50,6 +50,12 @@
     if (tables[tab]) tables[tab].load(); // the CSV files can change at any time
   }
 
+  // The Agenda only matters to the Review page, so it goes while TIMEMANAGEMENT is off.
+  if (window.PMS_FEATURES && window.PMS_FEATURES.timeManagement === false) {
+    tabs.find((button) => button.dataset.tab === 'agenda').hidden = true;
+    delete tables.agenda;
+  }
+
   tabs.forEach((button) => button.addEventListener('click', () => show(button.dataset.tab)));
   const requested = new URLSearchParams(location.search).get('tab');
   show(tables[requested] ? requested : 'general');
@@ -59,6 +65,11 @@
     SHOWARCHIVED: 'Show archived tasks on project, tentacle, Contacts and Events pages',
     SYNCCONFLICTS: 'Warn at the top of a page when Syncthing has left a conflicting copy of its file, and show how they differ',
     MULTIUSER: 'Ask people to log in by choosing their name from Leaders, and log who changed each file in a Changelog tab',
+    CONTACTS: 'Show the Contacts page, its menu link and the todos from its contacts. Off only hides them: Contacts.md is left as it is',
+    EVENTS: 'Show the Events page, its menu link, its todos, and the deadlines and bookings on the Timeline and the Review agenda. Off only hides them: Events.md is left as it is',
+    CATALOGS: 'Show the Catalogs pages and menu group, releases on the Timeline and the Review agenda\'s Catalogs card. Off only hides them: the catalog files are left as they are',
+    FINANCEINVENTORY: 'Show the Finances & Inventory pages, their menu group and the Inventory page of Compatibility. Off only hides them: the _Inventory files are left as they are',
+    TIMEMANAGEMENT: 'Show the Review and Plan pages, their menu group, the Dashboard\'s Next review, Next plan and Current plan, and the Agenda tab here. Off only hides them: nothing in _Time_Management is changed',
   };
 
   // What each dropdown option does, and what each of its values means.

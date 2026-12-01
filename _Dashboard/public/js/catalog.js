@@ -53,12 +53,28 @@
         setDateFormat(data.dateFormat);
         titleEl.textContent = data.name;
         document.title = data.name + ' · Octapu System';
-        if (!open) render();
+        if (open) return;
+        render();
+        showTarget();
       })
       .catch((err) => {
         titleEl.textContent = 'Catalog not found';
         contentEl.innerHTML = loadError('this catalog', err);
       });
+  }
+
+  // A link from the Timeline names a record by its number (`id`): the first load scrolls to
+  // it and outlines it.
+  const targetId = new URLSearchParams(location.search).get('id');
+  let targetShown = false;
+  function showTarget() {
+    if (!targetId || targetShown) return;
+    targetShown = true;
+    const index = catalog.rows.findIndex((row) => row[0].trim().toLowerCase() === targetId.trim().toLowerCase());
+    const row = index === -1 ? null : contentEl.querySelector('tr[data-index="' + index + '"]');
+    if (!row) return;
+    row.classList.add('is-target');
+    row.scrollIntoView({ block: 'center' });
   }
 
   const post = (fields) => postJson('api/catalog-row', Object.assign({ file }, fields));

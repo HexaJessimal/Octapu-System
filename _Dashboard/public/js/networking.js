@@ -17,6 +17,25 @@
   let shown = []; // the entries on screen, indexed by data-entry
   let highlighted = null; // the title of the entry a [[reference]] led to
 
+  // ---------- contacts: folding, search and sort ----------
+
+  // Contacts start folded unless flagged for review. A card opened or closed stays that way
+  // while the page is open (through edits and reloads), but not on the next visit.
+  const contacts = page === 'contacts';
+  const folded = new Map(); // title → open
+  const isOpen = (entry) => (folded.has(entry.title) ? folded.get(entry.title) : Boolean(entry.flagged || entry.title === highlighted));
+  let search = '';
+  const SORT_KEY = 'pms.contacts.sort.' + (window.PMS_ENTITY || '');
+  let sortDown = false; // Z–A
+  try {
+    sortDown = localStorage.getItem(SORT_KEY) === 'desc';
+  } catch (_) {
+    /* storage unavailable: A–Z */
+  }
+  const sortLabel = () => (sortDown ? 'Z–A' : 'A–Z');
+  const matchesSearch = (entry) => !search || normalText(entry.title).includes(normalText(search));
+  const byName = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true }) * (sortDown ? -1 : 1);
+
   function setView(next) {
     editing.close();
     highlighted = null;
@@ -101,7 +120,11 @@
 
   function entryCard(entry) {
     shown.push(entry);
+    const open = !contacts || isOpen(entry);
     return component('entry-card', Object.assign(documentView.sectionReview(doc, entry.line, entry.title, entry.reviewed, entry.flagged), {
+      collapsible: contacts,
+      collapsed: !open,
+      expanded: String(open),
       flagged: entry.flagged,
       progress: entry.progress && entry.progress !== 'open' ? entry.progress : '',
       target: entry.title === highlighted,
@@ -118,14 +141,32 @@
     return component('section-heading', { title, after: component('count', { count: entries.length }) }) + component('card-stack', { items: entries.map(entryCard).join('') });
   }
 
-  function renderList() {
+  // The cards under their headings. Contacts are searched and sorted by name.
+  function listBody() {
     shown = [];
-    const events = page === 'events';
     const lists = doc.sections.map((s) => [s.title, s.entries]).concat(doc.past.length ? [['Past Events', doc.past]] : []);
-    const sections = lists.map(([title, entries]) => [title, entries.filter(passes)]).filter(([, entries]) => entries.length).map(([title, entries]) => section(title, entries));
-    const empty = lists.length ? 'No events match.' : 'Nothing found in ' + doc.location + '.';
-    return (events ? filterChips() : '') + component('entry-new', { noun: doc.noun }) + (sections.length ? sections.join('') : component('empty-card', { message: empty }));
+    const pick = (entries) => (contacts ? entries.filter(matchesSearch).sort(byName) : entries.filter(passes));
+    const sections = lists.map(([title, entries]) => [title, pick(entries)]).filter(([, entries]) => entries.length).map(([title, entries]) => section(title, entries));
+    const empty = !lists.length ? 'Nothing found in ' + doc.location + '.' : contacts ? 'No contacts match.' : 'No events match.';
+    return sections.length ? sections.join('') : component('empty-card', { message: empty });
   }
+
+  function renderList() {
+    const start = (contacts ? '' : filterChips()) + component('entry-new', { noun: doc.noun });
+    return start + (contacts ? component('contacts-tools', { value: search, label: sortLabel(), list: listBody() }) : listBody());
+  }
+
+  // Only the list is redrawn, so the search box keeps its focus and caret.
+  function drawEntries() {
+    const list = contentEl.querySelector('[data-entry-list]');
+    if (list) list.innerHTML = listBody();
+  }
+
+  contentEl.addEventListener('input', (e) => {
+    if (!e.target.matches('[data-contact-search]')) return;
+    search = e.target.value;
+    drawEntries();
+  });
 
   function draw() {
     toggles.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
@@ -202,6 +243,25 @@
 
   contentEl.addEventListener('click', (e) => {
     if (e.target.closest('[data-add-entry]')) return askForEntry();
+    const fold = e.target.closest('[data-entry-collapse]');
+    if (fold) {
+      const card = fold.closest('[data-entry]');
+      const open = card.classList.toggle('is-collapsed') === false;
+      fold.setAttribute('aria-expanded', String(open));
+      folded.set(shown[Number(card.dataset.entry)].title, open);
+      return;
+    }
+    const sort = e.target.closest('[data-contact-sort]');
+    if (sort) {
+      sortDown = !sortDown;
+      try {
+        localStorage.setItem(SORT_KEY, sortDown ? 'desc' : 'asc');
+      } catch (_) {
+        /* storage unavailable: the order lasts until the page closes */
+      }
+      sort.textContent = sortLabel();
+      return drawEntries();
+    }
     const chip = e.target.closest('[data-event-filter]');
     if (chip) return setFilter(chip.dataset.eventFilter);
     const dateButton = e.target.closest('[data-event-date]');
@@ -212,7 +272,7 @@
     if (remove) removeEntry(shown[Number(remove.closest('[data-entry]').dataset.entry)]);
   });
 
-  // The title `reference` points to. "Scott" also finds "Scott (SWOLE)" if nothing is exact.
+  // The title `reference` points to. "Pearl" also finds "Pearl (Photos)" if nothing is exact.
   function matchTitle(titles, reference) {
     const wanted = normalText(reference);
     return titles.find((t) => normalText(t) === wanted) || titles.find((t) => normalText(t.replace(/\s*\([^)]*\)\s*$/, '')) === wanted);
@@ -230,6 +290,11 @@
     if (entry || block) {
       view = entry ? 'list' : 'scratchpad';
       highlighted = entry || null;
+      // A contact linked to is opened, and shown even if the search would hide it.
+      if (entry && contacts) {
+        folded.set(entry, true);
+        if (!matchesSearch({ title: entry })) search = '';
+      }
       draw();
       const target = entry
         ? contentEl.querySelector('.is-target')

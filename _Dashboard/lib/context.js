@@ -8,6 +8,7 @@ const path = require('path');
 const { AsyncLocalStorage } = require('async_hooks');
 const { parseCsv } = require('../todos');
 const { cleanDevice } = require('../changes');
+const { dataDirFrom } = require('../appconfig');
 
 // Change logs name the machine that made the change. It's this computer's name, never
 // something typed in, so each machine keeps writing to the same log.
@@ -20,10 +21,13 @@ const USER_COOKIE = 'pms_user';
 // The _Dashboard folder, which holds the app.
 const DASHBOARD_DIR = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.resolve(DASHBOARD_DIR, 'public');
-const ROOT_DIR = path.resolve(DASHBOARD_DIR, '..');
-// Shared by every entity: the guide and the pictures stay in the main folder.
+// The data: the folder given with --data or OCTAPU_DATA (as the installed app's launcher does),
+// or else the folder _Dashboard sits in.
+const ROOT_DIR = dataDirFrom() || path.resolve(DASHBOARD_DIR, '..');
+// Shared by every entity: the guide, and the pictures it shows and the logo, stay in the main
+// folder. Each entity's own pictures are in its _Images (dataPaths IMAGES_DIR).
 const HELP_FILE = path.join(ROOT_DIR, '_Help_Guide.md');
-const IMAGES_DIR = path.join(ROOT_DIR, '_Images');
+const SHARED_IMAGES_DIR = path.join(ROOT_DIR, '_Images');
 
 // The entities (Name,Directory), each keeping its data in its own folder of the main folder.
 // The list is the user's data, so it sits in the main folder beside them. It used to be kept
@@ -54,6 +58,7 @@ function dataPaths(root) {
     NETWORKING_DIR: path.join(root, '_Networking'),
     CATALOGS_DIR: path.join(root, '_Catalogs'), // a CSV per catalog
     INVENTORY_DIR: path.join(root, '_Inventory'), // suppliers, materials, products, recipes and transactions
+    IMAGES_DIR: path.join(root, '_Images'), // pictures for [[IMAGE#...]] links, such as catalog covers
     OPTIONS_DIR: optionsDir,
     STATUS_FILE: path.join(optionsDir, 'Status.csv'),
     TENTACLES_FILE: path.join(optionsDir, 'Tentacles.csv'),
@@ -181,7 +186,7 @@ module.exports = {
   PUBLIC_DIR,
   ROOT_DIR,
   HELP_FILE,
-  IMAGES_DIR,
+  SHARED_IMAGES_DIR,
   ENTITIES_FILE,
   OLD_ENTITIES_FILE,
   ENTITY_COOKIE,

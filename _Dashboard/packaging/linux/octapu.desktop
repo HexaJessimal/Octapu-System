@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Octapu System
+Comment=Plan projects, tasks, events, catalogs and finances in plain files
+Exec=/opt/octapu/octapu
+Icon=octapu
+Terminal=true
+Categories=Office;ProjectManagement;
+StartupNotify=false

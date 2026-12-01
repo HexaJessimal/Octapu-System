@@ -86,18 +86,19 @@
 
   function render(data) {
     const inTimeframe = data.inTimeframe.slice().sort(byFolderTitle);
+    // TIMEMANAGEMENT off in Options hides the review and plan cards and the Current plan box.
+    const timeManagement = !window.PMS_FEATURES || window.PMS_FEATURES.timeManagement !== false;
     statsEl.innerHTML =
       stat('Scheduled Projects', String(data.inTimeframe.length), 'running today') +
       stat('Open projects', String(data.active)) +
       stat('Inactive projects', String(data.inactive)) +
-      dueStat('Next review', data.reviewDue, 'weekly-review.html') +
-      dueStat('Next plan', data.planDue, 'weekly-plan.html') +
+      (timeManagement ? dueStat('Next review', data.reviewDue, 'weekly-review.html') + dueStat('Next plan', data.planDue, 'weekly-plan.html') : '') +
       stat('Overdue tasks', String(data.overdue.length), '', { alert: data.overdue.length > 0 });
     contentEl.innerHTML = component('home-board', {
       // Written row by row so that the boxes side by side line up.
       sections:
         // The plan and the priorities are usually the longer two, so they share a row.
-        section('Current plan', null, component('card-section', { body: planBody(data.plan) })) +
+        (timeManagement ? section('Current plan', null, component('card-section', { body: planBody(data.plan) })) : '') +
         section(
           'Priorities this month',
           data.inTimeframe.length,

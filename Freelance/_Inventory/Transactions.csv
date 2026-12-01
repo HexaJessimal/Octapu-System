@@ -1,6 +1,0 @@
-Date Added,Transaction ID,Entity,Direction,Amount,Type,Item,Quantity,Notes
-2026-08-14,TRA0001,LABEL,In,4.54,Product,RLC001,1,"Web order"
-2026-08-14,TRA0001,LABEL,Out,1.54,,,,"Postage"
-2026-08-15,TRA0002,LABEL,Out,34.32,Material,M1,20,"Material Restock"
-2026-08-16,TRA0003,MUSART,In,134.32,,,,"Gig Payment"
-2026-08-16,TRA0003,MUSART,Out,100.00,,,,"Artist Payment"

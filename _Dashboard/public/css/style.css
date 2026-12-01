@@ -103,6 +103,11 @@ a:hover {
   margin: 0 auto;
   padding: 28px 16px 64px;
 }
+/* Table pages (Inventory and a catalog's list) use the whole width between the sidebars, so long
+   names don't push their tables into a scroll on smaller screens. */
+.wide-page .wrap {
+  max-width: none;
+}
 
 .topbar {
   display: flex;
@@ -1274,6 +1279,14 @@ summary.nav-link {
   padding: 5px 10px;
   font-size: 0.9rem;
 }
+/* Links in the menu named in a colour of their own (rules.js INVENTORY_INKS, and projects). */
+.nav-link.ink {
+  color: var(--ink);
+}
+.nav-link.ink:hover,
+.nav-link.ink[aria-current='page'] {
+  color: color-mix(in srgb, var(--ink), var(--text) 30%);
+}
 /* Tentacles in the menu, coloured by level like their tabs (the org-level classes). */
 .nav-link.nav-tentacle {
   color: var(--level);
@@ -1330,6 +1343,10 @@ summary.nav-link {
   font-weight: 650;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+/* Its icon and name stay on one line, however long the name. */
+.nav-children .nav-link.nav-all {
+  flex-wrap: nowrap;
 }
 .nav-all::before {
   content: '\2261';
@@ -1611,10 +1628,11 @@ summary.nav-link {
   bottom: 0;
   pointer-events: auto;
 }
+/* A 2px line, in a 10px strip so it's easy to point at for its card. */
 .gantt-mark {
-  left: calc(var(--gantt-label) + var(--at) * var(--gantt-month) - 1px);
-  width: 2px;
-  background: var(--mark);
+  left: calc(var(--gantt-label) + var(--at) * var(--gantt-month) - 5px);
+  width: 10px;
+  background: linear-gradient(var(--mark), var(--mark)) center / 2px 100% no-repeat;
 }
 .gantt-mark.is-deadline {
   --mark: var(--project);
@@ -1648,49 +1666,61 @@ summary.nav-link {
 .legend-line.is-unbooked {
   background: var(--text-soft);
 }
-/* A release is a line in the text colour (white on the dark theme). It's wider than it
-   looks, so it's easy to point at, and shows a card with the cover beside it on hover. */
+/* A release is a line in the text colour (white on the dark theme). */
 .gantt-mark.is-release {
   --mark: var(--text);
-  width: 10px;
-  margin-left: -4px;
-  background: linear-gradient(var(--mark), var(--mark)) center / 2px 100% no-repeat;
 }
-.release-card {
-  position: absolute;
-  top: 34px;
-  left: 12px;
-  z-index: 2;
-  display: none;
+/* The Timeline's hover card for a timeframe, event or release, styled like the charts'
+   tooltips. It's fixed to the window, so the chart's scrolling area never cuts it off. */
+.gantt-card {
+  position: fixed;
+  top: var(--card-top, 0);
+  left: var(--card-left, 0);
+  z-index: 30;
+  display: flex;
   flex-direction: column;
-  gap: 2px;
-  width: 140px;
-  padding: 6px;
-  border: 1px solid var(--border);
+  gap: 3px;
+  max-width: 240px;
+  padding: 8px 10px;
+  border: 1px solid var(--surface-raised);
   border-radius: var(--radius-sm);
   background: var(--surface);
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--shadow-colour) 35%, transparent);
+  box-shadow: var(--shadow);
   font-size: 0.8rem;
 }
-.gantt-mark.is-release:hover .release-card {
-  display: flex;
-}
-.gantt-mark.is-release.is-flipped .release-card {
-  left: auto;
-  right: 12px;
-}
-.release-card img {
-  width: 100%;
+.gantt-card-cover {
+  width: 160px;
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: var(--radius-xs);
   margin-bottom: 4px;
 }
-.release-name {
+.gantt-card-kind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-soft);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.gantt-card-title {
   font-weight: 600;
 }
-.release-date {
+.gantt-card-note {
   color: var(--text-soft);
+}
+.gantt-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.gantt-card-hint {
+  color: var(--text-soft);
+  font-size: 0.75rem;
 }
 .legend-line.is-release {
   background: var(--text);
@@ -2323,8 +2353,20 @@ li.drop-after {
 .scratch-block .block-head + .scratch-body {
   margin-top: 10px;
 }
-.scratch-block.is-collapsed .scratch-body {
+.scratch-block.is-collapsed .scratch-body,
+.scratch-block.is-collapsed .entry-fields {
   display: none;
+}
+/* The Contacts page's search and sort. */
+.contacts-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.contacts-tools .contacts-search {
+  flex: 0 1 320px;
+  margin-top: 0;
 }
 .scratch-block.is-collapsed .collapse-button::before {
   transform: rotate(-90deg);
@@ -3360,6 +3402,56 @@ a.home-stat:hover {
 #entity-picker .entity-select {
   margin: 20px 22px 0;
 }
+/* The installed app's first run, its "stopped" page, and the About page's folder form. */
+.first-run-starting,
+.app-stopped {
+  padding: 20px 22px;
+}
+.app-stopped {
+  display: grid;
+  gap: 10px;
+}
+.app-stopped h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.about-card {
+  display: grid;
+  gap: 18px;
+}
+.about-folder {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+}
+.about-folder h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.about-folder label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--text-soft);
+}
+.about-folder input {
+  padding: 8px 10px;
+  border: 1px solid var(--surface-raised);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+}
+/* Quit sits in the menu like a link, though it's a button. */
+.nav-link.nav-quit {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 #setup-fields:not([hidden]) {
   display: grid;
   gap: 12px;
@@ -3487,6 +3579,43 @@ a.home-stat:hover {
 }
 /* ---------- inventory ---------- */
 
+/* Each kind of ID has a colour, wherever it's written and in the menu: tentacles, suppliers,
+   products (as projects), materials, recipes and transactions. */
+.ink-tentacle {
+  --ink: var(--tentacle);
+}
+.ink-supplier {
+  --ink: var(--pending);
+}
+.ink-project {
+  --ink: var(--project);
+}
+.ink-material {
+  --ink: var(--caution);
+}
+.ink-recipe {
+  --ink: var(--alert);
+}
+.ink-transaction {
+  --ink: var(--accent);
+}
+.inventory-id.ink,
+.inventory-ref-id.ink {
+  color: var(--ink);
+}
+a.inventory-ref-id,
+a.inventory-tentacle {
+  text-decoration: none;
+}
+a.inventory-ref-id:hover,
+a.inventory-tentacle:hover {
+  text-decoration: underline;
+}
+/* The row a link from another Inventory page points at. */
+.label-table tr.is-target td {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
 .inventory-note {
   margin: 0 0 12px;
   font-size: 0.85rem;
@@ -3504,6 +3633,19 @@ a.home-stat:hover {
 .inventory-figure.is-incomplete {
   color: var(--caution);
 }
+.label-table .inventory-figure.is-loss {
+  color: var(--alert);
+}
+/* Stock warnings (rules.js stockWarning), on Stock, Available to produce and On order: none in
+   stock but some could be made, or none at all and none coming. */
+.label-table .inventory-figure.is-low,
+.inventory-stock.is-low {
+  color: var(--caution);
+}
+.label-table .inventory-figure.is-none,
+.inventory-stock.is-none {
+  color: var(--alert);
+}
 .inventory-id {
   white-space: nowrap;
 }
@@ -3515,8 +3657,42 @@ a.home-stat:hover {
 .label-table tr.is-group-line td {
   border-top-color: transparent;
 }
-.inventory-ref {
+/* A transaction with several lines: one total row that opens to show its lines, which are
+   shaded and set back so the total reads as their heading. */
+.label-table tr.inventory-total-row {
+  cursor: pointer;
+}
+.label-table tr.inventory-total-row:hover td {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.label-table tr.inventory-total-row.is-expanded td {
+  font-weight: 600;
+}
+/* The arrow sits in the gap before the ID, so IDs line up with single-line transactions'. */
+.inventory-total-toggle {
+  display: inline-block;
+  width: 1.1em;
+  margin-left: -1.1em;
+  color: var(--text-soft);
+}
+.inventory-total-more {
+  color: var(--text-soft);
+  font-size: 0.85em;
+  font-weight: 400;
+}
+/* How many items a recipe has, after its product. */
+.inventory-total-count {
+  margin-left: 6px;
   white-space: nowrap;
+}
+.label-table tr.inventory-total-line td {
+  background: color-mix(in srgb, var(--text) 2.5%, transparent);
+  color: var(--text-soft);
+}
+/* The name beside an ID wraps, so a long one doesn't widen the table; the ID itself has no spaces. */
+.inventory-ref {
+  display: inline-block;
+  min-width: 10ch;
 }
 .inventory-ref-name {
   color: var(--text-soft);
@@ -3528,6 +3704,16 @@ a.home-stat:hover {
 }
 .inventory-money.is-out {
   color: var(--alert);
+}
+/* Money in on a transaction, so it reads as clearly as money out. */
+.inventory-money.is-in {
+  color: var(--complete);
+}
+/* A profit's share of the sale price, quieter than the profit itself. */
+.inventory-margin {
+  margin-left: 2px;
+  font-size: 0.8em;
+  opacity: 0.7;
 }
 .inventory-money.is-health {
   color: var(--complete);
@@ -3543,6 +3729,16 @@ a.home-stat:hover {
 }
 .inventory-status.is-pending {
   color: var(--pending);
+}
+.inventory-status.is-estimated {
+  color: var(--pending);
+}
+/* A repeating payment's estimated next line: faded, all but its plus button. */
+.label-table tr.inventory-estimate td:not(.label-actions) {
+  opacity: 0.5;
+}
+.label-table tr.inventory-estimate .inventory-status.is-estimated {
+  font-style: italic;
 }
 .inventory-status.is-approved {
   color: var(--text-soft);
@@ -3587,29 +3783,160 @@ a.home-stat:hover {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-/* Tentacles are indented by level, in their level's colour, as in the menu. */
+/* A heading that sorts is a button that looks like the heading, with an arrow: faint until
+   it's the sort in use, then in the accent colour. */
+.inventory-head {
+  vertical-align: top;
+}
+.inventory-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.inventory-sort:hover {
+  color: var(--text);
+}
+.inventory-sort-arrow {
+  font-size: 0.9rem;
+  letter-spacing: 0;
+  opacity: 0.45;
+}
+.inventory-sort.is-active {
+  color: var(--text);
+}
+.inventory-sort.is-active .inventory-sort-arrow {
+  color: var(--accent);
+  opacity: 1;
+}
+.inventory-search {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 110px;
+  height: 28px;
+  margin-top: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--surface-raised);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font: inherit;
+  font-size: 0.82rem;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text);
+}
+.inventory-search:hover,
+.inventory-search:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+/* The Transactions toggles: on is outlined, off is faded and struck through, like the chart legend. */
+.inventory-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0 0 12px;
+}
+.inventory-toggle-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.inventory-toggle {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--text);
+  cursor: pointer;
+}
+.inventory-toggle:hover {
+  border-color: var(--accent);
+}
+.inventory-toggle.is-off {
+  border-color: var(--surface-raised);
+  background: none;
+  color: var(--text-soft);
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+.inventory-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 0.85rem;
+}
+.inventory-range {
+  margin-right: auto;
+  color: var(--text-soft);
+}
+.inventory-pager-button {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--surface-raised);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.inventory-pager-button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.inventory-pager-button.is-current {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  cursor: default;
+}
+.inventory-pager-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.inventory-pager-gap {
+  color: var(--text-soft);
+}
+/* Tentacles are indented by level and written in the tentacle colour (a tentacle missing from
+   Tentacles.csv keeps its level colour). */
 .inventory-tentacle {
   display: inline-block;
   padding-left: calc(var(--level-depth, 0) * 18px);
-  color: var(--level);
+  color: var(--ink, var(--level));
   font-weight: 560;
 }
 /* Financial health over time, under the Money totals: the overall line solid and a little
-   thicker, each tentacle's own a thin dotted line. */
+   thicker, and a thinner line for each tentacle. */
 .inventory-health {
   margin-top: 18px;
 }
 .inventory-health-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 18px;
+  align-items: center;
+  gap: 6px 18px;
 }
 .inventory-health-head h3 {
   margin: 0;
   font-size: 0.9rem;
   font-weight: 600;
+}
+/* The zoom chips sit beside the title, the legend to their right. */
+.inventory-health-zoom {
+  margin: 0 auto 0 0;
 }
 .inventory-health-head .chart-legend {
   margin-top: 0;
@@ -3617,9 +3944,88 @@ a.home-stat:hover {
 .inventory-health-line.is-overall {
   stroke-width: 2.5;
 }
-.inventory-health-line.is-dotted {
+/* The trend over the months shown: straight, faint and behind the other lines. */
+.inventory-health-line.is-trend {
+  stroke-width: 2;
+  opacity: 0.45;
+}
+.chart-key-line.inventory-health-key.is-trend {
+  opacity: 0.6;
+}
+/* The projection: the overall line carried on, thick and dashed, with its own dashed trend. */
+.inventory-health-line.is-projection {
+  stroke-width: 2.5;
+  stroke-dasharray: 9 6;
+  stroke-linecap: butt;
+}
+.inventory-health-line.is-projected-trend {
+  stroke-width: 2;
+  stroke-dasharray: 5 6;
+  stroke-linecap: butt;
+  opacity: 0.55;
+}
+/* A tentacle's projection: its own line style, but sparser. */
+.inventory-health-line.is-projected {
+  stroke-linecap: round;
+}
+.inventory-health-line.is-level-0.is-projected {
+  stroke-dasharray: 3 9;
+}
+.inventory-health-line.is-level-1.is-projected {
+  stroke-dasharray: 6 16;
+  stroke-linecap: butt;
+}
+.inventory-health-line.is-level-2.is-projected {
+  stroke-dasharray: 0 12;
+}
+/* Projected money in and out: outlines where the real months are filled. */
+.inventory-health-bar.is-projected {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 1.5;
+  opacity: 0.8;
+}
+.chart-key-line.inventory-health-key.is-projection {
+  height: 0;
+  border-top: 3px dashed var(--series);
+  border-radius: 0;
+  background: none;
+}
+.inventory-health-tip-note {
+  margin-top: 4px;
+  color: var(--text-soft);
+}
+/* A tentacle's line by its level: top level thin and solid, the next dashed, the next dotted.
+   Deeper tentacles are added into their third-level ancestor's line. */
+.inventory-health-line.is-level-0 {
+  stroke-width: 1.5;
+}
+.inventory-health-line.is-level-1 {
+  stroke-width: 1.5;
+  stroke-dasharray: 6 5;
+  stroke-linecap: butt;
+}
+.inventory-health-line.is-level-2 {
   stroke-width: 2;
   stroke-dasharray: 0 5;
+}
+/* A line's legend entry is a button that turns it on or off; an off line's entry is faded and struck through. */
+.inventory-health-toggle {
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.inventory-health-toggle:hover {
+  color: var(--text);
+}
+.inventory-health-toggle.is-off {
+  opacity: 0.45;
+  text-decoration: line-through;
 }
 /* Each month's money in and out, faded so the lines in front stay easy to read. */
 .inventory-health-bar,
@@ -3634,11 +4040,17 @@ a.home-stat:hover {
 .chart-key-line.inventory-health-key.is-overall {
   height: 3px;
 }
-.chart-key-line.inventory-health-key.is-dotted {
+.chart-key-line.inventory-health-key.is-level-0 {
+  height: 1.5px;
+}
+.chart-key-line.inventory-health-key:is(.is-level-1, .is-level-2) {
   height: 0;
-  border-top: 2px dotted var(--series);
+  border-top: 2px dashed var(--series);
   border-radius: 0;
   background: none;
+}
+.chart-key-line.inventory-health-key.is-level-2 {
+  border-top-style: dotted;
 }
 
 .row-remove {

@@ -1,0 +1,5 @@
+Type,Item,Checked
+rule,[[REVIEW_ALL|TopTentacles]],false
+rule,[[REVIEW_ALL|Tentacles]],false
+rule,[[REVIEW_ALL|Active]],false
+text,Send any invoices due,false

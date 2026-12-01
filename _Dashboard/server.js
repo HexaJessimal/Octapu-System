@@ -8,14 +8,14 @@ const path = require('path');
 const { PRIORITIES, parseComponents, RECUR_VALUE, PROJECT_TYPES } = require('./todos');
 const { renameDir, waitingRenames } = require('./lib/renames');
 const {
-  requestContext, USER_COOKIE, DASHBOARD_DIR, PUBLIC_DIR, ROOT_DIR, HELP_FILE, IMAGES_DIR,
+  requestContext, USER_COOKIE, DASHBOARD_DIR, PUBLIC_DIR, ROOT_DIR, HELP_FILE, SHARED_IMAGES_DIR,
   ENTITY_COOKIE, dataPaths, disk, at, readEntities, entityRootOf, readCookie, selectedEntity,
   isInside, readIfExists, ENTITIES_FILE, OLD_ENTITIES_FILE,
 } = require('./lib/context');
 const {
   field, isArchived, readProjectDirs, listProjects, projectName, dependencyKey, readStatuses,
   readTentacles, readLeaders, SWITCH_OPTIONS, CHOICE_OPTIONS, readOptionsWithSwitches,
-  readArchiveMode, readSwitch, readShowArchived, readDateFormat, enqueueWrite, collectCatalogs,
+  readArchiveMode, readSwitch, readShowArchived, readFeatures, readDateFormat, enqueueWrite, collectCatalogs,
   readCatalog, NETWORKING,
 } = require('./lib/store');
 const { collectTodos, changeStatus, checkBox } = require('./lib/tasks');
@@ -36,6 +36,7 @@ const {
   incompatibleInventory, fixCompatibility,
 } = require('./lib/compatibility');
 const { readInventory, inventoryOverview, saveInventoryRow } = require('./lib/inventory');
+const { isApp, quitApp, changeDataFolder } = require('./lib/app');
 const { TABLES: INVENTORY_TABLES } = require('./inventory');
 const { collectTimeline, tentacleTimeline, timelineGroups, timelineEvents, timelineReleases } = require('./lib/timeline');
 const {
@@ -52,7 +53,8 @@ const {
   submitWeeklyFocus,
 } = require('./lib/nav');
 
-const VERSION = '0.8.6';
+const VERSION = '0.9.5';
+const APP_NAME = 'Octapu System';
 const HOST = process.env.PMS_HOST || '127.0.0.1';
 const PORT = Number(process.env.PMS_PORT) || 4173;
 
@@ -68,6 +70,7 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.gif': 'image/gif',
@@ -228,7 +231,7 @@ const isInventoryRow = (body) =>
   typeof body.table === 'string' &&
   Object.hasOwn(INVENTORY_TABLES, body.table) &&
   ((body.action === 'add' && isTextMap(body.values)) ||
-    (['line', 'update', 'delete'].includes(body.action) &&
+    (['line', 'update', 'delete', 'delete-group'].includes(body.action) &&
       Number.isInteger(body.index) &&
       body.index >= 0 &&
       typeof body.id === 'string' &&
@@ -281,6 +284,7 @@ const isEventField = (body) =>
 const isCompatibilityFix = ({ type, key, file, main, leader }) =>
   ['projects', 'tentacles', 'events', 'core', 'inventory'].includes(type) && typeof key === 'string' && [file, main, leader].every((v) => v === undefined || typeof v === 'string');
 const isHelpRead = ({ read }) => typeof read === 'boolean';
+const isDataFolder = ({ folder }) => typeof folder === 'string';
 const isFocusSubmit = ({ items }) =>
   Array.isArray(items) && items.every((i) => i && typeof i.folder === 'string' && typeof i.text === 'string' && isDepth(i.depth));
 const isNamedInFile = (body) => inFile(body) && typeof body.name === 'string';
@@ -322,15 +326,34 @@ async function serveStatic(req, res, urlPath) {
     if (needed !== (rel === '/setup.html')) return redirect(needed ? '/setup.html' : '/');
     if (!needed && rel !== '/login.html' && (await readSwitch('MULTIUSER')) && !(await loggedInUser(req))) return redirect('/login.html');
     if (rel === '/login.html' && !(await readSwitch('MULTIUSER'))) return redirect('/');
+    // A part of the dashboard switched off in Options sends its pages to the Dashboard.
+    const feature = pageFeature(rel, new URL(req.url, 'http://localhost').searchParams);
+    if (feature && !(await readFeatures())[feature]) return redirect('/');
   }
   return sendFileFrom(res, PUBLIC_DIR, rel);
 }
 
-// An image for an [[IMAGE#...]] link. Only pictures inside _Images/ can be fetched.
-function serveImage(res, urlPath) {
-  const rel = decodeURIComponent(urlPath.slice('/images'.length));
+// The switch (readFeatures) a page belongs to, or null for pages always shown.
+const FEATURE_PAGES = {
+  '/catalogs.html': 'catalogs',
+  '/catalog.html': 'catalogs',
+  '/inventory.html': 'financeInventory',
+  '/inventory-overview.html': 'financeInventory',
+  '/weekly-review.html': 'timeManagement',
+  '/weekly-plan.html': 'timeManagement',
+};
+function pageFeature(rel, query) {
+  if (rel === '/networking.html') return query.get('page') === 'events' ? 'events' : 'contacts';
+  return FEATURE_PAGES[rel] || null;
+}
+
+// A picture under `prefix` (/images/ for the entity's own _Images, which [[IMAGE#...]] links
+// use; /shared-images/ for the main folder's, which only the Help Guide and the logo use). Only
+// pictures inside that folder can be fetched.
+function serveImage(res, urlPath, prefix, dir) {
+  const rel = decodeURIComponent(urlPath.slice(prefix.length - 1));
   if (!IMAGE_TYPES.has(path.extname(rel).toLowerCase())) return send(res, 404, 'Not found');
-  return sendFileFrom(res, IMAGES_DIR, rel);
+  return sendFileFrom(res, dir, rel);
 }
 
 async function sendFileFrom(res, root, rel) {
@@ -383,6 +406,11 @@ async function route(req, res) {
     if (url.pathname === '/api/archive-remove' && req.method === 'POST') return handleEdit(req, res, isNamedEntryRow, removeArchiveEntry);
     if (url.pathname === '/api/incubator-promote' && req.method === 'POST') return handleEdit(req, res, isPromotion, promoteIdea);
     if (url.pathname === '/api/help-read' && req.method === 'POST') return handleEdit(req, res, isHelpRead, setHelpRead);
+    // The installed app (launcher.js) only: stop it, or move it to another data folder.
+    if (url.pathname === '/api/quit' && req.method === 'POST') return handleEdit(req, res, () => true, quitApp);
+    if (url.pathname === '/api/data-folder' && req.method === 'POST') return handleEdit(req, res, isDataFolder, changeDataFolder);
+    // Which app this is, so the launcher can find one already running, and the About page.
+    if (url.pathname === '/api/version') return sendJson(res, 200, { app: APP_NAME, version: VERSION, data: ROOT_DIR, installed: isApp() });
     if (url.pathname === '/api/weekly-focus' && req.method === 'POST') return handleEdit(req, res, isFocusSubmit, submitWeeklyFocus);
     if (url.pathname === '/api/weekly-review' && req.method === 'POST') return handleEdit(req, res, isReviewSubmit, submitWeeklyReview);
     if (url.pathname === '/api/dependency' && req.method === 'POST') return handleEdit(req, res, isDependencyEdit, saveDependency);
@@ -461,7 +489,15 @@ async function route(req, res) {
       // A tentacle page's Timeline has only its own projects, and no event or release lines.
       const tentacle = url.searchParams.get('tentacle');
       if (tentacle) return sendJson(res, 200, { rows: await tentacleTimeline(tentacle), events: [], releases: [], dateFormat: await readDateFormat() });
-      return sendJson(res, 200, { rows: await collectTimeline(), groups: await timelineGroups(), events: await timelineEvents(), releases: await timelineReleases(), dateFormat: await readDateFormat() });
+      // Events and releases only while their parts of the dashboard are shown.
+      const features = await readFeatures();
+      return sendJson(res, 200, {
+        rows: await collectTimeline(),
+        groups: await timelineGroups(),
+        events: features.events ? await timelineEvents() : [],
+        releases: features.catalogs ? await timelineReleases() : [],
+        dateFormat: await readDateFormat(),
+      });
     }
     if (url.pathname === '/api/history') {
       const file = { review: at().REVIEW_FILE, focus: at().FOCUS_FILE }[url.searchParams.get('page')];
@@ -485,6 +521,10 @@ async function route(req, res) {
         // The dropdown at the top of the menu, and which entity this browser has chosen.
         PMS_ENTITIES: (await readEntities()).filter((e) => e.dir),
         PMS_ENTITY: requestContext.getStore().entity.dir,
+        // Started as the installed app, which has Quit and a data folder that can be changed.
+        PMS_APP: isApp(),
+        // Which parts of the dashboard this entity shows (the Options page's switches).
+        PMS_FEATURES: await readFeatures(),
       };
       // JSON can hold "</script>"-like text in a name, so "<" is escaped as well.
       const script = Object.entries(flags).map(([key, value]) => `window.${key} = ${JSON.stringify(value).replace(/</g, '\\u003c')};\n`).join('');
@@ -555,12 +595,10 @@ async function route(req, res) {
       if (!project) return sendJson(res, 404, { error: 'Project not found' });
       return sendJson(res, 200, project);
     }
-    if (url.pathname.startsWith('/images/')) return serveImage(res, url.pathname);
-    // The browser asks every page's site for this, so the menu's logo is the tab icon too.
-    if (url.pathname === '/favicon.ico') {
-      const logo = await findLogo();
-      return logo ? serveImage(res, '/images/' + encodeURIComponent(logo)) : send(res, 404, 'Not found');
-    }
+    if (url.pathname.startsWith('/images/')) return serveImage(res, url.pathname, '/images/', at().IMAGES_DIR);
+    if (url.pathname.startsWith('/shared-images/')) return serveImage(res, url.pathname, '/shared-images/', SHARED_IMAGES_DIR);
+    // The tab and taskbar icon is public/favicon.ico, the colour logo (dev/make-icons.js), as the
+    // menu's white logo disappears on light taskbars.
     return serveStatic(req, res, url.pathname);
   } catch (err) {
     console.error(err);
@@ -572,7 +610,7 @@ async function route(req, res) {
 // already there is left alone.
 function requiredDirs(root) {
   const p = dataPaths(root);
-  return [p.NETWORKING_DIR, p.OPTIONS_DIR, p.TENTACLE_DIR, path.join(root, 'Projects'), p.TIME_MANAGEMENT_DIR, p.CATALOGS_DIR, p.INVENTORY_DIR];
+  return [p.NETWORKING_DIR, p.OPTIONS_DIR, p.TENTACLE_DIR, path.join(root, 'Projects'), p.TIME_MANAGEMENT_DIR, p.CATALOGS_DIR, p.INVENTORY_DIR, p.IMAGES_DIR];
 }
 function starterFiles(root) {
   const p = dataPaths(root);
@@ -631,17 +669,26 @@ async function prepareEntity(root) {
 async function createMissingFolders() {
   await warnOldEntitiesFile();
   for (const entity of await readEntities()) await prepareEntity(entityRootOf(entity));
-  await disk.mkdir(IMAGES_DIR, { recursive: true });
+  await disk.mkdir(SHARED_IMAGES_DIR, { recursive: true });
   await copyIfMissing(path.join(DEFAULTS_DIR, '_Help_Guide.md'), HELP_FILE);
-  await copyFolderIfMissing(path.join(DEFAULTS_DIR, 'Screenshots'), path.join(IMAGES_DIR, 'Screenshots'));
-  if (!(await findLogo())) await copyIfMissing(path.join(DEFAULTS_DIR, 'Logo.png'), path.join(IMAGES_DIR, 'Logo.png'));
+  await copyFolderIfMissing(path.join(DEFAULTS_DIR, 'Screenshots'), path.join(SHARED_IMAGES_DIR, 'Screenshots'));
+  if (!(await findLogo())) await copyIfMissing(path.join(DEFAULTS_DIR, 'Logo.png'), path.join(SHARED_IMAGES_DIR, 'Logo.png'));
 }
 
-createMissingFolders()
-  .catch((err) => console.error('Could not create the starting folders:', err.message))
-  .finally(() => {
-    server.listen(PORT, HOST, () => {
-      console.log(`Octapu System ${VERSION} running at http://${HOST}:${PORT}`);
-      readEntities().then((entities) => console.log('Entities: ' + entities.map((e) => `${e.name} (${e.dir || 'main folder'})`).join(', ')));
+// Settles once the server is listening (with its address), or fails if it can't, so
+// launcher.js knows when to open the window.
+const ready = new Promise((resolve, reject) => {
+  server.once('error', reject);
+  createMissingFolders()
+    .catch((err) => console.error('Could not create the starting folders:', err.message))
+    .finally(() => {
+      server.listen(PORT, HOST, () => {
+        console.log(`${APP_NAME} ${VERSION} running at http://${HOST}:${PORT}`);
+        console.log('Data folder: ' + ROOT_DIR);
+        readEntities().then((entities) => console.log('Entities: ' + entities.map((e) => `${e.name} (${e.dir || 'main folder'})`).join(', ')));
+        resolve({ host: HOST, port: PORT });
+      });
     });
-  });
+});
+
+module.exports = { ready, APP_NAME, VERSION };

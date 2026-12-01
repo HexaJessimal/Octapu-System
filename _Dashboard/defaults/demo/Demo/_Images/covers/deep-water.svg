@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">
+<rect width="300" height="300" fill="#04121f"/>
+<circle cx="150" cy="150" r="120" fill="#00e5ff" opacity="0.25"/>
+<path d="M70 170 C 52 210, 88 240, 61 270" stroke="#7c4dff" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M92 170 C 110 210, 74 240, 101 270" stroke="#7c4dff" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M114 170 C 96 210, 132 240, 105 270" stroke="#7c4dff" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M136 170 C 154 210, 118 240, 145 270" stroke="#7c4dff" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M158 170 C 140 210, 176 240, 149 270" stroke="#7c4dff" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M180 170 C 198 210, 162 240, 189 270" stroke="#7c4dff" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M202 170 C 184 210, 220 240, 193 270" stroke="#7c4dff" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M224 170 C 242 210, 206 240, 233 270" stroke="#7c4dff" stroke-width="10" fill="none" stroke-linecap="round"/>
+<ellipse cx="150" cy="120" rx="80" ry="70" fill="#7c4dff"/>
+<circle cx="125" cy="120" r="12" fill="#04121f"/><circle cx="175" cy="120" r="12" fill="#04121f"/>
+<circle cx="128" cy="123" r="5" fill="#00e5ff"/><circle cx="178" cy="123" r="5" fill="#00e5ff"/>
+<text x="150" y="40" font-family="Georgia, serif" font-size="26" text-anchor="middle" fill="#00e5ff">DEEP WATER</text>
+<text x="150" y="292" font-family="Georgia, serif" font-size="14" text-anchor="middle" fill="#00e5ff">The Tidepools</text>
+</svg>

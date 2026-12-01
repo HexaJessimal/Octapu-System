@@ -9,6 +9,9 @@
   if (!contentEl) return;
   const tentacle = contentEl.dataset.tentacle || '';
   const LINE_KINDS = ['deadlines', 'bookings', 'releases'];
+  // Events and releases are left off while EVENTS or CATALOGS is switched off in Options.
+  const features = Object.assign({ events: true, catalogs: true }, window.PMS_FEATURES);
+  const SWITCHED_OFF = [].concat(features.events ? [] : ['deadlines', 'bookings'], features.catalogs ? [] : ['releases']);
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   // The same states and colours as the milestone progress bar.
   const STATE_COLOURS = { done: 'var(--complete)', partial: 'var(--caution)', todo: 'var(--pending)', none: 'var(--alert)' };
@@ -103,6 +106,19 @@
             order,
             href,
             detail: info.title + ': ' + window.PMS.displayDates(bar.raw) + ' (' + summaryOf(bar) + ')' + dependsOn,
+            // Its card, and for a project that isn't archived what its edit form needs.
+            card: addCard(
+              component('gantt-card-bar', {
+                title: info.title,
+                dates: window.PMS.displayDates(bar.raw),
+                summary: summaryOf(bar),
+                depends: dependsOn.replace(/^ · /, ''),
+                editable: !archived,
+                href,
+                link: archive ? 'Open in the Archive Index' : 'Open project',
+              }),
+              archived ? null : { folder: row.folder, file: row.file, index: bar.index, entry: bar.entry, milestones: milestones.map((m) => ({ title: m.title })) }
+            ),
             isLast: bar === lastBar,
             start: bar.start,
             end: bar.end,
@@ -256,7 +272,7 @@
     { kind: 'deadlines', label: 'Deadlines' },
     { kind: 'bookings', label: 'Bookings' },
     { kind: 'releases', label: 'Releases' },
-  ].filter(({ kind }) => (kind !== 'archive' || window.PMS_SHOW_ARCHIVED) && !(tentacle && LINE_KINDS.includes(kind)));
+  ].filter(({ kind }) => (kind !== 'archive' || window.PMS_SHOW_ARCHIVED) && !(tentacle && LINE_KINDS.includes(kind)) && !SWITCHED_OFF.includes(kind));
   const HIDDEN_KEY = 'pms.timeline.hidden';
   function readHidden() {
     try {
@@ -495,31 +511,52 @@
   // and grey until then.
   function eventMarks(events, start) {
     const show = window.PMS.displayDate;
+    // Each line's card links to the event on the Events page.
+    const eventCard = (e, kind, label, dates) =>
+      addCard(component('gantt-card-event', { title: e.title, kind, label, dates, href: 'networking.html?page=events#' + encodeURIComponent(e.title) }));
     return events
       .flatMap((e) => {
         const marks = [];
         const kind = e.booked ? 'event' : 'unbooked';
-        const note = e.booked ? '' : ' (not booked)';
-        if (e.deadline && !hidden.has('deadlines')) marks.push(component('gantt-mark', { kind: 'deadline', at: monthPosition(e.deadline, start).toFixed(4), title: e.title + ': application deadline ' + show(e.deadline) }));
+        const label = e.booked ? 'Booked event' : 'Event, not booked';
+        if (e.deadline && !hidden.has('deadlines')) marks.push(component('gantt-mark', { kind: 'deadline', at: monthPosition(e.deadline, start).toFixed(4), card: eventCard(e, 'deadline', 'Application deadline', show(e.deadline)) }));
         if (hidden.has('bookings')) return marks;
         if (e.start && e.end !== e.start) {
-          marks.push(component('gantt-span', { kind, from: monthPosition(e.start, start).toFixed(4), to: monthPosition(e.end, start, true).toFixed(4), title: e.title + ': ' + show(e.start) + ' – ' + show(e.end) + note }));
+          marks.push(component('gantt-span', { kind, from: monthPosition(e.start, start).toFixed(4), to: monthPosition(e.end, start, true).toFixed(4), card: eventCard(e, kind, label, show(e.start) + ' – ' + show(e.end)) }));
         } else if (e.start) {
-          marks.push(component('gantt-mark', { kind, at: monthPosition(e.start, start).toFixed(4), title: e.title + ': ' + show(e.start) + note }));
+          marks.push(component('gantt-mark', { kind, at: monthPosition(e.start, start).toFixed(4), card: eventCard(e, kind, label, show(e.start)) }));
         }
         return marks;
       })
       .join('');
   }
 
-  // A white line on each catalog release's day, with its cover on hover.
+  // A white line on each catalog release's day, whose card shows its cover and links to its record.
   function releaseMarks(releases, start) {
     return releases
-      .map((r) => component('gantt-release', { at: monthPosition(r.date, start).toFixed(4), title: r.title, date: window.PMS.displayDate(r.date), image: r.image }))
+      .map((r) =>
+        component('gantt-release', {
+          at: monthPosition(r.date, start).toFixed(4),
+          card: addCard(
+            component('gantt-card-release', {
+              title: r.title,
+              date: window.PMS.displayDate(r.date),
+              catalog: r.catalog,
+              image: r.image,
+              href: 'catalog.html?file=' + encodeURIComponent(r.file) + '&id=' + encodeURIComponent(r.id),
+            })
+          ),
+        })
+      )
       .join('');
   }
 
   let lastData = null;
+
+  // Each hover card's markup, by its element's data-card, and for a timeframe what its edit
+  // form needs. Rebuilt with every render.
+  let cards = [];
+  const addCard = (html, edit = null) => cards.push({ html, edit }) - 1;
 
   // The project rows, each group's after its heading when grouped, in its tentacle's level
   // colour. Rows are numbered across the groups, as `data-row` indexes `drawnRows`.
@@ -538,12 +575,13 @@
 
   function render(data) {
     lastData = data;
+    cards = [];
     const shownRows = data.rows.filter((row) => !hidden.has(row.kind));
     const byDate = shownRows
       .filter((row) => row.ranges.length)
       .map((row) =>
         Object.assign({}, row, {
-          bars: row.ranges.map((r) => Object.assign({ raw: r.dates || r.raw, milestones: r.milestones, first: r.first, last: r.last }, barDays(r.dates || r.raw))),
+          bars: row.ranges.map((r) => Object.assign({ raw: r.dates || r.raw, entry: r.raw, index: r.index, milestones: r.milestones, first: r.first, last: r.last }, barDays(r.dates || r.raw))),
         })
       )
       .map((row) => Object.assign(row, { earliest: Math.min(...row.bars.map((b) => b.first)) }))
@@ -588,10 +626,14 @@
       ...(tentacle
         ? []
         : [
-            component('legend-line', { kind: 'deadline', label: 'Application deadline' }),
-            component('legend-line', { kind: 'event', label: 'Booked event' }),
-            component('legend-line', { kind: 'unbooked', label: 'Event not booked' }),
-            component('legend-line', { kind: 'release', label: 'Release' }),
+            ...(features.events
+              ? [
+                  component('legend-line', { kind: 'deadline', label: 'Application deadline' }),
+                  component('legend-line', { kind: 'event', label: 'Booked event' }),
+                  component('legend-line', { kind: 'unbooked', label: 'Event not booked' }),
+                ]
+              : []),
+            features.catalogs ? component('legend-line', { kind: 'release', label: 'Release' }) : '',
           ]),
     ];
     contentEl.innerHTML =
@@ -650,13 +692,69 @@
     render(lastData);
   });
 
-  const RELEASE_CARD_ROOM = 175; // px: the card's width (see .release-card) and a margin
-  // A release's card opens to the left of its line when there's no room on the right.
+  // ---------- hover cards, and changing a timeframe ----------
+
+  // One card at a time, beside whatever the pointer or keyboard is on. It stays while the
+  // pointer moves onto it, so its link can be followed, and goes a moment after it leaves.
+  let cardEl = null;
+  let hiding = 0;
+  const cardTarget = (el) => (el && el.closest ? el.closest('[data-card]') : null);
+
+  function showCard(target, x, y) {
+    const card = cards[Number(target.dataset.card)];
+    if (!card) return;
+    clearTimeout(hiding);
+    if (!cardEl) {
+      cardEl = window.PMS.element('gantt-card');
+      document.body.appendChild(cardEl);
+      cardEl.addEventListener('mouseenter', () => clearTimeout(hiding));
+      cardEl.addEventListener('mouseleave', hideCard);
+    }
+    cardEl.innerHTML = card.html;
+    cardEl.hidden = false;
+    // Below and to the right of the pointer (or of the bar, for the keyboard), kept on screen.
+    const edge = 8;
+    const box = cardEl.getBoundingClientRect();
+    const left = x + 14 + box.width + edge > window.innerWidth ? x - 14 - box.width : x + 14;
+    const top = y + 14 + box.height + edge > window.innerHeight ? y - 14 - box.height : y + 14;
+    cardEl.style.setProperty('--card-left', Math.max(edge, left) + 'px');
+    cardEl.style.setProperty('--card-top', Math.max(edge, top) + 'px');
+  }
+
+  function hideCard() {
+    clearTimeout(hiding);
+    hiding = setTimeout(() => {
+      if (cardEl) cardEl.hidden = true;
+    }, 250);
+  }
+
   contentEl.addEventListener('mouseover', (e) => {
-    const mark = e.target.closest('.gantt-mark.is-release');
-    const scroller = mark && scrollerEl();
-    if (!scroller) return;
-    mark.classList.toggle('is-flipped', mark.getBoundingClientRect().right + RELEASE_CARD_ROOM > scroller.getBoundingClientRect().right);
+    const target = cardTarget(e.target);
+    if (target && cardTarget(e.relatedTarget) !== target) showCard(target, e.clientX, e.clientY);
+  });
+  contentEl.addEventListener('mouseout', (e) => {
+    const target = cardTarget(e.target);
+    if (target && cardTarget(e.relatedTarget) !== target) hideCard();
+  });
+  contentEl.addEventListener('focusin', (e) => {
+    const target = cardTarget(e.target);
+    if (!target) return;
+    const r = target.getBoundingClientRect();
+    showCard(target, r.left, r.bottom);
+  });
+  contentEl.addEventListener('focusout', (e) => {
+    if (cardTarget(e.target)) hideCard();
+  });
+
+  // A click on a project's timeframe opens its edit form, as the pencil beside it on the
+  // project page does; an archived project's still goes to it.
+  contentEl.addEventListener('click', (e) => {
+    const bar = e.target.closest('.gantt-bar[data-card]');
+    const card = bar && cards[Number(bar.dataset.card)];
+    if (!card || !card.edit) return;
+    e.preventDefault();
+    if (cardEl) cardEl.hidden = true;
+    status.editTimeframe(bar, card.edit);
   });
 
   function load() {

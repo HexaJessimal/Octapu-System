@@ -876,13 +876,14 @@ function parseTimeframes(value, format) {
   const monthIndex = (d) => d.year * 12 + d.month - 1; // continuous, so ranges can cross years
   const ranges = [];
   const invalid = [];
-  for (const raw of timeframeEntries(value)) {
+  // Each range keeps its place among the entries, which is how an edit names it.
+  for (const [index, raw] of timeframeEntries(value).entries()) {
     const { dates, milestones } = splitTimeframe(raw);
     const pair = dates.split(/\s+to\s+/i);
     const start = pair.length === 2 ? parseDate(pair[0], format) : null;
     const end = pair.length === 2 ? parseDate(pair[1], format) : null;
     if (start === null || end === null || end < start) invalid.push(raw);
-    else ranges.push({ raw, dates, milestones, start: toMonth(start), end: toMonth(end), first: monthIndex(toMonth(start)), last: monthIndex(toMonth(end)) });
+    else ranges.push({ index, raw, dates, milestones, start: toMonth(start), end: toMonth(end), first: monthIndex(toMonth(start)), last: monthIndex(toMonth(end)) });
   }
   return { ranges, invalid };
 }

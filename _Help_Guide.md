@@ -1,10 +1,14 @@
 # How to use this dashboard
 
-This guide walks through the dashboard from installing it to everyday use. It follows one example from start to finish: a record label called Record Label Studios, run by someone called Hexajessimal. Use your own names as you go.
+This guide walks through the dashboard from installing it to everyday use. It follows one example from start to finish: a small record label called Inkwell Records, run from a lighthouse by an octopus called Quacken. Use your own names as you go. Inkwell Records comes with the dashboard as an example, along with Eight Arms Studio, Quacken's freelance design work, and the installed app's Demo is a copy of Inkwell Records, so you can look around before adding your own.
 
 Everything you see in the dashboard is stored in plain markdown and CSV files in this folder, so you can also open and edit them in any text editor.
 
 ## Install Node and run the server
+
+If you have the installed app, start **Octapu System** from the Start menu (Windows) or your applications menu (Ubuntu or Mint) instead: there's nothing else to install. The first time, it asks which folder to keep your data in. Choose a new folder to start fresh, with your own organisation and a Demo one to look around, or a folder you already use with Octapu to carry on with it just as it is. It opens in its own window, which you can pin to the taskbar like any other app. **Quit Octapu**, at the bottom of the menu, stops it, and **About** shows the version, where your data is, and can switch to another folder.
+
+To run it with Node instead:
 
 1. Install **Node.js** version 18 or newer from https://nodejs.org. The LTS version is fine.
 2. Open a terminal and go to the folder that holds this dashboard.
@@ -39,13 +43,13 @@ Select **Get started**. The dashboard creates the settings files it needs in the
 [[IMAGE#Screenshots/04-Homepage.png]]
 
 - **The tiles** along the top show your **Scheduled Projects** (those in a timeframe today), your open and inactive projects, how soon the next Review and Plan are due, and how many tasks are overdue.
-- **Timeline** charts your projects by month, with your events and application deadlines as lines.
+- **Timeline** charts your projects by month, with your events, application deadlines and releases as lines.
 - **Current plan and Priorities this month**, then **Due in the next 7 days and Overdue tasks**, sit below it. The plan names each tentacle and project in their own colours. When it's time for a new plan, an outlined note at the top links to the Plan page, with your last plan still shown below it.
 - **The left menu** takes you everywhere else. Review and Plan get a coloured outline when they're due.
 - **The Todos list** on the right stays on every page.
 - **Both sidebars** can be made wider or narrower by dragging their inner edge, and double-clicking the edge puts it back. The round arrow button on each edge folds that sidebar away to a thin strip, and selecting it again brings it back. A folded menu keeps the logo at the bottom. A folded Todos list keeps its count and a small icon for each todo, in the same order and highlight colours; select one to go to it. Each browser remembers how you left them. A name too long for the menu ends in **…**; point at it to see it in full.
 
-Most of this is empty until you've added some work.
+Most of this is empty until you've added some work. The Review and Plan tiles and the Current plan box only show while Time Management is switched on, as described in [Hide parts of the dashboard you don't use](#hide-parts-of-the-dashboard-you-dont-use).
 
 ## View your tentacle page
 
@@ -91,7 +95,7 @@ The grey menu at the end of the task's row has **Schedule** and **Deadline** opt
 
 ## View your tentacle-wide todo list
 
-The **Todos** list on the right shows every task with a status, in every tentacle and non-archived project. So do the tasks of your contacts on **Contacts** and your events on **Events**. A task with no status stays in its own list and doesn't appear here. Selecting a task's name opens its page at that task, outlined, opening its milestone if it was closed.
+The **Todos** list on the right shows every task with a status, in every tentacle and non-archived project. So do the tasks of your contacts on **Contacts** and your events on **Events**, while those pages are switched on. A task with no status stays in its own list and doesn't appear here. Selecting a task's name opens its page at that task, outlined, opening its milestone if it was closed.
 
 A status only counts on a checkbox in a milestone, in a task list such as **Tasks**, or in a contact's or event's **Tasks** field. A status written anywhere else, such as in your notes, is just text, and it's listed on Compatibility so you can move it into a list. A tick box anywhere else is an ordinary tick box: selecting it ticks or unticks it, and never gives it a status.
 
@@ -264,7 +268,7 @@ There's no screenshot of this step. The Wins box is at the bottom of the Review 
 
 Open **Plan**. The top boxes list everything that hasn't been assigned yet: tasks in your active Milestone projects, tasks and status-tagged lines in your tentacles, and tasks under a contact or event in Networking. The small arrow on any box on this page collapses it.
 
-- Beside each box's title, in small text, is the file its tasks come from, such as `Projects/+LABEL_A_New_Idea/A_Second_Project_File.md`.
+- Beside each box's title, in small text, is the file its tasks come from, such as `Projects/+TIDE_Deep_Water_LP/Deep Water LP.md`.
 - A project with a timeframe that includes today is outlined and tagged **Suggested**.
 - A task that's the last one unfinished in its milestone is outlined too.
 
@@ -305,9 +309,13 @@ Double-click an idea's name, its project dependency or its notes to change them.
 
 ## View the timeline
 
-The Timeline is on the Dashboard's Overview tab. Projects are graded through the colours of their milestones, and a project with no milestones is shown as `N/A` in the key. The tick boxes above it show or hide **Active** and **Inactive** projects, **Archive** ones while `SHOWARCHIVED` is ticked, and the **Deadlines**, **Bookings** and **Releases** lines. **Group by** puts the projects under a heading for each tentacle at the level you choose: **Parent** for your top-level tentacles, **Child** for the ones under them, or **Grandchild** for the ones under those. A project belongs to the group of its tentacle's parent, child or grandchild at that level, or to its own tentacle if that's higher up. Groups follow the order of your tentacles in the menu, with any project whose tentacle isn't known under **Other**. **None** shows the projects without groups. Archived projects are green, the complete colour. **3 months**, **6 months** and **12 months** zoom the chart in and out. Drag the small bar under the chart to make it taller or shorter, and double-click the bar to put it back. As you scroll sideways, rows with nothing within two months of the dates on screen are hidden, so the chart stays a sensible height however many years it covers. An event's application deadline is a cyan line until you've applied or it's booked. Its date is purple once it's booked, and grey until then. An event of several days has a line at each end, with a paler band between. Point at a line to see which event it is. Every record in a catalog with a **Release date** is a white line on that day. Point at it to see its cover, title and date. Where one item depends on another, it sits underneath with an arrow joining them. The arrow runs from the end of the first item to the first timeframe of the dependent one that starts on or after that end date, or, if it has none, to the latest one that starts before it. A dependency on certain milestones starts from the timeframe for those milestones, and an arrow is green, the complete colour, once what it waits for is complete. See [Make one project depend on another](#make-one-project-depend-on-another). A project with more than one timeframe has an arrow from each of its bars to the next. Select any bar to open it.
+The Timeline is on the Dashboard's Overview tab. Projects are graded through the colours of their milestones, and a project with no milestones is shown as `N/A` in the key. The tick boxes above it show or hide **Active** and **Inactive** projects, **Archive** ones while `SHOWARCHIVED` is ticked, and the **Deadlines**, **Bookings** and **Releases** lines. **Group by** puts the projects under a heading for each tentacle at the level you choose: **Parent** for your top-level tentacles, **Child** for the ones under them, or **Grandchild** for the ones under those. A project belongs to the group of its tentacle's parent, child or grandchild at that level, or to its own tentacle if that's higher up. Groups follow the order of your tentacles in the menu, with any project whose tentacle isn't known under **Other**. **None** shows the projects without groups. Archived projects are green, the complete colour. **3 months**, **6 months** and **12 months** zoom the chart in and out. Drag the small bar under the chart to make it taller or shorter, and double-click the bar to put it back. As you scroll sideways, rows with nothing within two months of the dates on screen are hidden, so the chart stays a sensible height however many years it covers. An event's application deadline is a cyan line until you've applied or it's booked. Its date is purple once it's booked, and grey until then. An event of several days has a line at each end, with a paler band between. Every record in a catalog with a **Release date** is a white line on that day. Point at any bar or line to see a card about it: a project's dates and progress, an event with a link to open it, or a release's cover, title and date with a link to it in its catalog. The Deadlines and Bookings lines go while Events is switched off, and Releases while Catalogs is. Where one item depends on another, it sits underneath with an arrow joining them. The arrow runs from the end of the first item to the first timeframe of the dependent one that starts on or after that end date, or, if it has none, to the latest one that starts before it. A dependency on certain milestones starts from the timeframe for those milestones, and an arrow is green, the complete colour, once what it waits for is complete. See [Make one project depend on another](#make-one-project-depend-on-another). A project with more than one timeframe has an arrow from each of its bars to the next. Select a bar to change that timeframe, just as with the pencil beside it on the project's page, or select the project's name to open it.
 
 [[IMAGE#Screenshots/38-TimelineView.png]]
+
+Pointing at a release shows its card:
+
+[[IMAGE#Screenshots/89-TimelineCard.png]]
 
 At **12 months** you can see a whole year at once:
 
@@ -323,23 +331,27 @@ It gets its own tab with its own tasks, notes and files.
 
 [[IMAGE#Screenshots/40-NewEntityView.png]]
 
-## Add a todo in a notes section and assign it to yourself
+## Turn a list in your notes into tasks
 
-You don't need a task list to create a todo. In any notes, start a line with a status name, exactly as it's written in capitals.
+A status only counts in a task list or a milestone. Written anywhere else, such as `QUACKEN Fix the lamp` in your notes, it's just text, and Compatibility lists it so you can move it. To turn a list of tick boxes in your notes into tasks, give them a Scratchpad block of their own, such as **Lighthouse repairs**, then select **Make task list** beside its title.
 
-[[IMAGE#Screenshots/41-TodosAnywhere.png]]
+[[IMAGE#Screenshots/41-MakeTaskList.png]]
 
-After saving, the name becomes a status control and the line appears in your Todos list.
+The block moves to the Overview as a task list, with a plus button of its own. Its tasks can now be given a status and a priority, and appear in your Todos list. **Move to Scratchpad** turns it back into an ordinary block.
 
-[[IMAGE#Screenshots/42-TodosAnywhere2.png]]
+[[IMAGE#Screenshots/42-NewTaskList.png]]
 
 ## Add a new contact
 
-Open **Contacts** in the left menu. Select the plus button beside **New contact** and enter a name. Then double-click any field on the card to fill it in.
+Open **Contacts** in the left menu. Select the plus button beside **New contact** and enter a name. Then open its card and double-click any field to fill it in.
+
+Contacts are listed by name, and each card starts folded to its name, unless it's flagged for review. Select the arrow beside a name to open or close it. A card stays as you left it until you leave the page. Type in **Search contacts by name** to narrow the list as you type, and select **A–Z** to switch to **Z–A** and back. Each browser remembers the order. A link to a contact, from an event or the Todos list, opens its card even if it's folded or the search would hide it.
 
 A contact's or event's **Tasks** work like a task list on a tentacle: select the plus button beside **Tasks** to add a task, press **Tab** to make it a subtask, drag a task by its dots to move it, and double-click a task to change its text.
 
 [[IMAGE#Screenshots/43-Contacts.png]]
+
+[[IMAGE#Screenshots/90-ContactSearch.png]]
 
 ## Add a new event
 
@@ -372,21 +384,21 @@ These work anywhere you can write notes:
 - `[[Events#Name]]` links to an event.
 - `[[Contacts#Name|the text to show]]` links with your own wording. This works for every kind of `[[ ]]` link.
 - `[[#Name]]` looks for that name on the Networking page you're on, then the other one.
-- `[[ID]]` opens that tentacle's page, for example `[[LABEL]]`.
+- `[[ID]]` opens that tentacle's page, for example `[[INK]]`.
 - `[[ID#Tasks]]` opens that tentacle's task list. Use the heading of any of its task lists.
 - `[[ID#Any other heading]]` opens that tentacle's Scratchpad at that section.
-- `[[ID Project Title]]` opens that project, for example `[[LABEL Design A New Logo]]`. It's the project's name, as used for a Project Dependency.
+- `[[ID Project Title]]` opens that project, for example `[[TIDE Deep Water LP]]`. It's the project's name, as used for a Project Dependency.
 - `[[ID Project Title#Milestone]]` opens the project's Overview at that milestone, and `[[ID Project Title#Any other heading]]` opens its Scratchpad at that section.
-- `[[IMAGE#Screenshots/01-RunServer.png]]` shows an image from the `_Images` folder.
+- `[[IMAGE#covers/shallows.svg]]` shows an image from the entity's own `_Images` folder.
 - `[the text to show](https://example.com)` links to a website, and a web address written out in full becomes a link by itself.
 
 A few details:
 
 - Capitals don't matter in a name, but a tentacle's ID has to be exact.
-- A name also finds a heading that adds something in brackets, so `Scott` finds `Scott (SWOLE)`.
+- A name also finds a heading that adds something in brackets, so `Pearl` finds `Pearl (Photos)`.
 - A link that doesn't match anything is left as plain text.
 
-**Project Dependency** is written a little differently. It's the name of a project without its status sign or underscores, such as `LABEL Design A New Logo`. Several are separated by commas, and any milestones a dependency is limited to go after its name in brackets, separated by semicolons, like a timeframe's: `MUSART First album (Mix; Release), LABEL Merch Store`.
+**Project Dependency** is written a little differently. It's the name of a project without its status sign or underscores, such as `TIDE Deep Water LP`. Several are separated by commas, and any milestones a dependency is limited to go after its name in brackets, separated by semicolons, like a timeframe's: `TIDE Deep Water LP (Mix and master; Release), SHOP Merch Restock`.
 
 ## View the options page
 
@@ -401,8 +413,27 @@ Open **Options** at the bottom of the left menu. The **General** tab holds:
 - `ARCHIVEMODE`: what the **Archive** button on a project does, as described in [Archive a finished project](#archive-a-finished-project).
 - `THEME`: the colours of every page. **DARK**, the default, is the usual purple theme on a dark page. **LITE** is the same on a pale page, **MONO** is black on white with a few colours kept for what needs attention, **CYAN** is cyan on black, and **NEON** is neon pink on black, like a retro computer terminal, with its own bright colour for each status and priority. A thin line divides each task from the next in every task list, whatever the theme. **CUSTOM** uses your own colours from the **Colours** tab, described in [Customise your dashboard colours](#customise-your-dashboard-colours).
 - `CORNERS`: **ROUND** gives boxes, buttons and labels rounded corners, and **SQUARE** makes them square. Round icons stay round.
+- `CONTACTS`, `EVENTS`, `CATALOGS`, `FINANCEINVENTORY` and `TIMEMANAGEMENT`: untick any part of the dashboard you don't use to hide it, as described in [Hide parts of the dashboard you don't use](#hide-parts-of-the-dashboard-you-dont-use).
+
+Each entity has its own options, so one can use a different theme, date format or set of pages from another.
 
 [[IMAGE#Screenshots/45-Options.png]]
+
+## Hide parts of the dashboard you don't use
+
+Five tick boxes on the **General** tab of **Options** show or hide whole parts of the dashboard. They're all ticked to begin with. Unticking one only hides things: none of your files are changed, and ticking it again brings everything back as it was.
+
+[[IMAGE#Screenshots/91-FeatureSwitches.png]]
+
+- **CONTACTS**: the Contacts page and its menu link, and the tasks of your contacts in the Todos list, the Plan and the Review.
+- **EVENTS**: the same for the Events page, plus the Deadlines and Bookings lines on the Timeline, their cards on the review agenda, and the Events page of Compatibility.
+- **CATALOGS**: the Catalogs pages and menu group, the Releases on the Timeline, and the Catalogs card on the review agenda.
+- **FINANCEINVENTORY**: the Finances & Inventory pages and menu group, and the Inventory page of Compatibility.
+- **TIMEMANAGEMENT**: the Review and Plan pages and their menu group with its counts, the Next review, Next plan and Current plan on the Dashboard, and the **Agenda** tab on this page.
+
+A hidden page can't be opened from an old link or bookmark either: it goes to the Dashboard instead. Done tasks in a hidden Contacts or Events file aren't archived by a review until it's shown again.
+
+In the examples, Eight Arms Studio has **CATALOGS** unticked, as a design studio doesn't put out releases.
 
 ## Add a new projects directory
 
@@ -436,7 +467,7 @@ The colours starting `print-` are only used when you print a generated report, d
 
 The **Agenda** tab on the Options page lists the things you want to go through at every review. Use the plus button to add one, double-click a value to change it, and the minus button to delete one.
 
-Choose a **Type** for each item. A **text** item is a reminder, such as `Contacts & events roundup`, typed into **Item**. Text items are all listed together on one card called **Additional Agenda Items**, and links like `[[LABEL]]` work in them.
+Choose a **Type** for each item. A **text** item is a reminder, such as `Check the shop orders and stock`, typed into **Item**. Text items are all listed together on one card called **Additional Agenda Items**, and links like `[[INK]]` work in them.
 
 **REVIEW** and **REVIEW_ALL** are rules, and each gets a card of its own. For these, **Item** is a dropdown of what to review. With **REVIEW** it lists:
 
@@ -447,7 +478,7 @@ Choose a **Type** for each item. A **text** item is a reminder, such as `Contact
 With **REVIEW_ALL** it lists:
 
 - **Top-level tentacles**: every top-level tentacle.
-- **Tentacles**: every tentacle below the top level, or **Tentacles of LABEL** for only those under LABEL.
+- **Tentacles**: every tentacle below the top level, or **Tentacles of INK** for only those under INK.
 - Each projects directory from your options, such as **Projects**: every project in it.
 - **Active** and **Inactive**: every active or inactive project.
 - **Scheduled**: the projects with a timeframe running today.
@@ -455,6 +486,8 @@ With **REVIEW_ALL** it lists:
 - **Bookings**: the upcoming events that are booked.
 - **Incubator**: the ideas waiting in the Incubator.
 - **Catalogs**: each catalog, with how many records it holds.
+
+The Deadlines and Bookings cards are left off the Review page while Events is switched off, and the Catalogs card while Catalogs is, though they stay on this list.
 
 Changing the Type of a rule picks the first item in its new list, which you can then change.
 
@@ -501,26 +534,28 @@ Your files are organised like this:
 
 - `entities.csv`: the list of your entities.
 - `_Dashboard`: the dashboard's own code.
-- `_Images`: pictures used in your notes and this guide, shared by all your entities.
-- `Label`, `Freelance` and so on: a folder for each entity, holding everything below.
+- `_Images`: this guide's pictures and the logo, shared by all your entities. Each entity also has its own `_Images` folder for the pictures in its notes and catalogs.
+- `Inkwell`, `EightArms` and so on: a folder for each entity, holding everything below.
 - `_Tentacles`: a folder per tentacle, named after its ID, with tentacles inside their parent, and `Reports.md`.
 - `_Options`: the settings files behind the Options page, including `Tentacles.csv`.
 - `_Networking`: `Contacts.md` and `Events.md`.
-- `_Catalogs`: a CSV file per catalog, named with its tag and name, such as `RLS_Record_Label_Studios.csv`. [Keep a catalog of your releases](#keep-a-catalog-of-your-releases) shows how to use them.
+- `_Catalogs`: a CSV file per catalog, named with its tag and name, such as `INK_Inkwell_Records.csv`. [Keep a catalog of your releases](#keep-a-catalog-of-your-releases) shows how to use them.
 - `_Inventory`: your suppliers, materials, products, recipes and transactions, from [Keep track of your inventory and money](#keep-track-of-your-inventory-and-money).
 - `Projects`, and any other directory in `PROJECTS`: a folder per project.
-- `_Time_Management`: `Review.md` and `Plan.md`.
+- `_Images`: the pictures in this entity's notes and catalogs, such as its release covers.
+- `_Time_Management`: `Review.md`, `Plan.md` and the review agenda, `AgendaItems.csv`.
 - `_Incubator.md`: your ideas, from [Keep ideas in the Incubator](#keep-ideas-in-the-incubator).
 - `_Archive.md`: the details of archived projects, from [Archive a finished project](#archive-a-finished-project).
+- `_Task_Archive.md`: the tasks each review takes out of your files, from [Document your wins for this period](#document-your-wins-for-this-period).
 
 A project's folder name holds its status, its tentacle and its title:
 
 [[IMAGE#Screenshots/52-ProjectFolder.png]]
 
 - It starts with `+` when active and `-` when inactive. The tag beside the project's title changes this for you.
-- To archive a project, rename its folder to start with the date, such as `2026-11-30_LABEL_Design_A_New_Logo`.
+- To archive a project, rename its folder to start with the date, such as `2026-11-30_TIDE_Deep_Water_LP`.
 - Next comes the tentacle's ID, then an underscore, then the title with underscores for spaces.
-- The main markdown file inside is named after the title, such as `Design A New Logo.md`. If there isn't one, the dashboard uses the first file alphabetically and Compatibility asks which file it should be.
+- The main markdown file inside is named after the title, such as `Deep Water LP.md`. If there isn't one, the dashboard uses the first file alphabetically and Compatibility asks which file it should be.
 
 A tentacle's file is `_Tentacles/ID/Name.md` in its entity's folder, using the ID and name from setup.
 
@@ -581,7 +616,7 @@ A catalog starts with the columns **Catalog #**, **Image**, **Tentacle**, **Titl
 
 [[IMAGE#Screenshots/61-CatalogTable.png]]
 
-To add records, select the plus button beside the table. A blank record opens with the next catalog number filled in, such as `RLS003`.
+To add records, select the plus button beside the table. A blank record opens with the next catalog number filled in, such as `INK005`.
 
 1. Type into the first box, and press Tab to move to the next.
 2. Press Return to save the record. Another blank record opens, so you can keep adding.
@@ -589,27 +624,43 @@ To add records, select the plus button beside the table. A blank record opens wi
 
 [[IMAGE#Screenshots/62-CatalogAdd.png]]
 
-To show a picture, put it in the `_Images` folder and write its name in double square brackets, such as `[[IMAGE#Logo.png]]` for your logo. Type dates the same way as everywhere else. Each **Release date** is shown on the Timeline, with the record's picture when you point at it.
+To show a picture, put it in the entity's own `_Images` folder and write its name in double square brackets, such as `[[IMAGE#covers/shallows.svg]]` for `_Images/covers/shallows.svg`. Type dates the same way as everywhere else. Each **Release date** is shown on the Timeline, with the record's picture and a link back to it when you point at it.
 
 Each catalog is saved as a spreadsheet file in the `_Catalogs` folder, so you can also open it in any spreadsheet program. Columns you add there appear in the dashboard too.
 
 ## Keep track of your inventory and money
 
-Under **Inventory** in the left menu are five tables, each a spreadsheet file in your entity's `_Inventory` folder:
+Under **Finances & Inventory** in the left menu, after the **Financial Overview**, are five tables, each a spreadsheet file in your entity's `_Inventory` folder:
 
-- **Suppliers:** who you buy from, with links to their shops.
-- **Materials:** what you buy to make things, and who supplies each.
-- **Products:** what you make or sell, and which tentacle each belongs to.
-- **Recipes:** what goes into each product, and how many of each.
 - **Transactions:** money and stock coming in and going out.
+- **Products:** what you make or sell, and which tentacle each belongs to.
+- **Materials:** what you buy to make things, and who supplies each.
+- **Suppliers:** who you buy from, with links to their shops.
+- **Recipes:** what goes into each product, and how many of each.
+
+They only show while Finances & Inventory is switched on in Options.
 
 They work like a catalog. Select the plus button beside a table's title to add a row: the ID and today's date are filled in, and the boxes with a list, such as a material's supplier, offer what's already in the other tables. Press Return to save it and start another, and Escape when you're done. Double-click any value to change it, and use the minus button at the end of a row to delete it. Something another table uses, such as a supplier with materials, can't be deleted until nothing uses it.
 
-On **Transactions**, money in is a positive Amount and money out a negative one, such as `-34.32` for a delivery of materials. A positive Quantity is stock coming in, and a negative one stock going out, so selling one product is `-1`. Choose **Material** or **Product** as the Type to say what the line is for, or leave it blank for money only, such as postage. Mark a line **Pending** until the money or the stock has actually arrived. A transaction can have several lines, such as a sale and its postage. They're shown together, with the ID, date and tentacle on the first line only and a line between one transaction and the next. Select the plus button at the end of a transaction's first line to add another line to it. The minus button on any line deletes just that line. Recipes work the same way, with one line for each material or product a recipe uses, and the product shown on the first line only.
+On **Transactions**, money in is a positive Amount and money out a negative one, such as `-34.32` for a delivery of materials. A positive Quantity is stock coming in, and a negative one stock going out, so selling one product is `-1`. Choose **Material** or **Product** as the Type to say what the line is for, or leave it blank for money only, such as postage. For a payment that repeats, such as rent or a subscription, choose **Monthly** or **Annual** and name it in **Notes**, such as `Studio rent`, leaving Item and Quantity empty. Mark a line **Pending** until the money or the stock has actually arrived. A transaction can have several lines, such as a sale and its postage. A transaction like that is shown as one row with the total of its lines, the first note and "(+ 1 more)". Click the row to open it and see each line under the total; click it again to close it. The plus button on a transaction's row adds another line to it, and its minus button deletes the whole transaction, after asking. Once it's open, the minus button on a line deletes just that line. Recipes work the same way, with one line for each material or product a recipe uses: a recipe is shown as one row with its product, how many items it has and what it costs in all, and clicking it shows each item with its own cost.
 
-Each material shows what it cost per item at its last order, how many you have, and how many are on order. Each product shows what it costs to make, from its recipe and those latest prices, and how many you have. Making products doesn't use up materials by itself: add a material line with a negative Quantity when you use them.
+[[IMAGE#Screenshots/93-Transactions.png]]
 
-Select **Overview** to see the money in and out, your financial health (money in minus money out) with a chart of how it has changed over time (the solid line is the total and each dotted line is one tentacle, and behind them green bars rise for the money in each month and red bars fall for the money out; point at the chart to see the figures for a date and its month), the same for each tentacle with and without the tentacles under it, and for each product what it costs to make, how many were made and sold, the money spent on its materials and the money it has brought in. Only approved lines count. Pending ones are shown underneath.
+When a monthly or annual payment is due within the next seven days, a faded copy of it waits at the top of Transactions, with the status **Estimated** and the date it's expected (point at it to see which transaction it comes from). Once it has gone through, select its plus button: it's added as an approved transaction dated today, and the estimate goes until the next one is due. Each payment is matched by its tentacle and its Notes, and the next is due a month (or a year) after the latest line with them. To stop one, change the Type of its latest line to blank. A monthly payment that still isn't added 6 weeks after its last one is taken as stopped, and an annual one 6 weeks after it was due, so its estimate goes. In the example, the studio rent and the distribution fee are due in the first week of December.
+
+Each kind of ID has its own colour, matching its name in the menu: suppliers in orange, products in the project colour, materials in yellow, recipes in pink and transactions in the accent colour, with tentacles in the tentacle colour. Select a tentacle, supplier, product or material to go to it.
+
+Every table shows the newest rows first, 50 to a page, with page buttons underneath. Select the **Date Added** heading to show the oldest first instead. On Materials you can also sort by **Supplier**, and on Suppliers by **Supplier ID**. Type in the box under **Name** (or **Supplier** on Materials) to search the whole table, not just the page you're on. On Transactions, the buttons above the table show or hide credits, debits, materials, products, recurring (monthly and annual) lines, other lines (with no Type), approved and pending lines, and are remembered until you change them.
+
+Each material shows what it cost per item at its last order, how many you have, and how many are on order. Each product shows what it costs to make, from its recipe and those latest prices, and how many you have. Give a product a **Sale Price** and it also shows the **Profit per sale**: the sale price less what it costs to make, with how much of the sale price that is in brackets, in red if you'd lose money on each one. **Potential** is what the product's stock would sell for, and **Available to produce** is how many more you could make from the materials you have. When there's none in stock and none on order, the stock, available to produce and on order figures turn yellow if more could be made, or red if not. In the example, the Deep Water LP has none in stock but 30 could be pressed, and the Lantern cassettes have sold out with no shells left to make more.
+
+[[IMAGE#Screenshots/94-Products.png]]
+
+Once products have sale prices, the Overview's chart also shows a projection: select **Projection** above it and the overall line carries on as a dashed line for six months, as if everything in stock, and everything you could make, sold over that time, less 15% of each month's sales in costs, plus every monthly and annual payment falling due in those months. Outline bars show each projected month's money in and out, and each tentacle you show carries on too, more faintly. Making products doesn't use up materials by itself: add a material line with a negative Quantity when you use them.
+
+Select **Financial Overview** to see the money in and out, your financial health (money in minus money out) with a chart of how it has changed over the last 3, 6 or 12 months (choose with the buttons beside its title; a faint straight line across the whole chart shows the overall trend over those months, as a rough forecast; the thick line is the total, and each thinner line is one tentacle: solid for top-level tentacles, dashed for the level below and dotted for the level below that, with any deeper tentacles counted in their parent's line, and behind them green bars rise for the money in each month and red bars fall for the money out; point at the chart to see the figures for a date and its month, and select a name above the chart to show or hide its line; at first only the overall line and its trend show, and the bars are the overall money in and out while the overall line shows), the same for each tentacle with and without the tentacles under it, and for each product what it costs to make, how many were made and sold, the money spent on its materials, the money it has brought in, and its profit (the money brought in less the money spent on materials, in green or, when it has lost money, red). Only approved lines count. Pending ones are shown underneath.
+
+[[IMAGE#Screenshots/92-FinancialOverview.png]]
 
 If a file was made by hand with different column names, or a line looks wrong, such as a purchase written as money in, the **Inventory** page under **Compatibility** lists it. Fix issues sorts out the column names.
 
@@ -617,7 +668,7 @@ If a file was made by hand with different column names, or a line looks wrong, s
 
 Octapu doesn't share files between computers itself. To work as a team, keep the Octapu-System folder in sync with [Syncthing](https://syncthing.net), and run the dashboard on each computer. Two options on the **General** tab of **Options** help with this.
 
-**SYNCCONFLICTS** watches for clashes. If two people change the same file before Syncthing has synced it, Syncthing keeps both versions and names one of them like `First album.sync-conflict-20261117-101500-ABCDEF7.md`. With this ticked, a yellow **Sync conflict** box appears at the top of that project, tentacle, Contacts or Events page. It shows how the two versions differ: lines marked − are only in the current file, and lines marked + are only in the conflict copy.
+**SYNCCONFLICTS** watches for clashes. If two people change the same file before Syncthing has synced it, Syncthing keeps both versions and names one of them like `Deep Water LP.sync-conflict-20261117-101500-ABCDEF7.md`. With this ticked, a yellow **Sync conflict** box appears at the top of that project, tentacle, Contacts or Events page. It shows how the two versions differ: lines marked − are only in the current file, and lines marked + are only in the conflict copy.
 
 - **Keep current** keeps the file as it is, and deletes the conflict copy.
 - **Use this version** replaces the file with the conflict copy, then deletes the copy.
@@ -634,7 +685,7 @@ Each project, tentacle, Contacts and Events page gets a **Changelog** tab. It li
 
 [[IMAGE#Screenshots/69-Changelog.png]]
 
-Changes are saved next to each file, such as `First album-change.LAPTOP.log`, with one log for each computer so that Syncthing never has two people writing to the same log. Changes are kept for twice the number of days set by `ROUNDUP`. Edits made in other apps, such as a text editor, aren't logged.
+Changes are saved next to each file, such as `Deep Water LP-change.LAPTOP.log`, with one log for each computer so that Syncthing never has two people writing to the same log. Changes are kept for twice the number of days set by `ROUNDUP`. Edits made in other apps, such as a text editor, aren't logged.
 
 [Archive a finished project](#archive-a-finished-project) describes the Syncthing setup we recommend, which also keeps archived projects off your computers.
 
@@ -676,7 +727,7 @@ Finally, ignore everything else:
 
 Keep them in this order, with `*` last, as Syncthing uses the first pattern that matches.
 
-Once a project has been archived, rename its folder **on the NAS** from `+TENTACLE_ProjectTitle` to the archive date followed by the rest of the name, such as `2026-11-30_LABEL_Design_A_New_Logo`. The NAS then ignores it, so it's removed from your computers while the NAS keeps it, along with its record in `_Archive.md`. Don't rename it on your own computer: the NAS would take that as the project being deleted, and wouldn't receive it under its new name.
+Once a project has been archived, rename its folder **on the NAS** from `+TENTACLE_ProjectTitle` to the archive date followed by the rest of the name, such as `2026-11-30_TIDE_Deep_Water_LP`. The NAS then ignores it, so it's removed from your computers while the NAS keeps it, along with its record in `_Archive.md`. Don't rename it on your own computer: the NAS would take that as the project being deleted, and wouldn't receive it under its new name.
 
 ## Run an Ongoing project
 
@@ -773,7 +824,7 @@ Then open the address it prints, such as `http://127.0.0.1:8080`.
 
 An entity is a separate set of everything: its own projects, tentacles, leaders, statuses, colours, options, catalogs, Contacts, Events, Incubator and Archive. Use one for each organisation you run, such as a record label and your freelance work.
 
-Your entities are listed on the **Entities** tab of the Options page, which is `entities.csv` in the main `Octapu-System` folder. Select the plus button and enter a name and a folder name, such as **Freelance Work** and `Freelance`. The folder goes in the main `Octapu-System` folder. If it isn't there yet, the dashboard makes it, switches to the new entity and opens the setup form, as in [Launch the dashboard and create your tentacle](#launch-the-dashboard-and-create-your-tentacle). When you finish the form, it makes all the entity's folders and files.
+Your entities are listed on the **Entities** tab of the Options page, which is `entities.csv` in the main `Octapu-System` folder. Select the plus button and enter a name and a folder name, such as **Eight Arms Studio** and `EightArms`. The folder goes in the main `Octapu-System` folder. If it isn't there yet, the dashboard makes it, switches to the new entity and opens the setup form, as in [Launch the dashboard and create your tentacle](#launch-the-dashboard-and-create-your-tentacle). When you finish the form, it makes all the entity's folders and files.
 
 [[IMAGE#Screenshots/88-EntitiesTab.png]]
 
@@ -783,7 +834,7 @@ An entity whose folder already exists is added straight away. Choose it from the
 
 [[IMAGE#Screenshots/86-EntitySwitch.png]]
 
-Each browser remembers its own choice, so two people can work on different entities at once. Pages only ever show and change the entity that's chosen. This guide and your pictures in `_Images` are shared by them all.
+Each browser remembers its own choice, so two people can work on different entities at once. Pages only ever show and change the entity that's chosen. This guide, its pictures and the logo, in the main folder's `_Images`, are shared by them all. Each entity's other pictures are in its own `_Images`.
 
 When you've finished the guide, tick **Mark as read** below it. The green outline around **Help Guide** in the left menu then goes away.
 

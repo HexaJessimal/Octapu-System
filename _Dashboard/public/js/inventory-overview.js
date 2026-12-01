@@ -6,14 +6,18 @@
 
   const contentEl = document.getElementById('content');
   const { formatMoney, formatQuantity } = rules;
+  const INKS = rules.INVENTORY_INKS;
+  const tentacleHref = (id) => 'tentacle.html?id=' + encodeURIComponent(id);
 
   const money = (n, unit) => (n === null || n === undefined ? '—' : formatMoney(n, unit));
   const quantity = (n) => (n === null || n === undefined ? '—' : formatQuantity(n));
+  // A stock figure in its warning colour (rules.js stockWarning), as on the Products page.
+  const stockHtml = (n, warning) => component('inventory-stock', { text: quantity(n), warning });
   const pendingText = (n) => (n ? formatMoney(n) : '');
 
   const total = (label, n, pending, kind) => component('fact', {
     label,
-    value: component('inventory-total', { text: money(n), out: kind === 'out' || (kind === 'health' && n < 0), health: kind === 'health', pending: pendingText(pending) }),
+    value: component('inventory-total', { text: money(n), out: (kind === 'out' || kind === 'health') && n <= -0.005, health: kind === 'health' && n >= 0.005, pending: pendingText(pending) }),
   });
 
   const head = (columns) => columns.map(([label, number]) => component('inventory-head', { label, number })).join('');
@@ -24,15 +28,16 @@
       rows: rows.length ? rows.join('') : component('label-no-rows', { span: columns.length, message: empty }),
     });
 
-  // Health is in the complete colour while in credit, and the alert colour once money out passes money in.
-  const healthHtml = (n) => component('inventory-money', { text: money(n), out: n < 0, health: true });
+  // Health is in the complete colour while in credit and the alert colour once money out passes
+  // money in. £0 (to the penny) is neither, so it stays the plain text colour.
+  const healthHtml = (n) => component('inventory-money', { text: money(n), out: n <= -0.005, health: n >= 0.005 });
 
   function tentacleRows(tentacles) {
     return tentacles.map((t) =>
       component('inventory-row', {
         className: 'org-level-' + (t.level > 2 ? 'deep' : t.level),
         cells: [
-          cell(component('inventory-tentacle-name', { name: t.name, level: t.level, unknown: t.unknown })),
+          cell(component('inventory-tentacle-name', { name: t.name, level: t.level, unknown: t.unknown, href: t.unknown ? '' : tentacleHref(t.id) })),
           cell(escapeHtml(money(t.in)), true),
           cell(component('inventory-money', { text: money(t.out ? -t.out : 0), out: t.out > 0 }), true),
           cell(healthHtml(t.health), true),
@@ -44,20 +49,24 @@
     );
   }
 
-  function productRows(products) {
+  // Each product links to its row on the Products page, and its tentacle to the tentacle's page.
+  function productRows(products, tentacles) {
+    const known = (id) => tentacles.some((t) => !t.unknown && t.id === id);
     return products.map((p) =>
       component('inventory-row', {
         cells: [
-          cell(component('inventory-id', { id: p.id })),
+          cell(component('inventory-ref', { id: p.id, ink: INKS.products, href: 'inventory.html?table=products&id=' + encodeURIComponent(p.id) })),
           cell(escapeHtml(p.name)),
-          cell(escapeHtml(p.tentacle)),
+          cell(p.tentacle ? component('inventory-ref', { id: p.tentacle, ink: INKS.tentacle, href: known(p.tentacle) ? tentacleHref(p.tentacle) : '' }) : ''),
           cell(escapeHtml(money(p.unitCost, true) + (p.incomplete ? '*' : '')), true, p.incomplete ? 'Something in its recipe has no cost yet, so this leaves it out.' : p.unitCost === null ? 'No recipe yet' : ''),
           cell(escapeHtml(quantity(p.produced)), true),
           cell(escapeHtml(quantity(p.sold)), true),
-          cell(escapeHtml(quantity(p.stock)), true),
-          cell(escapeHtml(quantity(p.onOrder)), true),
+          cell(stockHtml(p.stock, rules.stockWarning(p)), true),
+          cell(stockHtml(p.onOrder, rules.stockWarning(p)), true),
           cell(escapeHtml(money(p.materialSpend)), true, 'Produced × cost per unit, at the latest material costs'),
           cell(escapeHtml(money(p.income)), true),
+          // Green while income covers what the materials cost, red once it doesn't.
+          cell(p.netProfit === null ? '—' : healthHtml(p.netProfit) + (p.incomplete ? '*' : ''), true, p.netProfit === null ? 'No recipe yet, so no material spend' : 'Income less material spend' + (p.incomplete ? ', which leaves out something with no cost yet' : '')),
         ].join(''),
       })
     );
@@ -90,6 +99,49 @@
   const tickMoney = (n) => formatMoney(n).replace(/\.00$/, '');
   let drawn = null; // the chart on screen, for the tooltip
 
+  // Legend keys besides tentacle IDs.
+  const OVERALL = '*overall';
+  const TREND = '*trend';
+  const TREND_COLOUR = 'var(--caution)'; // priority B's colour
+  const PROJECTION = '*projection';
+
+  // How many months the chart shows, as on the Timeline, remembered for this entity.
+  const ZOOMS = [3, 6, 12];
+  const ZOOM_KEY = 'pms.inventory.chartZoom.' + (window.PMS_ENTITY || '');
+  let zoom = (() => {
+    try {
+      const saved = Number(localStorage.getItem(ZOOM_KEY));
+      return ZOOMS.includes(saved) ? saved : 6;
+    } catch {
+      return 6;
+    }
+  })();
+  const previousMonth = (month) => {
+    const [year, m] = month.split('-').map(Number);
+    return m === 1 ? year - 1 + '-12' : year + '-' + String(m - 1).padStart(2, '0');
+  };
+  // The lines turned on in the legend, remembered for this entity: at first only the overall
+  // line and its trend, so tentacles (even new ones) and the projection start hidden.
+  const SHOWN_KEY = 'pms.inventory.chartShown.' + (window.PMS_ENTITY || '');
+  const shownKeys = new Set(
+    (() => {
+      try {
+        const list = JSON.parse(localStorage.getItem(SHOWN_KEY));
+        return Array.isArray(list) ? list.filter((id) => typeof id === 'string') : [OVERALL, TREND];
+      } catch {
+        return [OVERALL, TREND];
+      }
+    })()
+  );
+  const isOn = (key) => shownKeys.has(key);
+  const saveShown = () => {
+    try {
+      localStorage.setItem(SHOWN_KEY, JSON.stringify([...shownKeys]));
+    } catch {
+      // Not remembered, but the chart still changes.
+    }
+  };
+
   // A tidy axis: 1, 2 or 5 times a power of ten, about four steps, always taking in £0.
   function niceScale(low, high) {
     low = Math.min(0, low);
@@ -101,23 +153,116 @@
     return { bottom: Math.floor(low / step) * step, top: Math.ceil(high / step) * step, step };
   }
 
+  // The months shown: the last `zoom` of them, up to this month or the last with a line if later.
+  function shownMonths(history) {
+    const now = new Date();
+    const thisMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    const last = history.months.length ? history.months[history.months.length - 1].month : thisMonth;
+    const list = [last > thisMonth ? last : thisMonth];
+    while (list.length < zoom) list.unshift(previousMonth(list[0]));
+    return list;
+  }
+
+  // The straight line that fits a set of points best (least squares), or null for fewer than two days.
+  function trendOf(points) {
+    const n = points.length;
+    const meanX = points.reduce((a, p) => a + p.day, 0) / n;
+    const meanY = points.reduce((a, p) => a + p.value, 0) / n;
+    const spread = points.reduce((a, p) => a + (p.day - meanX) ** 2, 0);
+    if (n < 2 || !spread) return null;
+    const slope = points.reduce((a, p) => a + (p.day - meanX) * (p.value - meanY), 0) / spread;
+    return (day) => meanY + slope * (day - meanX);
+  }
+
   function healthChart(data, width) {
     const { dates, overall, tentacles } = data.history;
     if (!dates.length) return component('inventory-health-empty');
+    const projection = isOn(PROJECTION) ? data.history.projection : null;
     const colourOf = (id) => 'var(' + COLOURS[Math.max(0, data.tentacles.findIndex((t) => t.id === id)) % COLOURS.length] + ')';
-    const series = [{ label: 'Overall', colour: 'var(--text)', overall: true, values: overall }].concat(
-      tentacles.map((t) => ({ label: t.name, colour: colourOf(t.id), values: t.health }))
+    const series = [{ key: OVERALL, label: 'Overall', colour: 'var(--text)', overall: true, style: 'is-overall', values: overall, projection }].concat(
+      tentacles.map((t) => ({
+        key: t.id,
+        label: t.name,
+        style: 'is-level-' + Math.min(2, t.level || 0),
+        colour: colourOf(t.id),
+        values: t.health,
+        months: t.months,
+        projection: projection && projection.tentacles.find((p) => p.id === t.id),
+      }))
     );
+    const shown = series.filter((s) => isOn(s.key));
+    const overallOn = isOn(OVERALL);
+    const shownTentacles = shown.filter((s) => !s.overall);
 
-    const { months } = data.history;
-    const all = series.flatMap((s) => s.values).concat(months.flatMap((m) => [m.in, -m.out]));
+    // Time runs from the start of the first month shown to the end of the last, so each month's
+    // bars sit over the dates they add up, then on through the projection's six months.
+    const monthList = shownMonths(data.history);
+    const future = projection ? projection.months.filter((m) => m.month > monthList[monthList.length - 1]).map((m) => m.month) : [];
+    const axisMonths = monthList.concat(future);
+    const first = monthStart(monthList[0]);
+    const end = monthStart(nextMonth(axisMonths[axisMonths.length - 1]));
+    const shownEnd = monthStart(nextMonth(monthList[monthList.length - 1]));
+    const firstDate = monthList[0] + '-01';
+    // The dates inside, and the last one before, whose health carries on into the first month.
+    const inside = dates.map((d, i) => i).filter((i) => dates[i] >= firstDate);
+    const before = (inside.length ? inside[0] : dates.length) - 1;
+    // Each line's points: where it stood when the months shown begin, then each date inside.
+    const pointsOf = (values) => {
+      const points = before >= 0 ? [{ day: first, value: values[before] }] : [];
+      inside.forEach((i) => points.push({ day: dayOf(dates[i]), value: values[i], index: i }));
+      // Nothing new in these months: the health just carried on to their end.
+      if (!inside.length && points.length) points.push({ day: shownEnd, value: points[0].value });
+      return points;
+    };
+    // A line's projection carries it on from where it ends, a point at the end of each projected
+    // month as that month's share of its stock is sold and 15% of that is spent.
+    const projectedOf = (s) => {
+      if (!future.length || !s.projection) return [];
+      const last = pointsOf(s.values).pop();
+      const start = { day: last ? Math.min(last.day, monthStart(future[0])) : first, value: s.projection.start };
+      return [start].concat(
+        future.map((month) => {
+          const m = s.projection.months.find((p) => p.month === month);
+          return { day: monthStart(nextMonth(month)), value: m.value, month, in: m.in, out: m.out, share: m.share };
+        })
+      );
+    };
+
+    // The bars: the overall money in and out while the overall line shows, or else the shown
+    // tentacles' added up. Projected months are drawn as outlines.
+    const add = (list, pick) => Math.round(list.reduce((n, item) => n + (pick(item) || 0), 0) * 100) / 100;
+    const months = monthList.map((month) => {
+      const i = data.history.months.findIndex((m) => m.month === month);
+      if (i === -1) return { month, in: 0, out: 0 };
+      if (overallOn) return data.history.months[i];
+      return { month, in: add(shownTentacles, (s) => s.months[i].in), out: add(shownTentacles, (s) => s.months[i].out) };
+    });
+    const barLines = overallOn ? [series[0]] : shownTentacles;
+    const futureBars = future.map((month) => {
+      const of = (s) => (s.projection ? s.projection.months.find((p) => p.month === month) : null) || {};
+      return { month, in: add(barLines, (s) => of(s).in), out: add(barLines, (s) => of(s).out), projected: true };
+    });
+
+    // The overall trend across the months shown, a straight line through its points, drawn from
+    // edge to edge so it carries on past the last date as a rough forecast; and the projected
+    // trend, fitted through those points and the projected months together, so the two show how
+    // the projected sales (less their costs) would bend it.
+    const overallPoints = pointsOf(overall);
+    const trend = isOn(TREND) ? trendOf(overallPoints) : null;
+    const trendEnds = trend ? [first, end] : [];
+    const overallProjected = projectedOf(series[0]);
+    const projectedTrend = overallProjected.length > 1 ? trendOf(overallPoints.concat(overallProjected.slice(1))) : null;
+    const projectedEnds = projectedTrend ? [first, end] : [];
+
+    const all = [0].concat(
+      shown.flatMap((s) => pointsOf(s.values).concat(projectedOf(s)).map((p) => p.value)),
+      months.concat(futureBars).flatMap((m) => [m.in, -m.out]),
+      trendEnds.map((day) => trend(day)),
+      projectedEnds.map((day) => projectedTrend(day))
+    );
     const scale = niceScale(Math.min(...all), Math.max(...all));
     const plotRight = width - PAD.right;
-    // Time runs from the start of the first month to the end of the last, so each month's bars
-    // sit over the dates they add up.
-    const first = monthStart(months[0].month);
-    const span = monthStart(nextMonth(months[months.length - 1].month)) - first;
-    const xOfDay = (day) => r1(PAD.left + ((day - first) / span) * (plotRight - PAD.left));
+    const xOfDay = (day) => r1(PAD.left + ((day - first) / (end - first)) * (plotRight - PAD.left));
     const x = (i) => xOfDay(dayOf(dates[i]));
     const y = (v) => r1(H - PAD.bottom - ((v - scale.bottom) / (scale.top - scale.bottom)) * (H - PAD.top - PAD.bottom));
 
@@ -130,41 +275,78 @@
 
     // Each month's money in rises from £0 and its money out falls from it, behind the lines.
     // Months are named under their bars, as many as fit at about 80px each, always the latest.
-    const every = Math.ceil(months.length / Math.max(1, Math.floor((plotRight - PAD.left) / 80)));
-    months.forEach((m, i) => {
-      const left = xOfDay(monthStart(m.month));
-      const band = xOfDay(monthStart(nextMonth(m.month))) - left;
+    const bandOf = (month) => {
+      const left = xOfDay(monthStart(month));
+      return { left, band: xOfDay(monthStart(nextMonth(month))) - left };
+    };
+    months.concat(futureBars).forEach((m) => {
+      const { left, band } = bandOf(m.month);
       const barWidth = r1(Math.min(32, Math.max(3, band * 0.5)));
       const barLeft = r1(left + (band - barWidth) / 2);
-      if (m.in) body += component('inventory-health-bar', { series: 'complete', d: barPath(barLeft, barWidth, y(0), y(m.in)) });
-      if (m.out) body += component('inventory-health-bar', { series: 'alert', d: barPath(barLeft, barWidth, y(0), y(-m.out)) });
-      if ((months.length - 1 - i) % every === 0) body += component('chart-tick', { x: r1(left + band / 2), y: H - 8, anchor: 'middle', text: monthName(m.month) });
+      if (m.in) body += component('inventory-health-bar', { series: 'complete', projected: m.projected, d: barPath(barLeft, barWidth, y(0), y(m.in)) });
+      if (m.out) body += component('inventory-health-bar', { series: 'alert', projected: m.projected, d: barPath(barLeft, barWidth, y(0), y(-m.out)) });
+    });
+    const every = Math.ceil(axisMonths.length / Math.max(1, Math.floor((plotRight - PAD.left) / 80)));
+    axisMonths.forEach((month, i) => {
+      const { left, band } = bandOf(month);
+      if ((monthList.length - 1 - i) % every === 0) body += component('chart-tick', { x: r1(left + band / 2), y: H - 8, anchor: 'middle', text: monthName(month) });
     });
     body += component('chart-gridline', { x1: PAD.left, x2: plotRight, y: y(0) });
     body += component('chart-crosshair', { top: PAD.top, bottom: H - PAD.bottom });
 
-    // Tentacles first, so the overall line sits on top.
-    const path = (values) => values.map((v, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(v)).join(' ');
-    series.slice(1).concat(series[0]).forEach((s) => {
-      if (dates.length > 1) body += component('inventory-health-line', { colour: s.colour, overall: s.overall, d: path(s.values) });
-      // A single date has no line to draw, so each series is a dot; otherwise only the overall's latest.
-      if (dates.length === 1 || s.overall) body += component('inventory-health-dot', { colour: s.colour, x: x(dates.length - 1), y: y(s.values[dates.length - 1]), r: s.overall ? 4 : 3 });
+    // The trends behind the lines, then tentacles, so the overall line and its projection sit on top.
+    const straight = (fit, ends) => ends.map((day, k) => (k ? 'L' : 'M') + xOfDay(day) + ' ' + y(fit(day))).join(' ');
+    if (trend) body += component('inventory-health-line', { colour: TREND_COLOUR, style: 'is-trend', d: straight(trend, trendEnds) });
+    if (projectedTrend) body += component('inventory-health-line', { colour: TREND_COLOUR, style: 'is-projected-trend', d: straight(projectedTrend, projectedEnds) });
+    const path = (points) => points.map((p, k) => (k ? 'L' : 'M') + xOfDay(p.day) + ' ' + y(p.value)).join(' ');
+    shownTentacles.concat(shown.filter((s) => s.overall)).forEach((s) => {
+      // A tentacle's projection is a sparser version of its own line; the overall's is thick and dashed.
+      const projected = projectedOf(s);
+      if (projected.length > 1) body += component('inventory-health-line', { colour: s.colour, style: s.overall ? 'is-projection' : s.style + ' is-projected', d: path(projected) });
+      const points = pointsOf(s.values);
+      if (points.length > 1) body += component('inventory-health-line', { colour: s.colour, style: s.style, d: path(points) });
+      // A single point has no line to draw, so it's a dot; otherwise only the overall's latest.
+      const last = points[points.length - 1];
+      if (last && (points.length === 1 || s.overall)) body += component('inventory-health-dot', { colour: s.colour, x: xOfDay(last.day), y: y(last.value), r: s.overall ? 4 : 3 });
     });
 
-    // A hover band for each date, reaching halfway to its neighbours.
-    dates.forEach((date, i) => {
-      const left = i ? (x(i - 1) + x(i)) / 2 : PAD.left;
-      const right = i < dates.length - 1 ? (x(i) + x(i + 1)) / 2 : plotRight;
-      body += component('chart-hit', { x: r1(left), y: PAD.top, width: r1(Math.max(1, right - left)), height: H - PAD.top - PAD.bottom, index: i, label: displayDate(date) + ': ' + formatMoney(overall[i]) });
+    // A hover band for each date shown, reaching halfway to its neighbours, then one for each
+    // projected month.
+    const hit = (left, right, index, label) => component('chart-hit', { x: r1(left), y: PAD.top, width: r1(Math.max(1, right - left)), height: H - PAD.top - PAD.bottom, index, label });
+    const projectedX = future.map((month) => xOfDay(monthStart(nextMonth(month))));
+    const actualEnd = future.length ? xOfDay(Math.min(overallPoints.length ? overallPoints[overallPoints.length - 1].day : first, monthStart(future[0]))) : plotRight;
+    inside.forEach((i, k) => {
+      const left = k ? (x(inside[k - 1]) + x(i)) / 2 : PAD.left;
+      const right = k < inside.length - 1 ? (x(i) + x(inside[k + 1])) / 2 : Math.max(actualEnd, x(i) + 1);
+      body += hit(left, right, i, displayDate(dates[i]) + ': ' + formatMoney(overall[i]));
+    });
+    projectedX.forEach((px, k) => {
+      const left = k ? (projectedX[k - 1] + px) / 2 : actualEnd;
+      const right = k < projectedX.length - 1 ? (px + projectedX[k + 1]) / 2 : plotRight;
+      body += hit(left, right, 'p' + k, 'Projected for ' + monthName(future[k]));
     });
 
-    drawn = { series, dates, months, x, plotRight };
+    drawn = {
+      series: shown,
+      dates,
+      months,
+      x,
+      plotRight,
+      future,
+      futureBars,
+      projectedX,
+      projections: shown.map((s) => ({ s, points: projectedOf(s).slice(1) })).filter((p) => p.points.length),
+      potential: projection ? projection.potential : 0,
+    };
     return component('inventory-health-chart', {
+      zooms: ZOOMS.map((months) => component('inventory-health-zoom', { months, pressed: String(months === zoom) })).join(''),
       legend:
-        series.map((s) => component('inventory-health-key', { colour: s.colour, overall: s.overall, label: s.label })).join('') +
+        series.map((s) => component('inventory-health-key', { key: s.key, off: !isOn(s.key), colour: s.colour, style: s.style, label: s.label })).join('') +
+        component('inventory-health-key', { key: TREND, off: !isOn(TREND), colour: TREND_COLOUR, style: 'is-trend', label: 'Trend' }) +
+        (data.history.projection ? component('inventory-health-key', { key: PROJECTION, off: !isOn(PROJECTION), colour: 'var(--text)', style: 'is-projection', label: 'Projection' }) : '') +
         component('inventory-health-bar-key', { series: 'complete', label: 'In each month' }) +
         component('inventory-health-bar-key', { series: 'alert', label: 'Out each month' }),
-      svg: component('chart-svg', { width, height: H, label: 'Financial health over time, overall and for each tentacle', body }),
+      svg: component('chart-svg', { width, height: H, label: 'Financial health over the last ' + zoom + ' months', body }),
     });
   }
 
@@ -175,19 +357,34 @@
 
   function showTip(hit) {
     const card = hit.closest('[data-chart]');
-    const i = Number(hit.dataset.index);
-    const cross = card.querySelector('.chart-crosshair');
-    cross.setAttribute('x1', drawn.x(i));
-    cross.setAttribute('x2', drawn.x(i));
-    cross.setAttribute('visibility', 'visible');
     const tip = card.querySelector('.chart-tip');
-    tip.innerHTML =
-      component('chart-tip-head', { date: displayDate(drawn.dates[i]) }) +
-      drawn.series.map((s) => component('inventory-health-tip-row', { colour: s.colour, overall: s.overall, value: formatMoney(s.values[i]), label: s.label })).join('') +
-      monthTip(drawn.months.find((m) => drawn.dates[i].startsWith(m.month)));
+    let at;
+    if (hit.dataset.index.startsWith('p')) {
+      // A projected month: where each shown line reaches, how much of the stock that month
+      // sells, and its projected money in and out.
+      const k = Number(hit.dataset.index.slice(1));
+      at = drawn.projectedX[k];
+      const share = (drawn.projections[0] || { points: [] }).points[k];
+      tip.innerHTML =
+        component('chart-tip-head', { date: 'Projected for ' + monthName(drawn.future[k]) }) +
+        drawn.projections.map(({ s, points }) => component('inventory-health-tip-row', { colour: s.colour, style: s.overall ? 'is-projection' : s.style, value: formatMoney(points[k].value), label: s.label })).join('') +
+        (share ? component('inventory-health-tip-note', { text: 'Selling ' + Math.round(share.share * 100) + '% of ' + formatMoney(drawn.potential) + ' of stock, less 15% costs' }) : '') +
+        monthTip(drawn.futureBars[k]);
+    } else {
+      const i = Number(hit.dataset.index);
+      at = drawn.x(i);
+      tip.innerHTML =
+        component('chart-tip-head', { date: displayDate(drawn.dates[i]) }) +
+        drawn.series.map((s) => component('inventory-health-tip-row', { colour: s.colour, style: s.style, value: formatMoney(s.values[i]), label: s.label })).join('') +
+        monthTip(drawn.months.find((m) => drawn.dates[i].startsWith(m.month)));
+    }
+    const cross = card.querySelector('.chart-crosshair');
+    cross.setAttribute('x1', at);
+    cross.setAttribute('x2', at);
+    cross.setAttribute('visibility', 'visible');
     tip.hidden = false;
     // In the top corner away from the crosshair, so it never covers the point being read.
-    tip.classList.toggle('is-left', drawn.x(i) > (PAD.left + drawn.plotRight) / 2);
+    tip.classList.toggle('is-left', at > (PAD.left + drawn.plotRight) / 2);
   }
 
   // The month's totals under the date's figures, as the bars behind them show.
@@ -200,6 +397,34 @@
     card.querySelector('.chart-crosshair').setAttribute('visibility', 'hidden');
     card.querySelector('.chart-tip').hidden = true;
   }
+
+  // A zoom chip picks how many months show, remembered for this entity in this browser.
+  contentEl.addEventListener('click', (e) => {
+    const chip = e.target.closest && e.target.closest('[data-health-zoom]');
+    if (!chip || !latest) return;
+    zoom = Number(chip.dataset.healthZoom);
+    try {
+      localStorage.setItem(ZOOM_KEY, String(zoom));
+    } catch {
+      // Not remembered, but the chart still changes.
+    }
+    drawHealth(latest);
+    const again = contentEl.querySelector(`[data-health-zoom="${zoom}"]`);
+    if (again) again.focus();
+  });
+
+  // A legend entry turns its line on or off, remembered for this entity in this browser.
+  contentEl.addEventListener('click', (e) => {
+    const key = e.target.closest && e.target.closest('[data-series-toggle]');
+    if (!key || !latest) return;
+    const id = key.dataset.seriesToggle;
+    if (shownKeys.has(id)) shownKeys.delete(id);
+    else shownKeys.add(id);
+    saveShown();
+    drawHealth(latest);
+    const again = [...contentEl.querySelectorAll('[data-series-toggle]')].find((b) => b.dataset.seriesToggle === id);
+    if (again) again.focus();
+  });
 
   const hitOf = (e) => e.target.closest && e.target.closest('.chart-hit');
   contentEl.addEventListener('pointerover', (e) => hitOf(e) && showTip(hitOf(e)));
@@ -223,8 +448,8 @@
         'No tentacles yet.'
       ),
       products: table(
-        [['Cat ID'], ['Name'], ['Tentacle'], ['Cost per unit', true], ['Produced', true], ['Sold', true], ['Stock', true], ['On order', true], ['Material spend', true], ['Income', true]],
-        productRows(data.products),
+        [['Cat ID'], ['Name'], ['Tentacle'], ['Cost per unit', true], ['Produced', true], ['Sold', true], ['Stock', true], ['On order', true], ['Material spend', true], ['Income', true], ['Profit', true]],
+        productRows(data.products, data.tentacles),
         'No products yet.'
       ),
     });

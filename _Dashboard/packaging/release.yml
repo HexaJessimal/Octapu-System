@@ -1,0 +1,39 @@
+# Builds Octapu System for Windows and Linux whenever a version tag (v0.9.0 and so on) is pushed,
+# and attaches the files to that GitHub release. GitHub runs this free for public repositories.
+# dev/export-clean.js copies it to .github/workflows/release.yml in the exported repository;
+# it does nothing in this folder.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test
+        run: node --test
+        working-directory: _Dashboard
+      # Inno Setup is already on GitHub's Windows machines; dpkg-deb is on its Ubuntu ones.
+      - name: Build
+        run: node _Dashboard/dev/build.js
+      - name: Attach to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd _Dashboard/dist
+          files=$(ls *.zip *.exe *.tar.gz *.deb 2>/dev/null || true)
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "Octapu System $GITHUB_REF_NAME" --draft
+          gh release upload "$GITHUB_REF_NAME" $files --clobber

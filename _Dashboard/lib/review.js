@@ -18,6 +18,7 @@ const {
   projectName, dependencyKey, readStatuses, readTentacles, readRoundupDays, readDateFormat,
   shiftDate, tentaclePlace, primaryTentacleFile, tentacleFiles, writeFileSafely, recordCreated,
   updateProjectFile, projectTentacleName, networkingPage, editLabelFile, collectCatalogs,
+  readFeatures,
 } = require('./store');
 const {
   taskScope, networkingScope, collectTodos, focusKey, readLatestFocus, liveProjectFiles, taskDue,
@@ -203,9 +204,13 @@ async function collectAgenda(lastReview) {
     live.push({ project, file, content: await readProjectFile(project, file) });
   }
   const context = { tentacles, live, dirs, events, today };
+  // Cards for a part of the dashboard switched off in Options are left out, not removed from the file.
+  const features = await readFeatures();
+  const hidden = (rule) => rule && rule.kind !== 'review' && ((!features.events && ['Deadlines', 'Bookings'].includes(rule.group)) || (!features.catalogs && rule.group === 'Catalogs'));
   const cards = [];
   for (const row of rules) {
     const rule = parseAgendaRule(row.item);
+    if (hidden(rule)) continue;
     const card = rule ? await agendaCard(rule, context) : { title: row.item, error: "This rule can't be read." };
     const entries = (card.entries || []).map(({ entry, content }) => {
       const reviewed = parseHeader(content, []).dates.reviewed.value || '';

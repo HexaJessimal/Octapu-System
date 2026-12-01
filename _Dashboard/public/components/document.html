@@ -184,13 +184,25 @@
 <template name="entry-check"><button type="button" class="check-box{{#if on}} has-icon icon-done{{/if}}" role="checkbox" aria-checked="{{{checked}}}" data-event-check="{{label}}" aria-label="{{label}}"></button></template>
 
 <!-- Filters above the Events list, by how far each event has got. -->
+<!-- Above the Contacts list: a search by name and the A–Z / Z–A sort. The list below is
+     redrawn on its own while typing, so the box keeps focus. -->
+<template name="contacts-tools">
+  <div class="contacts-tools">
+    <input type="search" class="inventory-search contacts-search" data-contact-search value="{{value}}" placeholder="Search contacts by name" aria-label="Search contacts by name" autocomplete="off">
+    <button type="button" class="small-button contacts-sort" data-contact-sort title="Change the order">{{label}}</button>
+  </div>
+  <div data-entry-list>{{{list}}}</div>
+</template>
+
 <template name="event-filters"><div class="chips event-filters" role="group" aria-label="Filter events">{{{chips}}}</div></template>
 
 <template name="event-filter"><button type="button" class="chip" data-event-filter="{{{key}}}" aria-pressed="{{{pressed}}}">{{label}} <span class="count">{{{count}}}</span></button></template>
 
+<!-- A contact folds away to its heading row (collapsible); events don't fold. -->
 <template name="entry-card">
-  <section class="card scratch-block{{#if target}} is-target{{/if}}{{#if progress}} is-{{{progress}}}{{/if}}{{#if flagged}} is-flagged{{/if}}" data-entry="{{{index}}}">
-    <header class="entry-head">
+  <section class="card scratch-block{{#if target}} is-target{{/if}}{{#if progress}} is-{{{progress}}}{{/if}}{{#if flagged}} is-flagged{{/if}}{{#if collapsed}} is-collapsed{{/if}}" data-entry="{{{index}}}">
+    <header class="entry-head{{#if collapsible}} block-head{{/if}}">
+      {{#if collapsible}}<button type="button" class="collapse-button" data-entry-collapse aria-expanded="{{{expanded}}}" aria-label="Show or hide {{name}}"></button>{{/if}}
       <div class="section-heading-text"><h2 class="scratch-title"{{{attrs}}}>{{{title}}}</h2>{{{reviewed}}}</div>
       {{{flag}}}
       <button type="button" class="row-remove" data-remove-entry title="Delete this {{noun}}" aria-label="Delete {{name}}"></button>
