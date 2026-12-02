@@ -35,11 +35,15 @@
   }
 
   let leaders = [];
+  let tentacles = [];
 
   const option = (value, label, selected) => component('option', { value, label, selected });
+  // The tentacle choice that archives the project instead (ARCHIVE_CHOICE in lib/retag.js).
+  const ARCHIVE_CHOICE = '*archive';
 
   // Some problems need a choice before Fix issues can sort them out: which file becomes the
-  // project's main one (it's renamed after the project), or who the project's Leader is.
+  // project's main one (it's renamed after the project), who the project's Leader is, or, for
+  // a project whose tentacle has gone, another tentacle to move it to or to archive it.
   function choices(row) {
     const wants = (kind) => row.problems.some((p) => p.choose === kind && p.kind === 'fixable');
     const parts = [];
@@ -51,6 +55,13 @@
       // With one leader there's nothing to decide, so it's the only option.
       const leave = leaders.length > 1 ? option('', 'Leave for now', true) : '';
       parts.push(component('compat-choice', { label: 'Leader', name: 'leader', options: leave + leaders.map((l) => option(l.id, l.name, false)).join('') }));
+    }
+    if (wants('tentacle') && tentacles.length) {
+      const options =
+        option('', 'Leave for now', true) +
+        option(ARCHIVE_CHOICE, 'Archive the project', false) +
+        tentacles.map((t) => option(t.id, '  '.repeat(t.level) + 'Move to ' + t.id + ' · ' + t.name, false)).join('');
+      parts.push(component('compat-choice', { label: 'Tentacle', name: 'tentacle', options }));
     }
     return parts.join('');
   }
@@ -81,6 +92,7 @@
 
   function render(data) {
     leaders = data.leaders || [];
+    tentacles = data.tentacles || [];
     const byName = (a, b) => describe(a).name.localeCompare(describe(b).name);
     const rows = data.rows.slice().sort(byName);
     contentEl.innerHTML = component('compat-page', {

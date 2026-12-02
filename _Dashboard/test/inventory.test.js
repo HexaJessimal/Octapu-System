@@ -52,7 +52,7 @@ test('a new row gets the next ID, and an ID in use is refused', () => {
 
 test('a missing file is written with its headings', () => {
   const { text } = editInventoryCsv(null, 'suppliers', { action: 'add', values: { Name: 'First' } }, tables(), TENTACLES);
-  assert.equal(text, 'Date Added,Supplier ID,Name,Links,Notes\r\n,S001,First,,\r\n');
+  assert.equal(text, 'Date Added,Supplier ID,Type,Name,Links,Notes\r\n,S001,,First,,\r\n');
 });
 
 test('Add a line keeps the ID and goes after the group', () => {
@@ -177,11 +177,13 @@ test('figures: tentacles below the third level count towards their third-level a
 test('Compatibility: old headings are named and fixed, and Direction becomes signed amounts', () => {
   const old = 'Date Added,Transaction ID,Entity,Direction,Amount,Type,Item,Quantity,Notes\r\n2026-08-14,TRA0001,LABEL,Out,1.54,,,,Postage\r\n2026-08-14,TRA0002,LABEL,In,4.00,,,,Sale\r\n';
   const problems = headingProblems(parseTable(old, 'transactions').columns, 'transactions').map((p) => p.text);
-  assert.equal(problems.length, 3);
-  assert.match(problems[0], /Entity column should be called Tentacle/);
+  // The missing Supplier ID, the Entity column, the missing Status, and Direction.
+  assert.equal(problems.length, 4);
+  assert.match(problems[0], /no Supplier ID column/);
+  assert.match(problems[1], /Entity column should be called Tentacle/);
   assert.equal(
     fixHeadings(old, 'transactions'),
-    'Date Added,Transaction ID,Tentacle,Amount,Type,Item,Quantity,Status,Notes\r\n2026-08-14,TRA0001,LABEL,-1.54,,,,Approved,Postage\r\n2026-08-14,TRA0002,LABEL,4.00,,,,Approved,Sale\r\n'
+    'Date Added,Transaction ID,Supplier ID,Tentacle,Amount,Type,Item,Quantity,Status,Notes\r\n2026-08-14,TRA0001,,LABEL,-1.54,,,,Approved,Postage\r\n2026-08-14,TRA0002,,LABEL,4.00,,,,Approved,Sale\r\n'
   );
 });
 
@@ -251,8 +253,8 @@ test('Products: a Sale Price is pounds of £0 or more, and profit per sale is it
   assert.match(set('-3').error, /can't be less than £0/);
   assert.match(set('lots').error, /needs a number/);
   // An older file without the column is listed on Compatibility, and fixed with it in place.
-  assert.match(headingProblems(parseTable(FILES.products, 'products').columns, 'products')[0].text, /no Sale Price column/);
-  assert.match(fixHeadings(FILES.products, 'products'), /^Date Added,Cat ID,Tentacle,Name,Sale Price,Notes\r\n2026-08-14,RLC001,LABEL,Sandburgers,,\r\n/);
+  assert.ok(headingProblems(parseTable(FILES.products, 'products').columns, 'products').some((p) => /no Sale Price column/.test(p.text)));
+  assert.match(fixHeadings(FILES.products, 'products'), /^Date Added,Cat ID,Supplier ID,Tentacle,Name,Sale Price,Notes\r\n2026-08-14,RLC001,,LABEL,Sandburgers,,\r\n/);
 });
 
 test('delete-group takes every line of a transaction, and only grouped tables have it', () => {
@@ -292,22 +294,34 @@ test('figures: potential and available to produce', () => {
   assert.equal(noRecipe.products[0].available, null);
 });
 
-test("figures: the projection repeats last year's months plus 10%", () => {
-  // From July 2027, the six months after are August 2027 to January 2028.
+test("figures: the projection repeats last year's months, plus 10% of the recent average profit", () => {
+  // From July 2027, the six months after are August 2027 to January 2028, and the six whole
+  // months before, January to June 2027, have no lines: no profit to add.
   const { history } = inventoryFigures(tables(), TREE, new Date(2027, 6, 31));
   const months = history.projection.months;
   assert.deepEqual(months.map((m) => m.month), ['2027-08', '2027-09', '2027-10', '2027-11', '2027-12', '2028-01']);
-  // August 2026's Approved lines: £138.86 in and £16.54 out, each plus 10%. Pending lines don't count.
+  assert.equal(history.projection.averageProfit, 0);
+  // August 2026's Approved lines as they were: £138.86 in and £16.54 out. Pending lines don't count.
   assert.deepEqual(months[0].lastYear, { month: '2026-08', in: 138.86, out: 16.54 });
-  assert.deepEqual([months[0].in, months[0].out], [152.75, 18.19]);
-  nearPenny(months[0].value, 122.32 + (138.86 - 16.54) * 1.1);
+  assert.deepEqual([months[0].in, months[0].out], [138.86, 16.54]);
+  nearPenny(months[0].value, 122.32 + (138.86 - 16.54));
   // Nothing last September onwards, so the line carries on flat.
   assert.deepEqual([months[1].in, months[1].out], [0, 0]);
   nearPenny(months[5].value, months[0].value);
-  // Each tentacle on the chart from its own months.
-  const [label, musart] = history.projection.tentacles;
-  nearPenny(label.months[0].value, -12 + (4.54 - 16.54) * 1.1);
-  assert.deepEqual([musart.id, musart.months[0].in], ['MUSART', 147.75]);
+
+  // From mid-September 2026, March to August 2026 averaged £122.32 / 6 profit a month, and 10%
+  // of that is added as money in every projected month (October to March: none last year).
+  const recent = inventoryFigures(tables(), TREE, new Date(2026, 8, 15)).history.projection;
+  nearPenny(recent.averageProfit, 122.32 / 6);
+  nearPenny(recent.months[0].growth, 12.232 / 6);
+  assert.deepEqual([recent.months[0].in, recent.months[0].out], [2.04, 0]);
+  nearPenny(recent.months[5].value, 122.32 + (12.232 / 6) * 6);
+  // Each tentacle from its own months: LABEL made a loss (£4.54 in, £16.54 out), so 10% of its
+  // average loss goes out each month; MUSART's profit comes in.
+  const [label, musart] = recent.tentacles;
+  assert.deepEqual([label.months[0].in, label.months[0].out], [0, 0.2]);
+  nearPenny(label.months[5].value, -12 - 0.2 * 6);
+  assert.deepEqual([musart.id, musart.months[0].in], ['MUSART', 2.24]);
   // No dated lines and no repeating payments, no projection.
   const empty = Object.assign({}, FILES, { transactions: 'Date Added,Transaction ID,Tentacle,Amount,Type,Item,Quantity,Status,Notes\r\n' });
   assert.equal(inventoryFigures(tables(empty), TREE).history.projection, null);
@@ -339,7 +353,10 @@ test('repeating payments: rules, estimates within a week, lapsing, and the proje
   const { history } = inventoryFigures(tables(files), TREE, new Date(2026, 11, 1));
   assert.deepEqual(history.projection.months.map((m) => m.recurringOut), [50, 50, 50, 50, 50, 50]);
   assert.deepEqual(history.projection.months.map((m) => m.recurringIn), [0, 0, 0, 0, 0, 0]);
-  assert.equal(history.projection.months[0].out, 50);
+  // June to November 2026 made a loss on average (£122.32 in August, less £139.99 of payments),
+  // so 10% of it goes out each month on top of the rent.
+  nearPenny(history.projection.averageProfit, (122.32 - 139.99) / 6);
+  assert.equal(history.projection.months[0].out, 50.29);
   assert.equal(history.projection.months[0].month, '2027-01');
   // A Monthly line needs Notes to name it, and has no Item or Quantity.
   const body = (values) => ({ action: 'add', values: Object.assign({ 'Date Added': '2026-12-01', Tentacle: 'LABEL', Amount: '-5', Type: 'Monthly', Status: 'Approved' }, values) });

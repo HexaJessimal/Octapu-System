@@ -12,9 +12,7 @@
 
 **Event Date**: 2026-12-12
 
-**Application Submitted**: Yes
-
-**Booking Confirmed**: Yes
+**Booking Status**: Booked
 
 **Venue**
 The Rusty Anchor, Harbour Street
@@ -46,9 +44,7 @@ Load in 5pm, doors 7pm.
 
 **Event Date**: 2027-01-23
 
-**Application Submitted**: Yes
-
-**Booking Confirmed**: No
+**Booking Status**: Applied
 
 **Venue**
 Online, from the lamp room
@@ -77,9 +73,7 @@ A streamed set for the radio.
 
 **Event Date**: 2027-06-18 to 2027-06-20
 
-**Application Submitted**: No
-
-**Booking Confirmed**: No
+**Booking Status**: Proposed
 
 **Venue**
 Kelp Forest Park
@@ -108,9 +102,7 @@ Kelp Forest Park
 
 **Event Date**: 2027-03-05
 
-**Application Submitted**: Yes
-
-**Booking Confirmed**: Yes
+**Booking Status**: Booked
 
 **Venue**
 Tidepool Hall
@@ -142,9 +134,7 @@ First night of the Reef Tour.
 
 **Event Date**: 2026-08-15
 
-**Application Submitted**: Yes
-
-**Booking Confirmed**: Yes
+**Booking Status**: Booked
 
 **Venue**
 The harbour wall
@@ -174,9 +164,7 @@ The harbour wall
 
 **Event Date**: 2025-12-19
 
-**Application Submitted**: Yes
-
-**Booking Confirmed**: Yes
+**Booking Status**: Booked
 
 **Venue**
 The Lighthouse

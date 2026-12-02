@@ -73,7 +73,7 @@ const timelineGroups = async () => tentacleTree(await readTentacles()).map(({ id
 
 // Each event's Event Date and Application Deadline, for the Timeline's lines. Only dates the
 // dashboard wrote are used, so an event shows once Compatibility has converted its dates. A
-// deadline only matters until the event has been applied for or booked.
+// deadline only matters while the event is Proposed, and a Declined event has no lines.
 async function timelineEvents() {
   const page = NETWORKING.events;
   const content = await readIfExists(path.join(at().NETWORKING_DIR, page.file));
@@ -83,11 +83,12 @@ async function timelineEvents() {
     .map((entry) => {
       const progress = eventProgress(entry);
       const date = parseEventDate(eventValue(entry, 'Event Date')) || {};
-      const deadline = progress === 'open' ? (parseEventDate(eventValue(entry, 'Application Deadline'), false) || {}).start : null;
+      const deadline = progress === 'proposed' ? (parseEventDate(eventValue(entry, 'Application Deadline'), false) || {}).start : null;
       // The heading's line and own review date let the Review page's agenda mark it reviewed.
-      return { title: entry.title, line: entry.line, reviewed: entry.reviewed || null, start: date.start || null, end: date.end || null, deadline: deadline || null, booked: progress === 'booked' };
+      return { title: entry.title, line: entry.line, reviewed: entry.reviewed || null, start: date.start || null, end: date.end || null, deadline: deadline || null, booked: progress === 'booked', progress };
     })
-    .filter((e) => e.start || e.deadline);
+    // A declined event isn't happening, so it has no lines.
+    .filter((e) => e.progress !== 'declined' && (e.start || e.deadline));
 }
 
 // Every catalog record with a Release date, for the Timeline. A cover in the Image column,

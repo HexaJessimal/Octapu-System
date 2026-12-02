@@ -215,7 +215,8 @@
       return points;
     };
     // A line's projection carries it on from where it ends, a point at the end of each projected
-    // month: last year's same month plus 10%, and the repeating payments due in it.
+    // month: last year's same month, 10% of the average monthly profit, and the repeating
+    // payments due in it.
     const projectedOf = (s) => {
       if (!future.length || !s.projection) return [];
       const last = pointsOf(s.values).pop();
@@ -223,7 +224,7 @@
       return [start].concat(
         future.map((month) => {
           const m = s.projection.months.find((p) => p.month === month);
-          return { day: monthStart(nextMonth(month)), value: m.value, month, in: m.in, out: m.out, lastYear: m.lastYear, recurringIn: m.recurringIn, recurringOut: m.recurringOut };
+          return { day: monthStart(nextMonth(month)), value: m.value, month, in: m.in, out: m.out, lastYear: m.lastYear, growth: m.growth, recurringIn: m.recurringIn, recurringOut: m.recurringOut };
         })
       );
     };
@@ -370,7 +371,10 @@
         drawn.projections.map(({ s, points }) => component('inventory-health-tip-row', { colour: s.colour, style: s.overall ? 'is-projection' : s.style, value: formatMoney(points[k].value), label: s.label })).join('') +
         (basis
           ? component('inventory-health-tip-note', {
-              text: monthName(basis.lastYear.month) + ' plus 10%' + (repeating || basis.recurringIn ? ', with ' + formatMoney(repeating) + ' of repeating payments' : ''),
+              text:
+                monthName(basis.lastYear.month) +
+                (basis.growth < 0 ? ', less 10% of the average monthly loss (' : ', plus 10% of the average monthly profit (') + formatMoney(Math.abs(basis.growth)) + ')' +
+                (repeating || basis.recurringIn ? ', with ' + formatMoney(repeating) + ' of repeating payments' : ''),
             })
           : '') +
         monthTip(drawn.futureBars[k]);

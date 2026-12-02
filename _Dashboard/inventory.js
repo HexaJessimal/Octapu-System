@@ -9,7 +9,9 @@ const { catalogText } = require('./catalogs');
 // Each file's columns, in the order a new file is written. A column's kind decides how it's
 // checked and which control edits it:
 //   date: YYYY-MM-DD.  id: the row's ID.  text, links (URLs split by commas).
-//   ref: an ID from another table.  item: an ID from the table its `by` column names.
+//   ref: an ID from another table; `only` limits its dropdown to suppliers of that Type, though
+//   any supplier is accepted, so a choice made before still saves.
+//   item: an ID from the table its `by` column names.
 //   tentacle: a Tentacles.csv ID.  choice: one of `choices`.
 // A `shared` column is the same on every line of a group, so the page shows it once.
 //   money: GBP, + in and - out.  price: GBP, £0 or more.  quantity: + in and - out.
@@ -24,6 +26,8 @@ const TABLES = {
     columns: [
       { name: 'Date Added', kind: 'date' },
       { name: 'Supplier ID', kind: 'id' },
+      // What a supplier supplies, which decides the dropdowns it's offered in.
+      { name: 'Type', kind: 'choice', choices: ['Service', 'Material', 'Product'] },
       { name: 'Name', kind: 'text', required: true },
       { name: 'Links', kind: 'links' },
       { name: 'Notes', kind: 'text' },
@@ -39,7 +43,7 @@ const TABLES = {
       { name: 'Date Added', kind: 'date' },
       { name: 'Mat ID', kind: 'id' },
       { name: 'Name', kind: 'text', required: true },
-      { name: 'Supplier', kind: 'ref', table: 'suppliers' },
+      { name: 'Supplier', kind: 'ref', table: 'suppliers', only: 'Material' },
       { name: 'Notes', kind: 'text' },
     ],
   },
@@ -52,6 +56,7 @@ const TABLES = {
     columns: [
       { name: 'Date Added', kind: 'date' },
       { name: 'Cat ID', kind: 'id' },
+      { name: 'Supplier ID', kind: 'ref', table: 'suppliers', only: 'Product' },
       { name: 'Tentacle', kind: 'tentacle', required: true },
       { name: 'Name', kind: 'text', required: true },
       { name: 'Sale Price', kind: 'price' },
@@ -87,6 +92,7 @@ const TABLES = {
     columns: [
       { name: 'Date Added', kind: 'date' },
       { name: 'Transaction ID', kind: 'id' },
+      { name: 'Supplier ID', kind: 'ref', table: 'suppliers' },
       { name: 'Tentacle', kind: 'tentacle', required: true },
       { name: 'Amount', kind: 'money', required: true },
       { name: 'Type', kind: 'choice', choices: ['Material', 'Product', 'Monthly', 'Annual'] },
@@ -155,7 +161,11 @@ function usesOf(name, id, tables) {
   const count = (table, test) => records(tables[table], table).filter(test).length;
   const found = [];
   const add = (n, noun) => n && found.push(`${n} ${noun}${n === 1 ? '' : 's'}`);
-  if (name === 'suppliers') add(count('materials', (r) => same(r.Supplier, id)), 'material');
+  if (name === 'suppliers') {
+    add(count('materials', (r) => same(r.Supplier, id)), 'material');
+    add(count('products', (r) => same(r['Supplier ID'], id)), 'product');
+    add(count('transactions', (r) => same(r['Supplier ID'], id)), 'transaction line');
+  }
   if (name === 'materials' || name === 'products') {
     const type = name === 'materials' ? 'material' : 'product';
     if (name === 'products') add(count('recipes', (r) => same(r['Cat ID'], id)), 'recipe line for it');
@@ -498,29 +508,45 @@ function inventoryFigures(tables, tree, today = new Date()) {
 }
 
 // A rough projection of the six months after this one: each month's money in and out are the
-// same month's of last year (from `history`, the { month, in, out } list) plus 10%, with each
-// repeating payment in `series` falling due that month added on. What's left is added to the
-// health so far.
+// same month's of last year (from `history`, the { month, in, out } list), plus 10% of the
+// average monthly profit over the six whole months before this one (`growth`: as money in when
+// it's a profit, as money out when it's a loss), plus each repeating payment in `series`
+// falling due that month. What's left is added to the health so far.
 const PROJECTION_MONTHS = 6;
-const PROJECTION_GROWTH = 1.1;
-function projectionOf(start, history, today, series = []) {
-  const pennies = (n) => Math.round(n * 100) / 100 || 0;
-  let [year, month] = [today.getFullYear(), today.getMonth() + 1];
-  let value = start;
-  const names = Array.from({ length: PROJECTION_MONTHS }, () => {
-    month === 12 ? ((month = 1), year++) : month++;
+const PROFIT_MONTHS = 6;
+const PROFIT_SHARE = 0.1;
+// The YYYY-MM `count` months from `year` and `month` (1–12), `step` apart: +1 forwards, -1 back.
+function monthsFrom(year, month, count, step) {
+  return Array.from({ length: count }, () => {
+    month += step;
+    if (month > 12) [month, year] = [1, year + 1];
+    if (month < 1) [month, year] = [12, year - 1];
     return year + '-' + String(month).padStart(2, '0');
   });
+}
+function projectionOf(start, history, today, series = []) {
+  const pennies = (n) => Math.round(n * 100) / 100 || 0;
+  const [year, month] = [today.getFullYear(), today.getMonth() + 1];
+  const names = monthsFrom(year, month, PROJECTION_MONTHS, 1);
+  // A month with no lines is a month with no profit, so it still counts towards the average.
+  const profitOf = (name) => {
+    const m = history.find((h) => h.month === name);
+    return m ? m.in - m.out : 0;
+  };
+  const averageProfit = monthsFrom(year, month, PROFIT_MONTHS, -1).reduce((sum, name) => sum + profitOf(name), 0) / PROFIT_MONTHS;
+  const growth = averageProfit * PROFIT_SHARE;
   const due = recurringByMonth(series, names);
+  let value = start;
   const months = names.map((name, i) => {
     const lastYear = (Number(name.slice(0, 4)) - 1) + name.slice(4);
     const before = history.find((m) => m.month === lastYear) || { in: 0, out: 0 };
-    const moneyIn = before.in * PROJECTION_GROWTH + due[i].in;
-    const moneyOut = before.out * PROJECTION_GROWTH + due[i].out;
+    const moneyIn = before.in + Math.max(growth, 0) + due[i].in;
+    const moneyOut = before.out + Math.max(-growth, 0) + due[i].out;
     value += moneyIn - moneyOut;
     return {
       month: name,
       lastYear: { month: lastYear, in: before.in, out: before.out },
+      growth: pennies(growth),
       in: pennies(moneyIn),
       out: pennies(moneyOut),
       recurringIn: pennies(due[i].in),
@@ -528,7 +554,7 @@ function projectionOf(start, history, today, series = []) {
       value: pennies(value),
     };
   });
-  return { start, months };
+  return { start, averageProfit: pennies(averageProfit), months };
 }
 
 // ---------- repeating payments ----------
@@ -560,7 +586,7 @@ function recurringSeries(lines, today) {
       const months = recurringMonths(r.Type);
       const due = addPeriod(r['Date Added'], months, 'M');
       const lapses = addPeriod(months === 1 ? r['Date Added'] : due, LAPSE_DAYS, 'D');
-      return { id: r['Transaction ID'], index: r.index, tentacle: r.Tentacle, type: r.Type, notes: r.Notes, amount: r.amount, last: r['Date Added'], months, due, lapses };
+      return { id: r['Transaction ID'], index: r.index, supplier: r['Supplier ID'] || '', tentacle: r.Tentacle, type: r.Type, notes: r.Notes, amount: r.amount, last: r['Date Added'], months, due, lapses };
     })
     .filter((s) => !today || today <= s.lapses);
 }
@@ -595,7 +621,7 @@ function recurringEstimates(tables, today, days = ESTIMATE_DAYS) {
       from: s.id,
       due: s.due,
       overdue: s.due < today,
-      values: { 'Date Added': s.due, Tentacle: s.tentacle, Amount: s.amount.toFixed(2), Type: s.type, Notes: s.notes },
+      values: { 'Date Added': s.due, 'Supplier ID': s.supplier, Tentacle: s.tentacle, Amount: s.amount.toFixed(2), Type: s.type, Notes: s.notes },
     }));
 }
 

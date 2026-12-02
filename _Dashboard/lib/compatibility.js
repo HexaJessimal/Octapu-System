@@ -4,24 +4,24 @@
 const fs = require('fs');
 const path = require('path');
 const {
-  parseHeader, createMatcher, taskBlockLines, findTodos, STORAGE_FORMAT, projectTitleError,
+  parseHeader, createMatcher, taskBlockLines, findTodos, STORAGE_FORMAT, formatDate, projectTitleError,
   parseTimeframes, LEADER_FIELD, OLD_LEADER_FIELD, parseColours,
   renameColourRows, removeOptionRow,
 } = require('../todos');
 const {
   tentacleProblems, projectProblems, unknownMarkdown, hasDashboardStructure, applyFixes,
   milestoneTitles, ARCHIVE_FIELDS, parseNamedEntries, renameOldLeader, parseEntries, eventDateValue,
-  readOldEventDate, setInlineField, markTaskLists,
+  readOldEventDate, setInlineField, removeEntryField, markTaskLists,
 } = require('../document-edits');
 const { RENAMED, RENAMED_COLOURS, renamed, renameDir: renameDirIn } = require('./renames');
 const { logName, isLogOf } = require('../changes');
 const { readText, disk, currentRoot, at, readIfExists } = require('./context');
 const {
-  TENTACLE_PREFIX, NETWORKING_PREFIX, NETWORKING, isValidEventValue, isNetworkingField, isArchived,
+  TENTACLE_PREFIX, NETWORKING_PREFIX, NETWORKING, isValidEventValue, isNetworkingField, isArchived, bookingStatus, oldBookingStatus,
   STATUS_PREFIX, listMarkdown, parseProjectDirs, readOptions, listProjects,
   primaryFile, readProjectFile, projectTitle, namedFile, readStatuses, readTentacles, readLeaders,
   tentaclePlace, primaryTentacleFile, tentacleFiles, writeFileSafely, updateProjectFile, isFolder,
-  folderTentacle, fileTitle, editLabelFile, DEFAULT_COLOURS_FILE, splitList,
+  folderTentacle, fileTitle, editLabelFile, DEFAULT_COLOURS_FILE, splitList, tentacleTree, readArchivedTentacleIds,
 } = require('./store');
 const { entryTaskLines } = require('./tasks');
 const { NOT_FOUND, eventFieldTarget } = require('./networking');
@@ -30,9 +30,10 @@ const { TABLES: INVENTORY_TABLES, TABLE_NAMES: INVENTORY_NAMES, headingProblems,
 const { readTables, tablePath } = require('./inventory');
 
 // What Fix issues would write for each of an event's own-control fields that needs it, as
-// { at, value } (at: its place in the page's fields), with the problems found. A value that
-// can't be converted is left alone and shown as an error.
-function eventFixes(entry) {
+// { at, value } (at: its place in the page's fields), and the old fields it would remove, as
+// { remove } (their match), with the problems found. A value that can't be converted is left
+// alone and shown as an error.
+function eventFixes(entry, today = formatDate(new Date(), STORAGE_FORMAT)) {
   const fields = NETWORKING.events.fields;
   const problems = [];
   const fixes = [];
@@ -40,21 +41,31 @@ function eventFixes(entry) {
     problems.push({ text, kind: 'fixable' });
     fixes.push({ at, value });
   };
+  const oldFields = NETWORKING.events.oldFields.map((spec) => entry.fields.find((f) => f.label !== null && spec.match.test(f.label))).filter(Boolean);
   fields.forEach((spec, at) => {
     if (!spec.kind) return;
     const found = entry.fields.find((f) => f.label !== null && spec.match.test(f.label));
-    if (!found) return fixable(`Missing ${spec.label}`, at, spec.kind === 'yesno' ? 'No' : '');
+    // An event written before Booking Status has Application Submitted and Booking Confirmed
+    // instead: they become its Booking Status, and are removed.
+    if (!found && spec.kind === 'choice' && oldFields.length) {
+      const status = oldBookingStatus(entry, today);
+      const was = oldFields.map((f) => `${f.label} "${f.value.trim() || 'blank'}"`).join(' and ');
+      const why = status === 'Declined' ? ', as the event is over' : status === 'Applied' ? ', as the event is still to come' : '';
+      return fixable(`${was} will become Booking Status: ${status}${why}`, at, status);
+    }
+    if (!found) return fixable(`Missing ${spec.label}`, at, spec.kind === 'choice' ? 'Proposed' : '');
     const value = found.value.trim();
     const renamed = found.label !== spec.label;
+    if (spec.kind === 'choice' && value && bookingStatus(value) && bookingStatus(value) !== value) {
+      return fixable(`${spec.label} "${value}" will become ${bookingStatus(value)}`, at, bookingStatus(value));
+    }
     if (isValidEventValue(spec.kind, value)) {
       // Rewritten on one line under its new name, keeping the value.
       if (renamed || (value && !found.inline)) fixable(renamed ? `"${found.label}" should be called ${spec.label}` : `${spec.label} should be on the same line as its label`, at, value);
       return;
     }
-    if (spec.kind === 'yesno') {
-      const answer = /^(y|yes|true|x|done)$/i.test(value) ? 'Yes' : /^(n|no|false)$/i.test(value) ? 'No' : null;
-      if (answer) return fixable(`${spec.label} "${value}" will become ${answer}`, at, answer);
-      return problems.push({ text: `${spec.label} "${value}" isn't Yes or No`, kind: 'error' });
+    if (spec.kind === 'choice') {
+      return problems.push({ text: `${spec.label} "${value}" isn't Proposed, Applied, Booked or Declined. Choose one on the Events page.`, kind: 'error' });
     }
     const old = readOldEventDate(value);
     if (old && (spec.kind === 'range' || old.start === old.end)) {
@@ -63,10 +74,19 @@ function eventFixes(entry) {
     }
     problems.push({ text: `${spec.label} "${value.replace(/\s*\n\s*/g, ' ')}" isn't a date the dashboard can read. Change it on the Events page.`, kind: 'error' });
   });
+  // The old fields go once they're in Booking Status (or it already has one), as they're no
+  // longer read.
+  const converting = fixes.some((f) => fields[f.at].kind === 'choice') && oldFields.length;
+  NETWORKING.events.oldFields.forEach((spec) => {
+    const found = oldFields.find((f) => spec.match.test(f.label));
+    if (!found) return;
+    if (!converting) problems.push({ text: `${found.label} is no longer used, as Booking Status has replaced it`, kind: 'fixable' });
+    fixes.push({ remove: (label) => spec.match.test(label) });
+  });
   return { problems, fixes };
 }
 
-// Every event whose date or Yes/No fields need changing, and how many were checked.
+// Every event whose date or Booking Status fields need changing, and how many were checked.
 // Milestone names in an Active Timeframe's brackets that aren't milestones in the file. They
 // can't be guessed, so they're shown in pink to change by hand.
 function unknownTimeframeMilestones(content) {
@@ -115,7 +135,10 @@ async function fixEvent(line, title) {
     const entry = parseEntries(content, page.level, isField).flatMap((s) => s.entries).find((e) => e.line === line && e.title === title);
     if (!entry) return null;
     // Each change leaves the heading's line where it was, so the entry can be found again.
-    return eventFixes(entry).fixes.reduce((out, { at, value }) => out && setInlineField(out, page.level, isField, line, title, eventFieldTarget(at), value), content);
+    return eventFixes(entry).fixes.reduce(
+      (out, fix) => out && (fix.remove ? removeEntryField(out, page.level, isField, line, title, fix.remove) : setInlineField(out, page.level, isField, line, title, eventFieldTarget(fix.at), fix.value)),
+      content
+    );
   });
 }
 
@@ -140,7 +163,9 @@ async function incompatibleProjects() {
     for (const file of project.files) {
       checked++;
       const content = await readProjectFile(project, file);
-      const problems = projectFileProblems(project, file, content, { tentacles, leaders });
+      // A project whose tentacle has gone is moved or archived once, from its main file. An
+      // archived project can keep the tentacle it had.
+      const problems = projectFileProblems(project, file, content, { tentacles, leaders }).filter((p) => p.choose !== 'tentacle' || (file === main && !isArchived(project)));
       problems.push(...strayStatusProblems(content, statuses, taskBlockLines(content)));
       problems.push(...unknownTimeframeMilestones(content));
       // Without a file named after the project, its main file is only a guess, so the
@@ -166,7 +191,7 @@ async function incompatibleProjects() {
     checked++;
     rows.push({ name: entry.title, archiveLine: entry.line, file: path.basename(at().ARCHIVE_FILE), problems: [OLD_LEADER_PROBLEM] });
   }
-  return { checked, rows, leaders: leaders.map(({ id, name }) => ({ id, name })) };
+  return { checked, rows, leaders: leaders.map(({ id, name }) => ({ id, name })), tentacles: tentacleTree(tentacles).map(({ id, name, level }) => ({ id, name, level })) };
 }
 
 // Archive entries written before tentacles, whose leader is still called Owner.
@@ -332,8 +357,9 @@ async function fixCoreFile(key, file) {
 // Inventory files whose headings need changing, or whose rows break the rules the Inventory
 // pages keep to. Only headings can be fixed: rows need someone to decide what they meant.
 async function incompatibleInventory() {
-  const [tables, tentacles] = await Promise.all([readTables(), readTentacles()]);
-  const rows = rowProblems(tables, tentacles.map((t) => t.id));
+  // Rows naming an archived tentacle are history, not mistakes.
+  const [tables, tentacles, archived] = await Promise.all([readTables(), readTentacles(), readArchivedTentacleIds()]);
+  const rows = rowProblems(tables, tentacles.map((t) => t.id).concat(archived));
   const found = INVENTORY_NAMES.filter((name) => !tables[name].missing).map((name) => ({
     key: name,
     name: INVENTORY_TABLES[name].title,
@@ -470,4 +496,5 @@ module.exports = {
   incompatibleTentacles,
   incompatibleInventory,
   fixCompatibility,
+  renameWithLogs,
 };

@@ -389,6 +389,18 @@ function addEntry(markdown, level, sectionTitle, title, labels) {
   return insertLine(markdown, last, ['', `${'#'.repeat(level)} ${title}`, '---', '', ...body, '---']);
 }
 
+// The markdown with a `## title` section for entries, such as ## Leads in Contacts.md. One
+// that's missing goes after the last section `belongs` says is listed with it (## Contacts),
+// or at the end of the file.
+function ensureEntrySection(markdown, level, title, belongs) {
+  const sections = parseEntries(markdown, level);
+  if (sections.some((s) => s.title === title)) return markdown;
+  const raw = rawLines(markdown);
+  const after = sections.filter((s) => belongs(s.title)).pop();
+  const last = after ? lastContentLine(raw, after.line, after.end || raw.length) : lastContentLine(raw, 1, raw.length);
+  return insertLine(markdown, last, ['', `## ${title}`]);
+}
+
 // Removes an entry from its heading up to the next one. Returns null if it has changed.
 function removeEntry(markdown, level, line, title) {
   const entry = allEntries(markdown, level).find((e) => e.line === line);
@@ -471,6 +483,20 @@ function eventTiming(value, today) {
 // field that `matches`, or adds it after the last field before it in the page's order.
 // `before` tells whether a label comes earlier in that order. Returns null if the entry has
 // changed.
+// Removes a field from an entry: its label to the end of its value, with the blank line before
+// it. Returns the markdown as it is if the field isn't there, or null if the entry has changed.
+function removeEntryField(markdown, level, isField, entryLine, title, matches) {
+  const entry = allEntries(markdown, level, isField).find((e) => e.line === entryLine && e.title === title);
+  if (!entry) return null;
+  const field = entry.fields.find((f) => f.label !== null && matches(f.label));
+  if (!field) return markdown;
+  const raw = rawLines(markdown);
+  let end = field.lastLine;
+  while (end > field.line && isBlank(raw[end - 1])) end--;
+  const start = field.line > 1 && isBlank(raw[field.line - 2]) ? field.line - 1 : field.line;
+  return removeLines(markdown, start, end);
+}
+
 function setInlineField(markdown, level, isField, entryLine, title, { label, matches, before }, value) {
   const entry = allEntries(markdown, level, isField).find((e) => e.line === entryLine && e.title === title);
   if (!entry) return null;
@@ -564,9 +590,17 @@ function projectProblems(markdown, folderTentacle, tentacles, leaders, folderTyp
   const type = header.projectType;
   if (!type) problems.push(missingField('Project Type'));
   else if (!type.known) problems.push(problem(`Project Type "${type.value}" isn't Milestone or Ongoing`));
-  if (!tentacles.some((o) => o.id === folderTentacle)) problems.push(problem(`Folder's tentacle "${folderTentacle}" isn't in Tentacles.csv`));
+  // A project whose tentacle isn't in Tentacles.csv (archived, say) can be moved to another
+  // tentacle, or archived, from the Compatibility page. Its title naming the same missing
+  // tentacle is part of the same problem.
+  const orphan = !tentacles.some((o) => o.id === folderTentacle);
+  if (orphan) {
+    const text = `Folder's tentacle "${folderTentacle}" isn't in Tentacles.csv. Move the project to another tentacle, or archive it`;
+    problems.push(tentacles.length ? { text, kind: 'fixable', fix: { tentacle: true }, choose: 'tentacle' } : problem(text));
+  }
+  const titleWord = header.title ? header.title.rest.split(/\s+/)[0] : '';
   if (!header.title) problems.push(missingTitle());
-  else if (!header.title.tentacle) problems.push(problem("Page title doesn't start with a tentacle from Tentacles.csv"));
+  else if (!header.title.tentacle && !(orphan && titleWord === folderTentacle)) problems.push(problem("Page title doesn't start with a tentacle from Tentacles.csv"));
   // Leader problems let Fix issues set a leader picked on the Compatibility page.
   const leaderProblem = (text) => (leaders.length ? { text, kind: 'fixable', fix: { leader: true }, choose: 'leader' } : problem(text));
   // An old Owner field is renamed rather than a new Leader added. Its value is checked once
@@ -1375,6 +1409,7 @@ module.exports = {
   addEntryField,
   addEntryTask,
   addEntry,
+  ensureEntrySection,
   removeEntry,
   eventTiming,
   latestDate,
@@ -1382,6 +1417,7 @@ module.exports = {
   eventDateValue,
   readOldEventDate,
   setInlineField,
+  removeEntryField,
   addTask,
   isTaskList,
   addReview,

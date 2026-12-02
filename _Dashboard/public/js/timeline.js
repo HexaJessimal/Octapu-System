@@ -190,7 +190,12 @@
     const join = (fromBar, toBar, met) => {
       const from = fromBar.getBoundingClientRect();
       const to = toBar.getBoundingClientRect();
-      return component('gantt-arrow-path', { met: met || 'complete' in fromBar.dataset, route: arrowPath(from.right - box.left, middle(from), to.left - box.left, middle(to)) });
+      return component('gantt-arrow-path', {
+        met: met || 'complete' in fromBar.dataset,
+        from: fromBar.dataset.card,
+        to: toBar.dataset.card,
+        route: arrowPath(from.right - box.left, middle(from), to.left - box.left, middle(to)),
+      });
     };
     const rowOf = new Map(rows.map((row) => [row.folder, row]));
     const paths = rows.flatMap((row) =>
@@ -506,9 +511,9 @@
     return y * 12 + m - 1;
   };
 
-  // A cyan line at each application deadline still to meet, and a line at each event, or a
-  // band with a line at each end for an event of several days: purple once it's booked,
-  // and grey until then.
+  // A cyan line at each application deadline still to meet (a Proposed event's), and a line at
+  // each event, or a band with a line at each end for an event of several days: purple once
+  // it's Booked, and grey while Proposed or Applied. Declined events aren't sent.
   function eventMarks(events, start) {
     const show = window.PMS.displayDate;
     // Each line's card links to the event on the Events page.
@@ -518,7 +523,7 @@
       .flatMap((e) => {
         const marks = [];
         const kind = e.booked ? 'event' : 'unbooked';
-        const label = e.booked ? 'Booked event' : 'Event, not booked';
+        const label = e.booked ? 'Booked event' : e.progress === 'applied' ? 'Event, applied for' : 'Event, proposed';
         if (e.deadline && !hidden.has('deadlines')) marks.push(component('gantt-mark', { kind: 'deadline', at: monthPosition(e.deadline, start).toFixed(4), card: eventCard(e, 'deadline', 'Application deadline', show(e.deadline)) }));
         if (hidden.has('bookings')) return marks;
         if (e.start && e.end !== e.start) {
@@ -728,22 +733,47 @@
     }, 250);
   }
 
+  // ---------- a hovered timeframe's arrows ----------
+
+  // Pointing at a timeframe hides every arrow but those joining it, and those joining the bars
+  // they lead to or from, so its own dependencies stand out from the rest.
+  function showArrowsOf(bar) {
+    const paths = Array.from(contentEl.querySelectorAll('.gantt-arrows > path'));
+    const key = bar.dataset.card;
+    const touches = (path, card) => path.dataset.from === card || path.dataset.to === card;
+    const near = new Set([key]);
+    paths.filter((path) => touches(path, key)).forEach((path) => near.add(path.dataset.from).add(path.dataset.to));
+    paths.forEach((path) => path.classList.toggle('is-hidden', ![...near].some((card) => touches(path, card))));
+  }
+
+  function showAllArrows() {
+    contentEl.querySelectorAll('.gantt-arrows > path.is-hidden').forEach((path) => path.classList.remove('is-hidden'));
+  }
+
+  const barOf = (el) => (el && el.closest ? el.closest('.gantt-bar') : null);
+
   contentEl.addEventListener('mouseover', (e) => {
     const target = cardTarget(e.target);
     if (target && cardTarget(e.relatedTarget) !== target) showCard(target, e.clientX, e.clientY);
+    const bar = barOf(e.target);
+    if (bar && barOf(e.relatedTarget) !== bar) showArrowsOf(bar);
   });
   contentEl.addEventListener('mouseout', (e) => {
     const target = cardTarget(e.target);
     if (target && cardTarget(e.relatedTarget) !== target) hideCard();
+    const bar = barOf(e.target);
+    if (bar && barOf(e.relatedTarget) !== bar) showAllArrows();
   });
   contentEl.addEventListener('focusin', (e) => {
     const target = cardTarget(e.target);
     if (!target) return;
     const r = target.getBoundingClientRect();
     showCard(target, r.left, r.bottom);
+    if (barOf(target)) showArrowsOf(barOf(target));
   });
   contentEl.addEventListener('focusout', (e) => {
     if (cardTarget(e.target)) hideCard();
+    if (barOf(e.target)) showAllArrows();
   });
 
   // A click on a project's timeframe opens its edit form, as the pencil beside it on the

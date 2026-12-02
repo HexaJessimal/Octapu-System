@@ -6,9 +6,9 @@ const fs = require('fs');
 const path = require('path');
 const {
   parseStatuses, withDefaultStatuses, parseTentacles, parseLeaders, parseOptions, parseHeader,
-  withAdvance, tentacleChain, AGENDA_GROUPS, dependencyEntries,
+  withAdvance, tentacleChain, AGENDA_GROUPS, dependencyEntries, formatDate, STORAGE_FORMAT,
 } = require('../todos');
-const { ARCHIVE_FIELDS, parseNamedEntries, parseEventDate, milestoneTitles } = require('../document-edits');
+const { ARCHIVE_FIELDS, parseNamedEntries, parseEventDate, readOldEventDate, milestoneTitles } = require('../document-edits');
 const { isDateColumn, parseCatalogFileName, parseCatalog, nextCatalogNumber } = require('../catalogs');
 const { RENAMED } = require('./renames');
 const { diffLines, logName, appendToLog, isConflictCopy } = require('../changes');
@@ -34,7 +34,8 @@ const NETWORKING = {
     noun: 'contact',
     file: 'Contacts.md',
     level: 3,
-    section: /^contacts$/i,
+    // Contacts and leads are two ## sections of the same file, shown as two tabs of one page.
+    section: /^(contacts|leads)$/i,
     fields: [
       field('Contact Details'),
       field('Links'),
@@ -54,34 +55,52 @@ const NETWORKING = {
       field('Artist/s'),
       eventField('Application Deadline', 'date'),
       eventField('Event Date', 'range', /^(event )?date$/i),
-      eventField('Application Submitted', 'yesno'),
-      eventField('Booking Confirmed', 'yesno'),
+      eventField('Booking Status', 'choice'),
       ...['Venue', 'Main Contact', 'Details', 'Payment', 'Tasks'].map((label) => field(label)),
     ],
+    // The Yes/No fields Booking Status replaced. They're still read, so an event works until
+    // Compatibility turns them into its Booking Status, but no longer shown or written.
+    oldFields: [field('Application Submitted'), field('Booking Confirmed')],
   },
 };
 
 // The events fields written on one line and edited with their own controls, by `kind`: a
-// single date, a date or range of dates, or Yes or No.
+// single date, a date or range of dates, or one of BOOKING_STATUSES.
 function eventField(label, kind, match) {
   return Object.assign(field(label, match), { kind });
 }
-const YES_NO = ['Yes', 'No'];
-const isValidEventValue = (kind, value) => (kind === 'yesno' ? !value.trim() || YES_NO.includes(value.trim()) : parseEventDate(value, kind === 'range') !== null);
-// The value of an event's field, found by its label in the page's list of fields.
+// How far an event has got. A new event starts Proposed.
+const BOOKING_STATUSES = ['Proposed', 'Applied', 'Booked', 'Declined'];
+const bookingStatus = (value) => BOOKING_STATUSES.find((s) => s.toLowerCase() === String(value).trim().toLowerCase()) || null;
+const isValidEventValue = (kind, value) => (kind === 'choice' ? !value.trim() || Boolean(bookingStatus(value)) : parseEventDate(value, kind === 'range') !== null);
+// The value of an event's field, found by its label in the page's list of fields (or the
+// old ones Booking Status replaced).
 function eventValue(entry, label) {
-  const spec = NETWORKING.events.fields.find((f) => f.label === label);
+  const spec = NETWORKING.events.fields.concat(NETWORKING.events.oldFields).find((f) => f.label === label);
   const found = entry.fields.find((f) => f.label !== null && spec.match.test(f.label));
   return found ? found.value.trim() : '';
 }
 const eventDateOf = (entry) => eventValue(entry, 'Event Date');
-// How far an event has got: booked once Booking Confirmed is Yes, else applied once
-// Application Submitted is Yes, else open.
-function eventProgress(entry) {
-  if (eventValue(entry, 'Booking Confirmed') === 'Yes') return 'booked';
-  return eventValue(entry, 'Application Submitted') === 'Yes' ? 'applied' : 'open';
+const hasOldBookingFields = (entry) => NETWORKING.events.oldFields.some((spec) => entry.fields.some((f) => f.label !== null && spec.match.test(f.label)));
+// The Booking Status an event written with the old Yes/No fields has: booked is Booked;
+// applied but not booked is Applied while the event's still to come, or Declined once it's
+// over (`today`, YYYY-MM-DD); not applied is Proposed. An event with no date is still to come.
+// A date typed by hand, which Compatibility converts in the same fix, is read too.
+function oldBookingStatus(entry, today) {
+  const yes = (label) => /^(y|yes|true|x|done)$/i.test(eventValue(entry, label));
+  if (yes('Booking Confirmed')) return 'Booked';
+  if (!yes('Application Submitted')) return 'Proposed';
+  const date = parseEventDate(eventDateOf(entry)) || readOldEventDate(eventDateOf(entry)) || {};
+  const last = date.end || date.start;
+  return last && last < today ? 'Declined' : 'Applied';
 }
-const isNetworkingField = (page) => (label) => page.fields.some((f) => f.match.test(label));
+// How far an event has got, in lower case: proposed, applied, booked or declined. One still
+// written the old way is read as Compatibility would convert it.
+function eventProgress(entry, today = formatDate(new Date(), STORAGE_FORMAT)) {
+  const status = bookingStatus(eventValue(entry, 'Booking Status')) || (hasOldBookingFields(entry) ? oldBookingStatus(entry, today) : 'Proposed');
+  return status.toLowerCase();
+}
+const isNetworkingField = (page) => (label) => page.fields.concat(page.oldFields || []).some((f) => f.match.test(label));
 const DEFAULT_ROUNDUP_DAYS = 7; // only used if Options.csv doesn't set a usable ROUNDUP
 const DEFAULT_COLOURS_FILE = path.resolve(DASHBOARD_DIR, 'defaults', 'Colours.csv');
 const SETUP_DATE_FORMATS = ['DD.MM.YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'];
@@ -302,6 +321,15 @@ async function readLabelFile(file, parse, fallback) {
 
 const readStatuses = async () => withAdvance(withDefaultStatuses(await readLabelFile(at().STATUS_FILE, parseStatuses, [])));
 const readTentacles = () => readLabelFile(at().TENTACLES_FILE, parseTentacles, []);
+
+// Archived tentacles' folders are kept in _Tentacles/_Archive, with a record of each one's row
+// (lib/retag.js archiveTentacle). Their IDs stay valid in the Inventory, whose old rows name them.
+const TENTACLE_ARCHIVE_DIR = '_Archive';
+const TENTACLE_ARCHIVE_RECORD = 'Archived Tentacles.csv';
+async function readArchivedTentacleIds() {
+  const text = await readIfExists(path.join(at().TENTACLE_DIR, TENTACLE_ARCHIVE_DIR, TENTACLE_ARCHIVE_RECORD));
+  return text === null ? [] : parseCatalog(text).rows.map((row) => (row[0] || '').trim()).filter(Boolean);
+}
 const readLeaders = () => readLabelFile(at().LEADERS_FILE, parseLeaders, []);
 
 // On/off options and their values when Options.csv doesn't have them. The Options page always
@@ -644,7 +672,10 @@ module.exports = {
   NETWORKING_PREFIX,
   field,
   NETWORKING,
-  YES_NO,
+  BOOKING_STATUSES,
+  bookingStatus,
+  oldBookingStatus,
+  hasOldBookingFields,
   isValidEventValue,
   eventValue,
   eventDateOf,
@@ -682,6 +713,9 @@ module.exports = {
   mainFirst,
   readStatuses,
   readTentacles,
+  readArchivedTentacleIds,
+  TENTACLE_ARCHIVE_DIR,
+  TENTACLE_ARCHIVE_RECORD,
   readLeaders,
   SWITCH_OPTIONS,
   SWITCH_VALUES,

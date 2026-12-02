@@ -1,164 +1,164 @@
-Date Added,Transaction ID,Tentacle,Amount,Type,Item,Quantity,Status,Notes
-2025-12-01,TRA0001,INK,-420.00,Material,M1,200,Approved,Vinyl order
-2025-12-01,TRA0001,INK,-180.00,Material,M2,200,Approved,Sleeves
-2025-12-01,TRA0001,INK,-120.00,Material,M3,100,Approved,Cassette shells
-2025-12-01,TRA0001,INK,-160.00,Material,M5,400,Approved,Mailers
-2025-12-03,TRA0002,SHOP,-250.00,Material,M4,100,Approved,Totes
-2025-12-03,TRA0002,SHOP,-80.00,Material,M6,100,Approved,Tote printing
-2025-12-09,TRA0003,TIDE,0.00,Product,INK001,150,Approved,Pressed
-2025-12-09,TRA0003,TIDE,0.00,Material,M1,-150,Approved,Used
-2025-12-09,TRA0003,TIDE,0.00,Material,M2,-150,Approved,Used
-2025-12-09,TRA0003,TIDE,0.00,Material,M5,-150,Approved,Used
-2025-12-10,TRA0004,CORAL,0.00,Product,INK002,100,Approved,Pressed
-2025-12-10,TRA0004,CORAL,0.00,Material,M3,-100,Approved,Used
-2025-12-10,TRA0004,CORAL,0.00,Material,M5,-100,Approved,Used
-2025-12-12,TRA0005,SHOP,0.00,Product,MER001,80,Approved,Pressed
-2025-12-12,TRA0005,SHOP,0.00,Material,M4,-80,Approved,Used
-2025-12-12,TRA0005,SHOP,0.00,Material,M6,-80,Approved,Used
-2025-12-19,TRA0006,CORAL,380.00,,,,Approved,Midwinter Showcase door split
-2025-12-19,TRA0006,CORAL,-120.00,,,,Approved,Sound engineer
-2026-01-02,TRA0007,INK,-25.00,,,,Approved,Bandcamp label account
-2026-01-08,TRA0008,TIDE,36.00,Product,INK001,-2,Approved,Shop orders
-2026-01-08,TRA0008,CORAL,18.00,Product,INK002,-2,Approved,Shop orders
-2026-01-08,TRA0008,SHOP,24.00,Product,MER001,-2,Approved,Shop orders
-2026-01-08,TRA0008,SHOP,-19.50,,,,Approved,Postage
-2026-01-22,TRA0009,TIDE,90.00,Product,INK001,-5,Approved,Shop orders
-2026-01-22,TRA0009,CORAL,36.00,Product,INK002,-4,Approved,Shop orders
-2026-01-22,TRA0009,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
-2026-01-22,TRA0009,SHOP,-18.50,,,,Approved,Postage
-2026-02-02,TRA0010,INK,-25.00,,,,Approved,Bandcamp label account
-2026-02-08,TRA0011,TIDE,72.00,Product,INK001,-4,Approved,Shop orders
-2026-02-08,TRA0011,CORAL,27.00,Product,INK002,-3,Approved,Shop orders
-2026-02-08,TRA0011,SHOP,24.00,Product,MER001,-2,Approved,Shop orders
-2026-02-08,TRA0011,SHOP,-19.50,,,,Approved,Postage
-2026-02-22,TRA0012,TIDE,36.00,Product,INK001,-2,Approved,Shop orders
-2026-02-22,TRA0012,CORAL,54.00,Product,INK002,-6,Approved,Shop orders
-2026-02-22,TRA0012,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
-2026-02-22,TRA0012,SHOP,-18.50,,,,Approved,Postage
-2026-03-02,TRA0013,INK,-25.00,,,,Approved,Bandcamp label account
-2026-03-08,TRA0014,TIDE,90.00,Product,INK001,-5,Approved,Shop orders
-2026-03-08,TRA0014,CORAL,18.00,Product,INK002,-2,Approved,Shop orders
-2026-03-08,TRA0014,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
-2026-03-08,TRA0014,SHOP,-15.50,,,,Approved,Postage
-2026-03-22,TRA0015,TIDE,90.00,Product,INK001,-5,Approved,Shop orders
-2026-03-22,TRA0015,CORAL,63.00,Product,INK002,-7,Approved,Shop orders
-2026-03-22,TRA0015,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
-2026-03-22,TRA0015,SHOP,-12.50,,,,Approved,Postage
-2026-03-14,TRA0016,TIDE,0.00,Product,INK001,-1,Approved,Promo copy for the Deep Sea Gazette
-2026-04-02,TRA0017,INK,-25.00,,,,Approved,Bandcamp label account
-2026-04-08,TRA0018,TIDE,54.00,Product,INK001,-3,Approved,Shop orders
-2026-04-08,TRA0018,CORAL,18.00,Product,INK002,-2,Approved,Shop orders
-2026-04-08,TRA0018,SHOP,48.00,Product,MER001,-4,Approved,Shop orders
-2026-04-08,TRA0018,SHOP,-17.50,,,,Approved,Postage
-2026-04-22,TRA0019,TIDE,36.00,Product,INK001,-2,Approved,Shop orders
-2026-04-22,TRA0019,CORAL,45.00,Product,INK002,-5,Approved,Shop orders
-2026-04-22,TRA0019,SHOP,48.00,Product,MER001,-4,Approved,Shop orders
-2026-04-22,TRA0019,SHOP,-18.50,,,,Approved,Postage
-2026-04-18,TRA0020,CORAL,520.00,,,,Approved,Spring Showcase fee
-2026-04-18,TRA0020,CORAL,-180.00,,,,Approved,Van hire
-2026-05-02,TRA0021,INK,-25.00,,,,Approved,Bandcamp label account
-2026-05-22,TRA0022,INK,-440.00,Material,M1,200,Approved,Vinyl order
-2026-05-22,TRA0022,INK,-190.00,Material,M2,200,Approved,Sleeves
-2026-05-08,TRA0023,TIDE,72.00,Product,INK001,-4,Approved,Shop orders
-2026-05-08,TRA0023,CORAL,45.00,Product,INK002,-5,Approved,Shop orders
-2026-05-08,TRA0023,SHOP,48.00,Product,MER001,-4,Approved,Shop orders
-2026-05-08,TRA0023,SHOP,-9.50,,,,Approved,Postage
-2026-05-22,TRA0024,TIDE,54.00,Product,INK001,-3,Approved,Shop orders
-2026-05-22,TRA0024,CORAL,54.00,Product,INK002,-6,Approved,Shop orders
-2026-05-22,TRA0024,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
-2026-05-22,TRA0024,SHOP,-21.50,,,,Approved,Postage
-2026-06-02,TRA0025,INK,-25.00,,,,Approved,Bandcamp label account
-2026-06-05,TRA0026,CORAL,0.00,Product,INK003,120,Approved,Pressed
-2026-06-05,TRA0026,CORAL,0.00,Material,M1,-120,Approved,Used
-2026-06-05,TRA0026,CORAL,0.00,Material,M2,-120,Approved,Used
-2026-06-05,TRA0026,CORAL,0.00,Material,M5,-120,Approved,Used
-2026-06-08,TRA0027,TIDE,72.00,Product,INK001,-4,Approved,Shop orders
-2026-06-08,TRA0027,CORAL,36.00,Product,INK002,-4,Approved,Shop orders
-2026-06-08,TRA0027,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
-2026-06-08,TRA0027,CORAL,66.00,Product,INK003,-3,Approved,Shop orders
-2026-06-08,TRA0027,SHOP,-21.50,,,,Approved,Postage
-2026-06-22,TRA0028,TIDE,36.00,Product,INK001,-2,Approved,Shop orders
-2026-06-22,TRA0028,CORAL,36.00,Product,INK002,-4,Approved,Shop orders
-2026-06-22,TRA0028,SHOP,24.00,Product,MER001,-2,Approved,Shop orders
-2026-06-22,TRA0028,CORAL,110.00,Product,INK003,-5,Approved,Shop orders
-2026-06-22,TRA0028,SHOP,-21.50,,,,Approved,Postage
-2026-07-02,TRA0029,INK,-25.00,,,,Approved,Bandcamp label account
-2026-07-08,TRA0030,TIDE,108.00,Product,INK001,-6,Approved,Shop orders
-2026-07-08,TRA0030,CORAL,45.00,Product,INK002,-5,Approved,Shop orders
-2026-07-08,TRA0030,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
-2026-07-08,TRA0030,CORAL,44.00,Product,INK003,-2,Approved,Shop orders
-2026-07-08,TRA0030,SHOP,-8.50,,,,Approved,Postage
-2026-07-22,TRA0031,TIDE,90.00,Product,INK001,-5,Approved,Shop orders
-2026-07-22,TRA0031,CORAL,54.00,Product,INK002,-6,Approved,Shop orders
-2026-07-22,TRA0031,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
-2026-07-22,TRA0031,CORAL,132.00,Product,INK003,-6,Approved,Shop orders
-2026-07-22,TRA0031,SHOP,-18.50,,,,Approved,Postage
-2026-07-11,TRA0032,TIDEV,-350.00,,,,Approved,Camera hire for the summer shoot
-2026-08-02,TRA0033,INK,-25.00,,,,Approved,Bandcamp label account
-2026-08-08,TRA0034,TIDE,126.00,Product,INK001,-7,Approved,Shop orders
-2026-08-08,TRA0034,CORAL,27.00,Product,INK002,-3,Approved,Shop orders
-2026-08-08,TRA0034,SHOP,24.00,Product,MER001,-2,Approved,Shop orders
-2026-08-08,TRA0034,CORAL,132.00,Product,INK003,-6,Approved,Shop orders
-2026-08-08,TRA0034,SHOP,-8.50,,,,Approved,Postage
-2026-08-22,TRA0035,TIDE,36.00,Product,INK001,-2,Approved,Shop orders
-2026-08-22,TRA0035,CORAL,27.00,Product,INK002,-3,Approved,Shop orders
-2026-08-22,TRA0035,SHOP,48.00,Product,MER001,-4,Approved,Shop orders
-2026-08-22,TRA0035,CORAL,88.00,Product,INK003,-4,Approved,Shop orders
-2026-08-22,TRA0035,SHOP,-13.50,,,,Approved,Postage
-2026-08-15,TRA0036,TIDE,450.00,,,,Approved,Harbour Days fee
-2026-08-15,TRA0036,TIDE,-300.00,,,,Approved,Band payment
-2026-09-02,TRA0037,INK,-25.00,,,,Approved,Bandcamp label account
-2026-09-08,TRA0038,TIDE,72.00,Product,INK001,-4,Approved,Shop orders
-2026-09-08,TRA0038,CORAL,36.00,Product,INK002,-4,Approved,Shop orders
-2026-09-08,TRA0038,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
-2026-09-08,TRA0038,CORAL,110.00,Product,INK003,-5,Approved,Shop orders
-2026-09-08,TRA0038,SHOP,-18.50,,,,Approved,Postage
-2026-09-22,TRA0039,TIDE,90.00,Product,INK001,-5,Approved,Shop orders
-2026-09-22,TRA0039,CORAL,54.00,Product,INK002,-6,Approved,Shop orders
-2026-09-22,TRA0039,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
-2026-09-22,TRA0039,CORAL,44.00,Product,INK003,-2,Approved,Shop orders
-2026-09-22,TRA0039,SHOP,-8.50,,,,Approved,Postage
-2026-09-30,TRA0040,INK,-1200.00,,,,Approved,"Lighthouse rent, autumn quarter"
-2026-10-02,TRA0041,INK,-25.00,,,,Approved,Bandcamp label account
-2026-10-08,TRA0042,TIDE,108.00,Product,INK001,-6,Approved,Shop orders
-2026-10-08,TRA0042,CORAL,54.00,Product,INK002,-6,Approved,Shop orders
-2026-10-08,TRA0042,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
-2026-10-08,TRA0042,CORAL,44.00,Product,INK003,-2,Approved,Shop orders
-2026-10-08,TRA0042,SHOP,-17.50,,,,Approved,Postage
-2026-10-22,TRA0043,TIDE,90.00,Product,INK001,-5,Approved,Shop orders
-2026-10-22,TRA0043,CORAL,18.00,Product,INK002,-2,Approved,Shop orders
-2026-10-22,TRA0043,SHOP,24.00,Product,MER001,-2,Approved,Shop orders
-2026-10-22,TRA0043,CORAL,88.00,Product,INK003,-4,Approved,Shop orders
-2026-10-22,TRA0043,SHOP,-12.50,,,,Approved,Postage
-2026-11-02,TRA0044,INK,-25.00,,,,Approved,Bandcamp label account
-2026-11-08,TRA0045,TIDE,54.00,Product,INK001,-3,Approved,Shop orders
-2026-11-08,TRA0045,CORAL,27.00,Product,INK002,-3,Approved,Shop orders
-2026-11-08,TRA0045,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
-2026-11-08,TRA0045,CORAL,66.00,Product,INK003,-3,Approved,Shop orders
-2026-11-08,TRA0045,SHOP,-16.50,,,,Approved,Postage
-2026-11-22,TRA0046,TIDE,36.00,Product,INK001,-2,Approved,Shop orders
-2026-11-22,TRA0046,CORAL,45.00,Product,INK002,-5,Approved,Shop orders
-2026-11-22,TRA0046,SHOP,48.00,Product,MER001,-4,Approved,Shop orders
-2026-11-22,TRA0046,CORAL,132.00,Product,INK003,-6,Approved,Shop orders
-2026-11-22,TRA0046,SHOP,-16.50,,,,Approved,Postage
-2026-11-06,TRA0047,SHOP,-156.00,Material,M4,60,Approved,Totes for the winter sale
-2026-11-26,TRA0048,INK,-640.00,,,,Approved,Pressing plant invoice: Deep Water test run
-2026-11-28,TRA0049,INK,-144.00,Material,M3,120,Pending,"Cassette repress, waiting for the invoice"
-2026-11-29,TRA0050,CORAL,330.00,Product,INK003,-15,Pending,Wholesale order from Tidepool Records
-2026-11-24,TRA0051,CORAL,63.00,Product,INK002,-7,Approved,The last Lantern cassettes
-2025-12-06,TRA0052,INK,-95.00,Annual,,,Approved,Distribution fee
-2026-06-20,TRA0053,INK,-12.00,Monthly,,,Approved,Website hosting
-2026-07-04,TRA0054,INK,-150.00,Monthly,,,Approved,Studio rent
-2026-07-20,TRA0055,INK,-12.00,Monthly,,,Approved,Website hosting
-2026-08-04,TRA0056,INK,-150.00,Monthly,,,Approved,Studio rent
-2026-08-10,TRA0057,TIDE,60.00,Monthly,,,Approved,Fan club subscriptions
-2026-08-20,TRA0058,INK,-12.00,Monthly,,,Approved,Website hosting
-2026-09-04,TRA0059,INK,-150.00,Monthly,,,Approved,Studio rent
-2026-09-10,TRA0060,TIDE,60.00,Monthly,,,Approved,Fan club subscriptions
-2026-09-20,TRA0061,INK,-12.00,Monthly,,,Approved,Website hosting
-2026-10-04,TRA0062,INK,-150.00,Monthly,,,Approved,Studio rent
-2026-10-10,TRA0063,TIDE,60.00,Monthly,,,Approved,Fan club subscriptions
-2026-10-20,TRA0064,INK,-12.00,Monthly,,,Approved,Website hosting
-2026-11-04,TRA0065,INK,-150.00,Monthly,,,Approved,Studio rent
-2026-11-10,TRA0066,TIDE,60.00,Monthly,,,Approved,Fan club subscriptions
-2026-11-20,TRA0067,INK,-12.00,Monthly,,,Approved,Website hosting
+Date Added,Transaction ID,Supplier ID,Tentacle,Amount,Type,Item,Quantity,Status,Notes
+2025-12-01,TRA0001,S001,INK,-420.00,Material,M1,200,Approved,Vinyl order
+2025-12-01,TRA0001,S002,INK,-180.00,Material,M2,200,Approved,Sleeves
+2025-12-01,TRA0001,S001,INK,-120.00,Material,M3,100,Approved,Cassette shells
+2025-12-01,TRA0001,S003,INK,-160.00,Material,M5,400,Approved,Mailers
+2025-12-03,TRA0002,S002,SHOP,-250.00,Material,M4,100,Approved,Totes
+2025-12-03,TRA0002,S002,SHOP,-80.00,Material,M6,100,Approved,Tote printing
+2025-12-09,TRA0003,,TIDE,0.00,Product,INK001,150,Approved,Pressed
+2025-12-09,TRA0003,S001,TIDE,0.00,Material,M1,-150,Approved,Used
+2025-12-09,TRA0003,S002,TIDE,0.00,Material,M2,-150,Approved,Used
+2025-12-09,TRA0003,S003,TIDE,0.00,Material,M5,-150,Approved,Used
+2025-12-10,TRA0004,,CORAL,0.00,Product,INK002,100,Approved,Pressed
+2025-12-10,TRA0004,S001,CORAL,0.00,Material,M3,-100,Approved,Used
+2025-12-10,TRA0004,S003,CORAL,0.00,Material,M5,-100,Approved,Used
+2025-12-12,TRA0005,,SHOP,0.00,Product,MER001,80,Approved,Pressed
+2025-12-12,TRA0005,S002,SHOP,0.00,Material,M4,-80,Approved,Used
+2025-12-12,TRA0005,S002,SHOP,0.00,Material,M6,-80,Approved,Used
+2025-12-19,TRA0006,,CORAL,380.00,,,,Approved,Midwinter Showcase door split
+2025-12-19,TRA0006,,CORAL,-120.00,,,,Approved,Sound engineer
+2026-01-02,TRA0007,,INK,-25.00,,,,Approved,Bandcamp label account
+2026-01-08,TRA0008,,TIDE,36.00,Product,INK001,-2,Approved,Shop orders
+2026-01-08,TRA0008,,CORAL,18.00,Product,INK002,-2,Approved,Shop orders
+2026-01-08,TRA0008,,SHOP,24.00,Product,MER001,-2,Approved,Shop orders
+2026-01-08,TRA0008,,SHOP,-19.50,,,,Approved,Postage
+2026-01-22,TRA0009,,TIDE,90.00,Product,INK001,-5,Approved,Shop orders
+2026-01-22,TRA0009,,CORAL,36.00,Product,INK002,-4,Approved,Shop orders
+2026-01-22,TRA0009,,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
+2026-01-22,TRA0009,,SHOP,-18.50,,,,Approved,Postage
+2026-02-02,TRA0010,,INK,-25.00,,,,Approved,Bandcamp label account
+2026-02-08,TRA0011,,TIDE,72.00,Product,INK001,-4,Approved,Shop orders
+2026-02-08,TRA0011,,CORAL,27.00,Product,INK002,-3,Approved,Shop orders
+2026-02-08,TRA0011,,SHOP,24.00,Product,MER001,-2,Approved,Shop orders
+2026-02-08,TRA0011,,SHOP,-19.50,,,,Approved,Postage
+2026-02-22,TRA0012,,TIDE,36.00,Product,INK001,-2,Approved,Shop orders
+2026-02-22,TRA0012,,CORAL,54.00,Product,INK002,-6,Approved,Shop orders
+2026-02-22,TRA0012,,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
+2026-02-22,TRA0012,,SHOP,-18.50,,,,Approved,Postage
+2026-03-02,TRA0013,,INK,-25.00,,,,Approved,Bandcamp label account
+2026-03-08,TRA0014,,TIDE,90.00,Product,INK001,-5,Approved,Shop orders
+2026-03-08,TRA0014,,CORAL,18.00,Product,INK002,-2,Approved,Shop orders
+2026-03-08,TRA0014,,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
+2026-03-08,TRA0014,,SHOP,-15.50,,,,Approved,Postage
+2026-03-22,TRA0015,,TIDE,90.00,Product,INK001,-5,Approved,Shop orders
+2026-03-22,TRA0015,,CORAL,63.00,Product,INK002,-7,Approved,Shop orders
+2026-03-22,TRA0015,,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
+2026-03-22,TRA0015,,SHOP,-12.50,,,,Approved,Postage
+2026-03-14,TRA0016,,TIDE,0.00,Product,INK001,-1,Approved,Promo copy for the Deep Sea Gazette
+2026-04-02,TRA0017,,INK,-25.00,,,,Approved,Bandcamp label account
+2026-04-08,TRA0018,,TIDE,54.00,Product,INK001,-3,Approved,Shop orders
+2026-04-08,TRA0018,,CORAL,18.00,Product,INK002,-2,Approved,Shop orders
+2026-04-08,TRA0018,,SHOP,48.00,Product,MER001,-4,Approved,Shop orders
+2026-04-08,TRA0018,,SHOP,-17.50,,,,Approved,Postage
+2026-04-22,TRA0019,,TIDE,36.00,Product,INK001,-2,Approved,Shop orders
+2026-04-22,TRA0019,,CORAL,45.00,Product,INK002,-5,Approved,Shop orders
+2026-04-22,TRA0019,,SHOP,48.00,Product,MER001,-4,Approved,Shop orders
+2026-04-22,TRA0019,,SHOP,-18.50,,,,Approved,Postage
+2026-04-18,TRA0020,,CORAL,520.00,,,,Approved,Spring Showcase fee
+2026-04-18,TRA0020,,CORAL,-180.00,,,,Approved,Van hire
+2026-05-02,TRA0021,,INK,-25.00,,,,Approved,Bandcamp label account
+2026-05-22,TRA0022,S001,INK,-440.00,Material,M1,200,Approved,Vinyl order
+2026-05-22,TRA0022,S002,INK,-190.00,Material,M2,200,Approved,Sleeves
+2026-05-08,TRA0023,,TIDE,72.00,Product,INK001,-4,Approved,Shop orders
+2026-05-08,TRA0023,,CORAL,45.00,Product,INK002,-5,Approved,Shop orders
+2026-05-08,TRA0023,,SHOP,48.00,Product,MER001,-4,Approved,Shop orders
+2026-05-08,TRA0023,,SHOP,-9.50,,,,Approved,Postage
+2026-05-22,TRA0024,,TIDE,54.00,Product,INK001,-3,Approved,Shop orders
+2026-05-22,TRA0024,,CORAL,54.00,Product,INK002,-6,Approved,Shop orders
+2026-05-22,TRA0024,,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
+2026-05-22,TRA0024,,SHOP,-21.50,,,,Approved,Postage
+2026-06-02,TRA0025,,INK,-25.00,,,,Approved,Bandcamp label account
+2026-06-05,TRA0026,,CORAL,0.00,Product,INK003,120,Approved,Pressed
+2026-06-05,TRA0026,S001,CORAL,0.00,Material,M1,-120,Approved,Used
+2026-06-05,TRA0026,S002,CORAL,0.00,Material,M2,-120,Approved,Used
+2026-06-05,TRA0026,S003,CORAL,0.00,Material,M5,-120,Approved,Used
+2026-06-08,TRA0027,,TIDE,72.00,Product,INK001,-4,Approved,Shop orders
+2026-06-08,TRA0027,,CORAL,36.00,Product,INK002,-4,Approved,Shop orders
+2026-06-08,TRA0027,,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
+2026-06-08,TRA0027,,CORAL,66.00,Product,INK003,-3,Approved,Shop orders
+2026-06-08,TRA0027,,SHOP,-21.50,,,,Approved,Postage
+2026-06-22,TRA0028,,TIDE,36.00,Product,INK001,-2,Approved,Shop orders
+2026-06-22,TRA0028,,CORAL,36.00,Product,INK002,-4,Approved,Shop orders
+2026-06-22,TRA0028,,SHOP,24.00,Product,MER001,-2,Approved,Shop orders
+2026-06-22,TRA0028,,CORAL,110.00,Product,INK003,-5,Approved,Shop orders
+2026-06-22,TRA0028,,SHOP,-21.50,,,,Approved,Postage
+2026-07-02,TRA0029,,INK,-25.00,,,,Approved,Bandcamp label account
+2026-07-08,TRA0030,,TIDE,108.00,Product,INK001,-6,Approved,Shop orders
+2026-07-08,TRA0030,,CORAL,45.00,Product,INK002,-5,Approved,Shop orders
+2026-07-08,TRA0030,,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
+2026-07-08,TRA0030,,CORAL,44.00,Product,INK003,-2,Approved,Shop orders
+2026-07-08,TRA0030,,SHOP,-8.50,,,,Approved,Postage
+2026-07-22,TRA0031,,TIDE,90.00,Product,INK001,-5,Approved,Shop orders
+2026-07-22,TRA0031,,CORAL,54.00,Product,INK002,-6,Approved,Shop orders
+2026-07-22,TRA0031,,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
+2026-07-22,TRA0031,,CORAL,132.00,Product,INK003,-6,Approved,Shop orders
+2026-07-22,TRA0031,,SHOP,-18.50,,,,Approved,Postage
+2026-07-11,TRA0032,,TIDEV,-350.00,,,,Approved,Camera hire for the summer shoot
+2026-08-02,TRA0033,,INK,-25.00,,,,Approved,Bandcamp label account
+2026-08-08,TRA0034,,TIDE,126.00,Product,INK001,-7,Approved,Shop orders
+2026-08-08,TRA0034,,CORAL,27.00,Product,INK002,-3,Approved,Shop orders
+2026-08-08,TRA0034,,SHOP,24.00,Product,MER001,-2,Approved,Shop orders
+2026-08-08,TRA0034,,CORAL,132.00,Product,INK003,-6,Approved,Shop orders
+2026-08-08,TRA0034,,SHOP,-8.50,,,,Approved,Postage
+2026-08-22,TRA0035,,TIDE,36.00,Product,INK001,-2,Approved,Shop orders
+2026-08-22,TRA0035,,CORAL,27.00,Product,INK002,-3,Approved,Shop orders
+2026-08-22,TRA0035,,SHOP,48.00,Product,MER001,-4,Approved,Shop orders
+2026-08-22,TRA0035,,CORAL,88.00,Product,INK003,-4,Approved,Shop orders
+2026-08-22,TRA0035,,SHOP,-13.50,,,,Approved,Postage
+2026-08-15,TRA0036,,TIDE,450.00,,,,Approved,Harbour Days fee
+2026-08-15,TRA0036,,TIDE,-300.00,,,,Approved,Band payment
+2026-09-02,TRA0037,,INK,-25.00,,,,Approved,Bandcamp label account
+2026-09-08,TRA0038,,TIDE,72.00,Product,INK001,-4,Approved,Shop orders
+2026-09-08,TRA0038,,CORAL,36.00,Product,INK002,-4,Approved,Shop orders
+2026-09-08,TRA0038,,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
+2026-09-08,TRA0038,,CORAL,110.00,Product,INK003,-5,Approved,Shop orders
+2026-09-08,TRA0038,,SHOP,-18.50,,,,Approved,Postage
+2026-09-22,TRA0039,,TIDE,90.00,Product,INK001,-5,Approved,Shop orders
+2026-09-22,TRA0039,,CORAL,54.00,Product,INK002,-6,Approved,Shop orders
+2026-09-22,TRA0039,,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
+2026-09-22,TRA0039,,CORAL,44.00,Product,INK003,-2,Approved,Shop orders
+2026-09-22,TRA0039,,SHOP,-8.50,,,,Approved,Postage
+2026-09-30,TRA0040,,INK,-1200.00,,,,Approved,"Lighthouse rent, autumn quarter"
+2026-10-02,TRA0041,,INK,-25.00,,,,Approved,Bandcamp label account
+2026-10-08,TRA0042,,TIDE,108.00,Product,INK001,-6,Approved,Shop orders
+2026-10-08,TRA0042,,CORAL,54.00,Product,INK002,-6,Approved,Shop orders
+2026-10-08,TRA0042,,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
+2026-10-08,TRA0042,,CORAL,44.00,Product,INK003,-2,Approved,Shop orders
+2026-10-08,TRA0042,,SHOP,-17.50,,,,Approved,Postage
+2026-10-22,TRA0043,,TIDE,90.00,Product,INK001,-5,Approved,Shop orders
+2026-10-22,TRA0043,,CORAL,18.00,Product,INK002,-2,Approved,Shop orders
+2026-10-22,TRA0043,,SHOP,24.00,Product,MER001,-2,Approved,Shop orders
+2026-10-22,TRA0043,,CORAL,88.00,Product,INK003,-4,Approved,Shop orders
+2026-10-22,TRA0043,,SHOP,-12.50,,,,Approved,Postage
+2026-11-02,TRA0044,,INK,-25.00,,,,Approved,Bandcamp label account
+2026-11-08,TRA0045,,TIDE,54.00,Product,INK001,-3,Approved,Shop orders
+2026-11-08,TRA0045,,CORAL,27.00,Product,INK002,-3,Approved,Shop orders
+2026-11-08,TRA0045,,SHOP,36.00,Product,MER001,-3,Approved,Shop orders
+2026-11-08,TRA0045,,CORAL,66.00,Product,INK003,-3,Approved,Shop orders
+2026-11-08,TRA0045,,SHOP,-16.50,,,,Approved,Postage
+2026-11-22,TRA0046,,TIDE,36.00,Product,INK001,-2,Approved,Shop orders
+2026-11-22,TRA0046,,CORAL,45.00,Product,INK002,-5,Approved,Shop orders
+2026-11-22,TRA0046,,SHOP,48.00,Product,MER001,-4,Approved,Shop orders
+2026-11-22,TRA0046,,CORAL,132.00,Product,INK003,-6,Approved,Shop orders
+2026-11-22,TRA0046,,SHOP,-16.50,,,,Approved,Postage
+2026-11-06,TRA0047,S002,SHOP,-156.00,Material,M4,60,Approved,Totes for the winter sale
+2026-11-26,TRA0048,,INK,-640.00,,,,Approved,Pressing plant invoice: Deep Water test run
+2026-11-28,TRA0049,S001,INK,-144.00,Material,M3,120,Pending,"Cassette repress, waiting for the invoice"
+2026-11-29,TRA0050,,CORAL,330.00,Product,INK003,-15,Pending,Wholesale order from Tidepool Records
+2026-11-24,TRA0051,,CORAL,63.00,Product,INK002,-7,Approved,The last Lantern cassettes
+2025-12-06,TRA0052,,INK,-95.00,Annual,,,Approved,Distribution fee
+2026-06-20,TRA0053,S005,INK,-12.00,Monthly,,,Approved,Website hosting
+2026-07-04,TRA0054,,INK,-150.00,Monthly,,,Approved,Studio rent
+2026-07-20,TRA0055,S005,INK,-12.00,Monthly,,,Approved,Website hosting
+2026-08-04,TRA0056,,INK,-150.00,Monthly,,,Approved,Studio rent
+2026-08-10,TRA0057,,TIDE,60.00,Monthly,,,Approved,Fan club subscriptions
+2026-08-20,TRA0058,S005,INK,-12.00,Monthly,,,Approved,Website hosting
+2026-09-04,TRA0059,,INK,-150.00,Monthly,,,Approved,Studio rent
+2026-09-10,TRA0060,,TIDE,60.00,Monthly,,,Approved,Fan club subscriptions
+2026-09-20,TRA0061,S005,INK,-12.00,Monthly,,,Approved,Website hosting
+2026-10-04,TRA0062,,INK,-150.00,Monthly,,,Approved,Studio rent
+2026-10-10,TRA0063,,TIDE,60.00,Monthly,,,Approved,Fan club subscriptions
+2026-10-20,TRA0064,S005,INK,-12.00,Monthly,,,Approved,Website hosting
+2026-11-04,TRA0065,,INK,-150.00,Monthly,,,Approved,Studio rent
+2026-11-10,TRA0066,,TIDE,60.00,Monthly,,,Approved,Fan club subscriptions
+2026-11-20,TRA0067,S005,INK,-12.00,Monthly,,,Approved,Website hosting

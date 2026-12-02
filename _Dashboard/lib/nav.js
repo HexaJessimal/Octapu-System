@@ -3,14 +3,14 @@
 
 const fs = require('fs');
 const path = require('path');
-const { createMatcher, scanLines, formatDate, STORAGE_FORMAT } = require('../todos');
+const { createMatcher, scanLines, formatDate, STORAGE_FORMAT, parseHeader } = require('../todos');
 const { parseBlocks, milestoneRows, lastReviewDate, addReview, rowParents, focusOutline } = require('../document-edits');
 const { HELP_FILE, SHARED_IMAGES_DIR, disk, at, readIfExists, currentRoot } = require('./context');
 const {
   TENTACLE_PREFIX, NETWORKING_PREFIX, isArchived, readProjectDirs, listDirectory, listProjects,
   primaryFile, readProjectFile, projectTitle, readStatuses, readTentacles, readRoundupDays,
   readDateFormat, dayNumber, tentaclePlace, writeFileSafely, recordCreated, projectTentacleName,
-  networkingPage, listCatalogs, editableFile, tentacleTree,
+  networkingPage, listCatalogs, editableFile, tentacleTree, readLeaders,
 } = require('./store');
 const {
   taskScope, collectTodos, liveProjectFiles, taskDue, isIncomplete, isOpenTask, runningTimeframes,
@@ -103,12 +103,13 @@ async function collectHome() {
   const now = new Date();
   const today = formatDate(now, STORAGE_FORMAT);
   const nextWeek = formatDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7), STORAGE_FORMAT);
-  const [projects, todos, interval, reviewDays, planDays] = await Promise.all([
+  const [projects, todos, interval, reviewDays, planDays, leaders] = await Promise.all([
     listProjects(),
     collectTodos(scanLines),
     readRoundupDays(),
     daysSinceLastEntry(at().REVIEW_FILE),
     daysSinceLastEntry(at().FOCUS_FILE),
+    readLeaders(),
   ]);
   const live = projects.filter((p) => !isArchived(p));
   const planned = live.filter((p) => !p.ongoing);
@@ -117,7 +118,10 @@ async function collectHome() {
   for (const project of planned) {
     const content = await readProjectFile(project, primaryFile(project));
     const running = runningTimeframes(content, today);
-    if (running.length) inTimeframe.push({ folder: project.folder, content, timeframes: running.map((r) => r.raw) });
+    if (!running.length) continue;
+    // Its leader's tag, so the Dashboard can group the projects by leader.
+    const leader = parseHeader(content, []).leader;
+    inTimeframe.push({ folder: project.folder, content, timeframes: running.map((r) => r.raw), leader: leader ? leader.value.trim() : '' });
   }
 
   const tasks = todos.items
@@ -134,6 +138,7 @@ async function collectHome() {
     active: live.filter((p) => p.name.startsWith('+')).length,
     inactive: live.filter((p) => p.name.startsWith('-')).length,
     inTimeframe,
+    leaders,
     plan: await currentPlan(planned, planDays, interval),
     reviewDue: daysUntil(reviewDays),
     planDue: daysUntil(planDays),

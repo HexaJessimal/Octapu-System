@@ -151,10 +151,16 @@
      and level-deep for anything below that. On the path means it's above the open tab. -->
 <template name="org-tab"><a class="org-tab org-level-{{{level}}}{{#if onPath}} is-on-path{{/if}}" href="{{href}}"{{#if current}} aria-current="page"{{/if}}>{{name}}</a></template>
 
-<!-- One row of tentacle tabs: a tentacle's, below the row with its parent's. -->
-<template name="org-tab-row"><div class="org-tabs org-tab-row">{{{tabs}}}{{{add}}}</div></template>
+<!-- One row of tentacle tabs: a tentacle's, below the row with its parent's. It starts with a
+     slot for its plus, empty on rows without one, so every row's plus lines up on the left. -->
+<template name="org-tab-row"><div class="org-tabs org-tab-row"><span class="org-tab-slot">{{{add}}}</span>{{{tabs}}}</div></template>
 
-<template name="org-tab-add"><button type="button" class="add-button org-tab-add" data-new-tentacle title="New tentacle" aria-label="New tentacle"></button></template>
+<!-- `parent` is the tentacle a new one goes under, or empty for a top-level tentacle. -->
+<template name="org-tab-add"><button type="button" class="add-button org-tab-add" data-new-tentacle="{{parent}}" title="{{label}}" aria-label="{{label}}"></button></template>
+
+<template name="tentacle-id"><code class="tentacle-id">{{id}}</code></template>
+
+<template name="tentacle-rename-note"><p class="field-note">Change either or both. A new ID also renames this tentacle's folder and every project folder that starts with it, and updates links, Project Dependencies, archive and incubator entries, the Review agenda, catalogs and the Inventory to match. A new name renames its file and updates the Plan.</p></template>
 
 <template name="entry-field">
   <div class="entry-field{{#if intro}} entry-intro{{/if}}">
@@ -181,14 +187,19 @@
 
 <template name="entry-date-edit"><button type="button" class="entry-date-button{{#if set}} is-set{{/if}}" data-event-date="{{label}}" title="{{action}}" aria-label="{{action}}"></button></template>
 
-<template name="entry-check"><button type="button" class="check-box{{#if on}} has-icon icon-done{{/if}}" role="checkbox" aria-checked="{{{checked}}}" data-event-check="{{label}}" aria-label="{{label}}"></button></template>
+<!-- An event's Booking Status: Proposed, Applied, Booked or Declined, saved when changed. -->
+<template name="entry-choice"><select class="entry-choice" data-event-choice="{{label}}" aria-label="{{label}}">{{{options}}}</select></template>
+
+<!-- The pages of a long Contacts, Leads or Events list, as on the Inventory pages. -->
+<template name="entry-pager"><nav class="inventory-pager-slot entry-pager" aria-label="Pages">{{{pager}}}</nav></template>
 
 <!-- Filters above the Events list, by how far each event has got. -->
-<!-- Above the Contacts list: a search by name and the A–Z / Z–A sort. The list below is
-     redrawn on its own while typing, so the box keeps focus. -->
+<!-- Above the Contacts, Leads or Events list: a search by name and the sort (A–Z / Z–A, and
+     By date for events). The list below is redrawn on its own while typing, so the box keeps
+     focus. -->
 <template name="contacts-tools">
   <div class="contacts-tools">
-    <input type="search" class="inventory-search contacts-search" data-contact-search value="{{value}}" placeholder="Search contacts by name" aria-label="Search contacts by name" autocomplete="off">
+    <input type="search" class="inventory-search contacts-search" data-contact-search value="{{value}}" placeholder="Search {{noun}}s by name" aria-label="Search {{noun}}s by name" autocomplete="off">
     <button type="button" class="small-button contacts-sort" data-contact-sort title="Change the order">{{label}}</button>
   </div>
   <div data-entry-list>{{{list}}}</div>

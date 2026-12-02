@@ -40,14 +40,21 @@
   }
 
   // A row for the top-level tentacle, then a row below each tentacle on the open path for
-  // those under it. Tabs on the path are underlined faintly, and the open one fully. The
-  // plus button ends the last row.
+  // those under it. Tabs on the path are underlined faintly, and the open one fully. The top
+  // row's plus adds a top-level tentacle. The last row is always the open tab's own (even with
+  // nothing in it yet), and its plus adds a tentacle under the open tab.
   function drawTabs() {
     const path = openPath();
     const tab = (t) => component('org-tab', { href: tabHref(t.id), current: t.id === org.id, onPath: t.id !== org.id && path.includes(t.id), name: t.name, level: levelName(t.level) });
-    const rows = [org.tabs.filter((t) => t.level === 0)].concat(path.map((id) => org.tabs.filter((t) => t.parent === id)).filter((row) => row.length));
-    tabsEl.innerHTML = rows.map((row, i) => component('org-tab-row', { tabs: row.map(tab).join(''), add: i === rows.length - 1 ? component('org-tab-add') : '' })).join('');
+    const below = path.map((id) => org.tabs.filter((t) => t.parent === id));
+    const rows = below.filter((row, i) => row.length || i === below.length - 1);
+    tabsEl.innerHTML =
+      component('org-tab-row', { tabs: org.tabs.filter((t) => t.level === 0).map(tab).join(''), add: component('org-tab-add', { parent: '', label: 'New top-level tentacle' }) }) +
+      rows.map((row, i) => component('org-tab-row', { tabs: row.map(tab).join(''), add: i === rows.length - 1 ? component('org-tab-add', { parent: org.id, label: 'New tentacle under ' + org.name }) : '' })).join('');
   }
+
+  // A tentacle's page, from its top-level tentacle's ID and its own.
+  const pageOf = (root, id) => 'tentacle.html?id=' + encodeURIComponent(root) + (id && id !== root ? '&tab=' + encodeURIComponent(id) : '');
 
   function setView(next) {
     editing.close();
@@ -74,6 +81,7 @@
         fact('Reviewed', status.reviewedValue(org)) +
         fact('Incomplete tasks', String(tasks.length - done)) +
         fact('Parent', org.parentId ? component('link', { href: tabHref(org.parentId), label: org.parentName }) : 'None (top level)') +
+        fact('ID', component('tentacle-id', { id: org.id })) +
         meta.order.filter((key) => !known.includes(key.toLowerCase())).map((key) => fact(key, md.inline(meta.fields[key.toLowerCase()]))).join(''),
       grid: false,
       quarters: true,
@@ -108,28 +116,68 @@
 
   editing.init({ project: () => org, redraw: draw });
 
-  // A new tentacle goes under the open tab's tentacle, unless another is chosen.
-  function askForTentacle() {
-    const parents = org.tabs.map((t) => component('option', { value: t.id, label: t.name, selected: t.id === org.id })).join('');
+  // A new tentacle goes under `parent` ('' for a new top-level tentacle), unless another is chosen.
+  function askForTentacle(parent) {
+    const parents = [component('option', { value: '', label: 'None (top level)', selected: !parent })]
+      .concat(org.tabs.map((t) => component('option', { value: t.id, label: t.name, selected: t.id === parent })))
+      .join('');
     const form = formDialog({
-      heading: 'New tentacle',
+      heading: parent ? 'New tentacle' : 'New top-level tentacle',
       fields:
         component('text-field', { label: 'Name', name: 'name' }) +
         component('text-field', { label: 'ID', name: 'id' }) +
-        component('select-field', { label: 'Under', name: 'parent', required: true, options: parents }),
+        component('select-field', { label: 'Under', name: 'parent', required: false, options: parents }),
       submit: 'Create',
       failure: 'Could not create the tentacle.',
       send: ({ elements }) => postJson('api/tentacles', { parent: elements.parent.value, name: elements.name.value, id: elements.id.value }),
       done: (result) => {
-        location.href = tabHref(result.body.id);
+        location.href = pageOf(result.body.root, result.body.id);
       },
     });
     suggestIdFrom(form.elements.name, form.elements.id);
   }
 
   tabsEl.addEventListener('click', (e) => {
-    if (e.target.closest('[data-new-tentacle]')) askForTentacle();
+    const add = e.target.closest('[data-new-tentacle]');
+    if (add) askForTentacle(add.dataset.newTentacle);
   });
+
+  // ---------- renaming and archiving ----------
+
+  // The name and ID change separately. Changing either updates everything that names it.
+  function askToRename() {
+    const form = formDialog({
+      heading: 'Rename ' + org.name,
+      fields: component('text-field', { label: 'Name', name: 'name' }) + component('text-field', { label: 'ID', name: 'id' }) + component('tentacle-rename-note'),
+      submit: 'Save',
+      failure: 'Could not rename the tentacle.',
+      send: ({ elements }) => postJson('api/tentacle-rename', { id: org.id, name: elements.name.value, newId: elements.id.value }),
+      done: (result) => {
+        location.href = pageOf(result.body.root, result.body.id);
+      },
+    });
+    form.elements.name.value = org.name;
+    form.elements.id.value = org.id;
+  }
+
+  // Its row leaves Tentacles.csv and its folder moves into _Tentacles/_Archive. Its projects are
+  // then listed on Compatibility, to move to another tentacle or archive.
+  async function archiveTentacle() {
+    const note = 'Its row is taken out of Tentacles.csv and its folder is moved to _Tentacles/_Archive, so the dashboard no longer shows it. Any projects named with ' + org.id + ' are listed on Compatibility, to move to another tentacle or archive.';
+    if (!(await status.confirmDelete(note, 'Archive ' + org.name + '?', 'Archive'))) return;
+    try {
+      const result = await postJson('api/tentacle-archive', { id: org.id });
+      if (!result.ok) return status.toast(result.error || 'Could not archive the tentacle.');
+      const { projects } = result.body;
+      // Straight to the projects left without a tentacle, or else to its parent or the Dashboard.
+      location.href = projects ? 'compatibility.html?type=projects' : org.parentId ? pageOf(org.root, org.parentId) : './';
+    } catch (_) {
+      status.toast(window.PMS.UNREACHABLE);
+    }
+  }
+
+  document.getElementById('rename-tentacle').addEventListener('click', askToRename);
+  document.getElementById('archive-tentacle').addEventListener('click', archiveTentacle);
 
   function showError(title, message) {
     titleEl.textContent = title;
@@ -195,6 +243,8 @@
           status.setHeaderOptions(data.tentacles, data.leaders, data.dateFormat, []);
         }
         org = data;
+        document.getElementById('rename-tentacle').hidden = false;
+        document.getElementById('archive-tentacle').hidden = false;
         titleEl.textContent = data.name;
         document.title = data.name + ' · Octapu System';
         drawTabs();
