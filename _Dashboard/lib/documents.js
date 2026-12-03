@@ -147,7 +147,8 @@ async function createTentacle(body) {
   if (error) return { code: 400, body: { error } };
 
   const tentacles = await readTentacles();
-  const place = tentaclePlace(tentacles, body.parent);
+  // No parent makes a top-level tentacle, with its folder straight in _Tentacles.
+  const place = body.parent ? tentaclePlace(tentacles, body.parent) : { dir: at().TENTACLE_DIR, chain: [] };
   if (!place) return { code: 400, body: { error: 'Invalid request' } };
   if (tentacles.some((o) => o.id.toLowerCase() === id.toLowerCase())) {
     return { code: 409, body: { error: `A tentacle with the ID "${id}" already exists.` } };
@@ -169,7 +170,7 @@ async function createTentacle(body) {
     await disk.rmdir(dir).catch(() => {});
     throw err;
   }
-  return { code: 200, body: { ok: true, id, root: place.chain[0] } };
+  return { code: 200, body: { ok: true, id, root: place.chain[0] || id } };
 }
 
 // ---------- opening a folder ----------

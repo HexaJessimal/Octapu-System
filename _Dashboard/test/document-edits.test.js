@@ -180,3 +180,14 @@ test('focusOutline nests subtasks, and parseFocus still reads every item', () =>
   assert.deepEqual(lines, ['- Label', '    - Album:', '        - Record', '            - Drums', '            - Bass']);
   assert.deepEqual(edits.parseFocus(lines.join('\n')), [{ tentacle: 'Label', project: 'Album', items: ['Record', 'Drums', 'Bass'] }]);
 });
+
+test('a missing ## Leads goes after ## Contacts, and a new lead goes under it', () => {
+  const md = '# Contacts\n\n## Contacts\n\n### Coral Reyes\n---\n**Links**\n---\n\n## Notes\nOther things\n';
+  const listed = (title) => /^(contacts|leads)$/i.test(title);
+  const withLeads = edits.ensureEntrySection(md, 3, 'Leads', listed);
+  assert.equal(withLeads, '# Contacts\n\n## Contacts\n\n### Coral Reyes\n---\n**Links**\n---\n\n## Leads\n\n## Notes\nOther things\n');
+  assert.equal(edits.ensureEntrySection(withLeads, 3, 'Leads', listed), withLeads);
+  const added = edits.addEntry(withLeads, 3, 'Leads', 'Shelly Conch', ['Links']);
+  const sections = edits.parseEntries(added, 3);
+  assert.deepEqual(sections.map((s) => [s.title, s.entries.map((e) => e.title)]), [['Contacts', ['Coral Reyes']], ['Leads', ['Shelly Conch']], ['Notes', []]]);
+});

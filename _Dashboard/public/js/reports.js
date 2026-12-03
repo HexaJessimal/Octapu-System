@@ -63,14 +63,27 @@
     return count;
   }
 
+  // How many reviews the open tasks would take at the recent pace, allowing for how much of each
+  // plan actually gets done: 1 review's worth at 20% follow-through takes 5. Without a plan this
+  // period the pace alone decides; with none of the plan done, there's no telling.
+  function reviewsToClear(open, pace, percent) {
+    if (open === null || !pace) return { value: '–', note: 'Nothing completed recently' };
+    const reviews = Math.ceil(open / pace);
+    const atPace = open + ' open, at ' + Math.round(pace * 10) / 10 + ' a review';
+    if (percent === null) return { value: String(reviews), note: atPace };
+    if (!percent) return { value: '–', note: atPace + ', but none of the plan done' };
+    return { value: String(Math.ceil((reviews * 100) / percent)), note: atPace + ' and ' + percent + '% plan follow-through' };
+  }
+
   function tiles() {
     const pace = average(known(reports.map((r) => r.values.completed)).slice(-RECENT));
     const open = latest('open');
     const { planItems, planDone, active, stalled } = reports[reports.length - 1].values;
+    const clear = reviewsToClear(open, pace, latest('planPercent'));
     return component('report-tiles', {
       tiles:
         tile('Tasks completed', show(latest('completed')), change('completed', 'up')) +
-        tile('Reviews to clear open tasks', open === null || !pace ? '–' : String(Math.ceil(open / pace)), null, pace ? open + ' open, at ' + Math.round(pace * 10) / 10 + ' a review' : 'Nothing completed recently') +
+        tile('Reviews to clear open tasks', clear.value, null, clear.note) +
         tile('Plan follow-through', planItems ? planDone + ' of ' + planItems : '–', change('planPercent', 'up', ' points'), planItems ? latest('planPercent') + '% of focuses done' : 'No plan this period') +
         tile('Stalled projects', show(stalled), change('stalled', 'down'), active === null ? '' : 'Of ' + active + ' active, with nothing finished') +
         tile('Overdue tasks', show(latest('overdue')), change('overdue', 'down')) +

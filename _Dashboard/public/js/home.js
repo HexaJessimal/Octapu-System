@@ -84,6 +84,26 @@
     return projectRow(p, { label: STATUS_LABELS[p.status], timeframes: entry.timeframes, progress: progressBar(markdown.parseMilestones(entry.content).milestones) });
   }
 
+  // The projects in a timeframe today. With more than one leader in Leaders.csv, they're grouped
+  // under each leader's name, A to Z. A tag that isn't in Leaders.csv is its own group, named by
+  // the tag; projects with no leader at all come last.
+  function prioritiesBody(projects, leaders) {
+    const list = (items) => component('project-list', { items: items.map(timeframeRow).join('') });
+    if (!projects.length) return component('project-list', { items: component('empty-item', { message: 'No projects are in a timeframe today.' }) });
+    if (leaders.length < 2) return list(projects);
+    const nameOf = (tag) => (tag ? (leaders.find((l) => l.id.toLowerCase() === tag.toLowerCase()) || { name: tag }).name : '');
+    const groups = new Map();
+    projects.forEach((p) => {
+      const name = nameOf(p.leader);
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push(p);
+    });
+    const sortKey = (name) => name.replace(/^#/, '');
+    const named = [...groups.keys()].filter(Boolean).sort((a, b) => sortKey(a).localeCompare(sortKey(b), undefined, { sensitivity: 'base' }));
+    const order = groups.has('') ? [...named, ''] : named;
+    return order.map((name) => component('home-leader-group', { name: name || 'No leader', none: !name, count: groups.get(name).length, list: list(groups.get(name)) })).join('');
+  }
+
   function render(data) {
     const inTimeframe = data.inTimeframe.slice().sort(byFolderTitle);
     // TIMEMANAGEMENT off in Options hides the review and plan cards and the Current plan box.
@@ -102,9 +122,7 @@
         section(
           'Priorities this month',
           data.inTimeframe.length,
-          component('card-section', {
-            body: component('project-list', { items: inTimeframe.length ? inTimeframe.map(timeframeRow).join('') : component('empty-item', { message: 'No projects are in a timeframe today.' }) }),
-          })
+          component('card-section', { body: prioritiesBody(inTimeframe, data.leaders || []) })
         ) +
         taskSection('Due in the next 7 days', data.upcoming, data.today, 'Nothing due in the next 7 days.') +
         taskSection('Overdue tasks', data.overdue, data.today, 'Nothing overdue.'),

@@ -32,6 +32,9 @@
 
 <template name="home-plan"><div class="home-plan">{{{tentacles}}}</div></template>
 
+<!-- Priorities this month, one leader's projects under their name (when there's more than one leader). -->
+<template name="home-leader-group"><h3 class="home-leader{{#if none}} is-none{{/if}}">{{name}} <span class="home-leader-count">{{count}}</span></h3>{{{list}}}</template>
+
 <template name="home-plan-tentacle"><h3>{{tentacle}}</h3>{{{projects}}}</template>
 
 <template name="home-plan-project"><h4>{{{name}}}</h4>{{#if items}}<ul>{{{items}}}</ul>{{/if}}</template>
@@ -68,8 +71,9 @@
   <a class="gantt-bar" href="{{href}}" data-card="{{{card}}}" aria-label="{{detail}}" data-bar-of="{{folder}}" data-order="{{{order}}}"{{#if isLast}} data-end-of="{{folder}}"{{/if}} data-start="{{start}}" data-end="{{end}}" data-milestones="{{milestones}}"{{#if complete}} data-complete{{/if}} style="--bar:{{{background}}};--from:{{{from}}};--to:{{{to}}};--lane:{{{lane}}}"><span>{{label}}</span></a>
 </template>
 
-<!-- A met dependency's arrow is in the complete colour, with its own arrowhead to match. -->
-<template name="gantt-arrow-path"><path{{#if met}} class="is-met"{{/if}} d="{{{route}}}" marker-end="url(#{{#if met}}gantt-arrowhead-met{{else}}gantt-arrowhead{{/if}})"></path></template>
+<!-- A met dependency's arrow is in the complete colour, with its own arrowhead to match. `from`
+     and `to` are the joined bars' data-card numbers, for showing only a hovered bar's arrows. -->
+<template name="gantt-arrow-path"><path{{#if met}} class="is-met"{{/if}} data-from="{{{from}}}" data-to="{{{to}}}" d="{{{route}}}" marker-end="url(#{{#if met}}gantt-arrowhead-met{{else}}gantt-arrowhead{{/if}})"></path></template>
 
 <template name="gantt-arrows">
   <svg class="gantt-arrows" width="{{{width}}}" height="{{{height}}}" aria-hidden="true">

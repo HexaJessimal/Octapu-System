@@ -9,7 +9,17 @@
   const toggles = Array.from(document.querySelectorAll('[data-view]'));
   const params = new URLSearchParams(location.search);
   const page = params.get('page') === 'events' ? 'events' : 'contacts';
-  let view = changes.viewNames(['scratchpad', 'raw']).includes(params.get('view')) ? params.get('view') : 'list';
+  const contacts = page === 'contacts';
+  // Contacts.md lists two ## sections, each on its own tab: Contacts (the `list` view, the
+  // default) and Leads. Everything else about them is the same.
+  const LISTS = contacts ? { list: { heading: 'Contacts', noun: 'contact' }, leads: { heading: 'Leads', noun: 'lead' } } : {};
+  const listViews = ['list', ...Object.keys(LISTS).filter((v) => v !== 'list')];
+  let view = changes.viewNames(['scratchpad', 'raw'].concat(contacts ? ['leads'] : [])).includes(params.get('view')) ? params.get('view') : 'list';
+  const isListView = () => listViews.includes(view);
+  // The open tab's ## section as the file spells it (or as it will be added), and its noun.
+  const listOf = () => LISTS[view] || LISTS.list;
+  const sectionName = () => doc.sectionNames.find((name) => normalText(name) === normalText(listOf().heading)) || listOf().heading;
+  const noun = () => (contacts ? listOf().noun : doc.noun);
 
   md.setNetworkingPage(page);
 
@@ -17,45 +27,58 @@
   let shown = []; // the entries on screen, indexed by data-entry
   let highlighted = null; // the title of the entry a [[reference]] led to
 
-  // ---------- contacts: folding, search and sort ----------
+  // ---------- folding, search, sort and pages ----------
 
-  // Contacts start folded unless flagged for review. A card opened or closed stays that way
+  // Cards start folded unless flagged for review. A card opened or closed stays that way
   // while the page is open (through edits and reloads), but not on the next visit.
-  const contacts = page === 'contacts';
   const folded = new Map(); // title → open
   const isOpen = (entry) => (folded.has(entry.title) ? folded.get(entry.title) : Boolean(entry.flagged || entry.title === highlighted));
   let search = '';
-  const SORT_KEY = 'pms.contacts.sort.' + (window.PMS_ENTITY || '');
-  let sortDown = false; // Z–A
+  // Contacts sort A–Z or Z–A. Events also keep their own order, by date (Upcoming soonest
+  // first, Past latest first), which they start in. Each browser remembers the choice.
+  const SORTS = contacts ? ['asc', 'desc'] : ['date', 'asc', 'desc'];
+  const SORT_LABELS = { date: 'By date', asc: 'A–Z', desc: 'Z–A' };
+  const SORT_KEY = 'pms.' + page + '.sort.' + (window.PMS_ENTITY || '');
+  let sort = SORTS[0];
   try {
-    sortDown = localStorage.getItem(SORT_KEY) === 'desc';
+    const saved = localStorage.getItem(SORT_KEY);
+    if (SORTS.includes(saved)) sort = saved;
   } catch (_) {
-    /* storage unavailable: A–Z */
+    /* storage unavailable: the first order */
   }
-  const sortLabel = () => (sortDown ? 'Z–A' : 'A–Z');
+  const sortLabel = () => SORT_LABELS[sort];
   const matchesSearch = (entry) => !search || normalText(entry.title).includes(normalText(search));
-  const byName = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true }) * (sortDown ? -1 : 1);
+  const byName = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true }) * (sort === 'desc' ? -1 : 1);
+  const sorted = (entries) => (sort === 'date' ? entries : entries.slice().sort(byName));
+  // 50 cards to a page, across the headings. A search, sort, filter or tab starts on the first.
+  const PAGE_SIZE = 50;
+  let pageNo = 1;
 
   function setView(next) {
     editing.close();
     highlighted = null;
     view = next;
+    pageNo = 1;
     setViewInAddress(view, 'list');
     draw();
   }
 
   toggles.forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 
-  // An event's dates and Yes/No fields have their own controls. A value the dashboard can't
+  // An event's dates and Booking Status have their own controls. A value the dashboard can't
   // read is shown as it is, in the error colour, until it's changed or Compatibility fixes it.
-  function ownControlRow(field) {
-    if (field.kind === 'yesno' && field.valid) {
-      const on = field.value.trim() === 'Yes';
-      return component('entry-value', { label: field.label, body: component('entry-check', { on, checked: String(on), label: field.label }) });
-    }
+  const BOOKING_STATUSES = ['Proposed', 'Applied', 'Booked', 'Declined'];
+  function ownControlRow(field, entry) {
     const value = field.value.trim();
+    if (field.kind === 'choice' && field.valid) {
+      // Blank is Proposed, as the server reads it. An event still written with the old Yes/No
+      // fields shows the status they give, until Compatibility writes it in.
+      const current = value || entry.progress.charAt(0).toUpperCase() + entry.progress.slice(1);
+      const options = BOOKING_STATUSES.map((s) => component('option', { value: s, label: s, selected: s === current })).join('');
+      return component('entry-value', { label: field.label, body: component('entry-choice', { label: field.label, options }) });
+    }
     const text = !field.valid ? escapeHtml(value) : value ? escapeHtml(window.PMS.displayDates(value).replace(/ to /, ' – ')) : 'Not set';
-    const edit = field.kind === 'yesno' ? '' : component('entry-date-edit', { label: field.label, set: Boolean(value), action: (value ? 'Change ' : 'Add ') + field.label });
+    const edit = field.kind === 'choice' ? '' : component('entry-date-edit', { label: field.label, set: Boolean(value), action: (value ? 'Change ' : 'Add ') + field.label });
     return component('entry-value', { label: field.label, invalid: !field.valid, body: text + edit });
   }
 
@@ -78,7 +101,7 @@
 
   // Double-click a value to edit it. Statuses and checkboxes work as elsewhere.
   function fieldRow(field, entry) {
-    if (field.kind) return ownControlRow(field);
+    if (field.kind) return ownControlRow(field, entry);
     if (field.label && /^tasks$/i.test(field.label)) return tasksRow(field, entry);
     const body = field.value
       ? md.render(field.value, documentView.renderOptions(doc, field.value.split('\n').map((_, k) => field.bodyLine + k)))
@@ -88,18 +111,16 @@
 
   // ---------- events: how far each has got, and filtering by it ----------
 
-  // `progress` comes from the server: booked, applied (but not yet booked) or open.
-  const FILTERS = [
-    { key: 'all', label: 'All' },
-    { key: 'open', label: 'Not applied' },
-    { key: 'applied', label: 'Applied' },
-    { key: 'booked', label: 'Booked' },
-  ];
-  // Kept in the address's query, as the # is used for links to an entry.
-  let filter = FILTERS.some((f) => f.key === params.get('filter')) ? params.get('filter') : 'all';
+  // `progress` comes from the server: each event's Booking Status, in lower case.
+  const FILTERS = [{ key: 'all', label: 'All' }].concat(BOOKING_STATUSES.map((s) => ({ key: s.toLowerCase(), label: s })));
+  // Kept in the address's query, as the # is used for links to an entry. An address saved
+  // before Booking Status may say `open`, which is now Proposed.
+  const askedFilter = params.get('filter') === 'open' ? 'proposed' : params.get('filter');
+  let filter = FILTERS.some((f) => f.key === askedFilter) ? askedFilter : 'all';
 
   function setFilter(next) {
     filter = next;
+    pageNo = 1;
     const query = new URLSearchParams(location.search);
     if (filter === 'all') query.delete('filter');
     else query.set('filter', filter);
@@ -120,40 +141,76 @@
 
   function entryCard(entry) {
     shown.push(entry);
-    const open = !contacts || isOpen(entry);
+    const open = isOpen(entry);
     return component('entry-card', Object.assign(documentView.sectionReview(doc, entry.line, entry.title, entry.reviewed, entry.flagged), {
-      collapsible: contacts,
+      collapsible: true,
       collapsed: !open,
       expanded: String(open),
       flagged: entry.flagged,
-      progress: entry.progress && entry.progress !== 'open' ? entry.progress : '',
+      progress: entry.progress && entry.progress !== 'proposed' ? entry.progress : '',
       target: entry.title === highlighted,
       index: shown.length - 1,
       attrs: editing.attrs('entry', entry.line, entry.title),
       title: md.inline(entry.title),
-      noun: doc.noun,
+      noun: noun(),
       name: entry.title,
       fields: entry.fields.map((field) => fieldRow(field, entry)).join(''),
     }));
   }
 
-  function section(title, entries) {
-    return component('section-heading', { title, after: component('count', { count: entries.length }) }) + component('card-stack', { items: entries.map(entryCard).join('') });
+  // A heading with how many it holds in all, and the cards of it on this page.
+  function section(title, count, entries) {
+    return component('section-heading', { title, after: component('count', { count }) }) + component('card-stack', { items: entries.map(entryCard).join('') });
   }
 
-  // The cards under their headings. Contacts are searched and sorted by name.
+  // Every heading's entries that the search (and, on Events, the filter) keeps, in order:
+  // contacts or leads under the open tab's own ## section; events Upcoming, then Past.
+  function keptLists() {
+    const mine = contacts ? doc.sections.filter((s) => normalText(s.title) === normalText(listOf().heading)) : doc.sections;
+    const lists = mine.map((s) => [s.title, s.entries]).concat(doc.past.length ? [['Past Events', doc.past]] : []);
+    return { lists, kept: lists.map(([title, entries]) => [title, sorted(entries.filter((e) => matchesSearch(e) && passes(e)))]) };
+  }
+
+  // The cards on this page under their headings, and the pager when there's more than one.
   function listBody() {
     shown = [];
-    const lists = doc.sections.map((s) => [s.title, s.entries]).concat(doc.past.length ? [['Past Events', doc.past]] : []);
-    const pick = (entries) => (contacts ? entries.filter(matchesSearch).sort(byName) : entries.filter(passes));
-    const sections = lists.map(([title, entries]) => [title, pick(entries)]).filter(([, entries]) => entries.length).map(([title, entries]) => section(title, entries));
-    const empty = !lists.length ? 'Nothing found in ' + doc.location + '.' : contacts ? 'No contacts match.' : 'No events match.';
-    return sections.length ? sections.join('') : component('empty-card', { message: empty });
+    const { lists, kept } = keptLists();
+    const flat = kept.flatMap(([title, entries]) => entries.map((entry) => ({ title, entry })));
+    const pages = Math.max(1, Math.ceil(flat.length / PAGE_SIZE));
+    pageNo = Math.min(Math.max(1, pageNo), pages);
+    const first = (pageNo - 1) * PAGE_SIZE;
+    const onPage = flat.slice(first, first + PAGE_SIZE);
+    const groups = kept
+      .map(([title, entries]) => [title, entries.length, onPage.filter((o) => o.title === title).map((o) => o.entry)])
+      .filter(([, , entries]) => entries.length);
+    if (!groups.length) {
+      const total = lists.reduce((n, [, entries]) => n + entries.length, 0);
+      const empty = total ? 'No ' + noun() + 's match.' : contacts ? 'No ' + noun() + 's yet.' : 'Nothing found in ' + doc.location + '.';
+      return component('empty-card', { message: empty });
+    }
+    return groups.map(([title, count, entries]) => section(title, count, entries)).join('') + (pages > 1 ? pagerHtml(pageNo, pages, first, onPage.length, flat.length) : '');
+  }
+
+  // Previous and Next, the first and last pages, and the two either side of this one, as on
+  // the Inventory pages.
+  function pagerHtml(current, pages, first, count, total) {
+    const numbers = [...new Set([1, current - 2, current - 1, current, current + 1, current + 2, pages])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
+    const links = numbers
+      .map((n, i) => (i && n - numbers[i - 1] > 1 ? component('inventory-pager-gap') : '') + component('inventory-pager-page', { page: n, label: String(n), current: n === current }))
+      .join('');
+    return component('entry-pager', {
+      pager: component('inventory-pager', {
+        range: first + 1 + '–' + (first + count) + ' of ' + total + ' ' + noun() + 's',
+        previous: current > 1 ? current - 1 : '',
+        next: current < pages ? current + 1 : '',
+        links,
+      }),
+    });
   }
 
   function renderList() {
-    const start = (contacts ? '' : filterChips()) + component('entry-new', { noun: doc.noun });
-    return start + (contacts ? component('contacts-tools', { value: search, label: sortLabel(), list: listBody() }) : listBody());
+    const start = (contacts ? '' : filterChips()) + component('entry-new', { noun: noun() });
+    return start + component('contacts-tools', { value: search, label: sortLabel(), noun: noun(), list: listBody() });
   }
 
   // Only the list is redrawn, so the search box keeps its focus and caret.
@@ -165,7 +222,21 @@
   contentEl.addEventListener('input', (e) => {
     if (!e.target.matches('[data-contact-search]')) return;
     search = e.target.value;
+    pageNo = 1;
     drawEntries();
+  });
+
+  // Booking Status is saved as soon as another is chosen.
+  contentEl.addEventListener('change', async (e) => {
+    const choice = e.target.closest('[data-event-choice]');
+    if (!choice) return;
+    const entry = shown[Number(choice.closest('[data-entry]').dataset.entry)];
+    try {
+      const result = await sendEventField(entry, { label: choice.dataset.eventChoice, value: choice.value });
+      if (!result.ok) status.toast(result.error || 'Could not save that.');
+    } catch (_) {
+      status.toast(UNREACHABLE);
+    }
   });
 
   function draw() {
@@ -177,19 +248,23 @@
     }
     changes.cancelChangelog();
     if (view === 'changelog') return changes.drawChangelog(doc, contentEl);
-    contentEl.innerHTML = view === 'list' ? renderList() : view === 'scratchpad' ? documentView.renderScratchpad(doc) : documentView.renderRaw(doc);
+    contentEl.innerHTML = isListView() ? renderList() : view === 'scratchpad' ? documentView.renderScratchpad(doc) : documentView.renderRaw(doc);
   }
 
   editing.init({ project: () => doc, redraw: draw });
 
+  // A contact or lead goes under its tab's own ## section (added to the file if it's missing).
+  // Events can go under any of the file's headings.
   function askForEntry() {
     const choices = doc.sectionNames.map((name) => component('option', { value: name, selected: false, label: name })).join('');
+    const pickHeading = !contacts && doc.sectionNames.length > 1;
     formDialog({
-      heading: 'New ' + doc.noun,
-      fields: component('text-field', { label: 'Name', name: 'title' }) + (doc.sectionNames.length > 1 ? component('select-field', { label: 'Heading', name: 'section', required: false, options: choices }) : ''),
+      heading: 'New ' + noun(),
+      fields: component('text-field', { label: 'Name', name: 'title' }) + (pickHeading ? component('select-field', { label: 'Heading', name: 'section', required: false, options: choices }) : ''),
       submit: 'Add',
       failure: 'Could not add that.',
-      send: ({ elements }) => editing.post('api/entry-add', { title: elements.title.value, section: (elements.section ? elements.section.value : doc.sectionNames[0]) || '' }),
+      send: ({ elements }) =>
+        editing.post('api/entry-add', { title: elements.title.value, section: contacts ? sectionName() : (elements.section ? elements.section.value : doc.sectionNames[0]) || '' }),
       done: (_, dialog) => {
         dialog.close();
         return status.refresh();
@@ -198,7 +273,7 @@
   }
 
   async function removeEntry(entry) {
-    if (!(await status.confirmDelete(entry.title, 'Delete this ' + doc.noun + '?'))) return;
+    if (!(await status.confirmDelete(entry.title, 'Delete this ' + noun() + '?'))) return;
     try {
       const result = await editing.post('api/entry-remove', { line: entry.line, title: entry.title });
       if (!result.ok) status.toast(result.error || 'Could not delete that.');
@@ -232,15 +307,6 @@
     });
   }
 
-  async function toggleCheck(entry, label, on) {
-    try {
-      const result = await sendEventField(entry, { label, value: on ? 'No' : 'Yes' });
-      if (!result.ok) status.toast(result.error || 'Could not save that.');
-    } catch (_) {
-      status.toast(UNREACHABLE);
-    }
-  }
-
   contentEl.addEventListener('click', (e) => {
     if (e.target.closest('[data-add-entry]')) return askForEntry();
     const fold = e.target.closest('[data-entry-collapse]');
@@ -251,23 +317,31 @@
       folded.set(shown[Number(card.dataset.entry)].title, open);
       return;
     }
-    const sort = e.target.closest('[data-contact-sort]');
-    if (sort) {
-      sortDown = !sortDown;
+    const sortButton = e.target.closest('[data-contact-sort]');
+    if (sortButton) {
+      // The next order round: contacts A–Z and Z–A, events by date, A–Z and Z–A.
+      sort = SORTS[(SORTS.indexOf(sort) + 1) % SORTS.length];
+      pageNo = 1;
       try {
-        localStorage.setItem(SORT_KEY, sortDown ? 'desc' : 'asc');
+        localStorage.setItem(SORT_KEY, sort);
       } catch (_) {
         /* storage unavailable: the order lasts until the page closes */
       }
-      sort.textContent = sortLabel();
+      sortButton.textContent = sortLabel();
       return drawEntries();
+    }
+    const pageButton = e.target.closest('[data-page]');
+    if (pageButton) {
+      pageNo = Number(pageButton.dataset.page);
+      drawEntries();
+      const list = contentEl.querySelector('[data-entry-list]');
+      if (list) list.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      return;
     }
     const chip = e.target.closest('[data-event-filter]');
     if (chip) return setFilter(chip.dataset.eventFilter);
     const dateButton = e.target.closest('[data-event-date]');
     if (dateButton) return askForDate(shown[Number(dateButton.closest('[data-entry]').dataset.entry)], dateButton.dataset.eventDate);
-    const check = e.target.closest('[data-event-check]');
-    if (check) return toggleCheck(shown[Number(check.closest('[data-entry]').dataset.entry)], check.dataset.eventCheck, check.getAttribute('aria-checked') === 'true');
     const remove = e.target.closest('[data-remove-entry]');
     if (remove) removeEntry(shown[Number(remove.closest('[data-entry]').dataset.entry)]);
   });
@@ -288,12 +362,23 @@
     const entry = matchTitle(doc.sections.flatMap((s) => s.entries).concat(doc.past).map((e) => e.title), reference);
     const block = entry ? null : matchTitle(doc.blocks.map((b) => b.title).filter(Boolean), reference);
     if (entry || block) {
-      view = entry ? 'list' : 'scratchpad';
+      // An entry opens on the tab of its own section: a lead on Leads.
+      const home = entry && doc.sections.find((s) => s.entries.some((e) => e.title === entry));
+      const tab = home && Object.keys(LISTS).find((v) => normalText(LISTS[v].heading) === normalText(home.title));
+      view = entry ? tab || 'list' : 'scratchpad';
+      setViewInAddress(view, 'list');
       highlighted = entry || null;
-      // A contact linked to is opened, and shown even if the search would hide it.
-      if (entry && contacts) {
+      // An entry linked to is opened, and shown even if the search or filter would hide it,
+      // on whichever page it's on.
+      if (entry) {
         folded.set(entry, true);
         if (!matchesSearch({ title: entry })) search = '';
+        const linked = doc.sections.flatMap((s) => s.entries).concat(doc.past).find((e) => e.title === entry);
+        if (linked && !passes(linked)) filter = 'all';
+        const at = keptLists()
+          .kept.flatMap(([, entries]) => entries)
+          .findIndex((e) => e.title === entry);
+        pageNo = at === -1 ? 1 : Math.floor(at / PAGE_SIZE) + 1;
       }
       draw();
       const target = entry
@@ -323,13 +408,15 @@
         document.title = data.title + ' · Octapu System';
         const listTab = toggles.find((b) => b.dataset.view === 'list');
         if (listTab) listTab.textContent = data.tab;
+        const leadsTab = toggles.find((b) => b.dataset.view === 'leads');
+        if (leadsTab) leadsTab.hidden = !contacts;
         draw();
         changes.showConflicts(data);
         if (firstLoad) {
           goToTarget();
           // A Todos link also names the task's line, inside the entry just opened.
           const line = Number(params.get('line'));
-          if (line && view === 'list') documentView.goToLine(contentEl, line);
+          if (line && isListView()) documentView.goToLine(contentEl, line);
         }
         firstLoad = false;
       })

@@ -33,9 +33,10 @@ const {
 } = require('./lib/documents');
 const {
   incompatibleEvents, incompatibleProjects, incompatibleCoreFiles, incompatibleTentacles,
-  incompatibleInventory, fixCompatibility,
+  incompatibleInventory,
 } = require('./lib/compatibility');
-const { readInventory, inventoryOverview, saveInventoryRow } = require('./lib/inventory');
+const { renameTentacle, archiveTentacle, fixOrMoveProject } = require('./lib/retag');
+const { readInventory, inventoryOverview, inventoryReport, saveInventoryRow } = require('./lib/inventory');
 const { isApp, quitApp, changeDataFolder } = require('./lib/app');
 const { TABLES: INVENTORY_TABLES } = require('./inventory');
 const { collectTimeline, tentacleTimeline, timelineGroups, timelineEvents, timelineReleases } = require('./lib/timeline');
@@ -53,7 +54,7 @@ const {
   submitWeeklyFocus,
 } = require('./lib/nav');
 
-const VERSION = '0.9.7';
+const VERSION = '0.9.8';
 const APP_NAME = 'Octapu System';
 const HOST = process.env.PMS_HOST || '127.0.0.1';
 const PORT = Number(process.env.PMS_PORT) || 4173;
@@ -255,6 +256,8 @@ const isRowIndent = (body) => hasLine(body) && typeof body.text === 'string' && 
 const isRowReorder = (body) => hasLine(body) && typeof body.text === 'string' && Number.isInteger(body.toLine) && body.toLine >= 1 && typeof body.toText === 'string' && typeof body.after === 'boolean';
 const isSetup = (body) => ['tentacleName', 'tentacleId', 'leaderName', 'dateFormat'].every((key) => body[key] === undefined || typeof body[key] === 'string');
 const isNewTentacle = ({ parent, name, id }) => [parent, name, id].every((v) => typeof v === 'string');
+const isTentacleRename = ({ id, name, newId }) => [id, name, newId].every((v) => typeof v === 'string');
+const isTentacleArchive = ({ id }) => typeof id === 'string';
 const isRowEdit = (fields) => (body) =>
   ['add', 'update', 'delete'].includes(body.action) &&
   (body.action === 'add' || typeof body.from === 'string') &&
@@ -281,8 +284,8 @@ const isNewIdea = (body) => ['title', 'tentacle', 'notes'].every((k) => typeof b
 const isPromotion = (body) => isNamedEntryRow(body) && ['start', 'end', 'leader'].every((k) => typeof body[k] === 'string') && (body.directory === undefined || typeof body.directory === 'string');
 const isEventField = (body) =>
   Number.isInteger(body.line) && typeof body.title === 'string' && typeof body.label === 'string' && ['start', 'end', 'value'].every((k) => body[k] === undefined || typeof body[k] === 'string');
-const isCompatibilityFix = ({ type, key, file, main, leader }) =>
-  ['projects', 'tentacles', 'events', 'core', 'inventory'].includes(type) && typeof key === 'string' && [file, main, leader].every((v) => v === undefined || typeof v === 'string');
+const isCompatibilityFix = ({ type, key, file, main, leader, tentacle }) =>
+  ['projects', 'tentacles', 'events', 'core', 'inventory'].includes(type) && typeof key === 'string' && [file, main, leader, tentacle].every((v) => v === undefined || typeof v === 'string');
 const isHelpRead = ({ read }) => typeof read === 'boolean';
 const isDataFolder = ({ folder }) => typeof folder === 'string';
 const isFocusSubmit = ({ items }) =>
@@ -396,7 +399,7 @@ async function route(req, res) {
     if (url.pathname === '/api/file-add' && req.method === 'POST') return handleEdit(req, res, isNamedInFile, saveNewFile);
     if (url.pathname === '/api/planning' && req.method === 'POST') return handleEdit(req, res, isPlanningEdit, savePlanningDate);
     if (url.pathname === '/api/project-type' && req.method === 'POST') return handleEdit(req, res, isTypeChange, changeProjectType);
-    if (url.pathname === '/api/compatibility-fix' && req.method === 'POST') return handleEdit(req, res, isCompatibilityFix, fixCompatibility);
+    if (url.pathname === '/api/compatibility-fix' && req.method === 'POST') return handleEdit(req, res, isCompatibilityFix, fixOrMoveProject);
     if (url.pathname === '/api/project-archive' && req.method === 'POST') return handleEdit(req, res, isFolderRequest, archiveProject);
     if (url.pathname === '/api/open-folder' && req.method === 'POST') return handleEdit(req, res, isFolderRequest, openFolder);
     if (url.pathname === '/api/event-field' && req.method === 'POST') return handleEdit(req, res, isEventField, saveEventField);
@@ -447,6 +450,8 @@ async function route(req, res) {
     if (url.pathname === '/api/row-insert' && req.method === 'POST') return handleEdit(req, res, isRowInsert, insertTask);
     if (url.pathname === '/api/row-reorder' && req.method === 'POST') return handleEdit(req, res, isRowReorder, reorderTask);
     if (url.pathname === '/api/tentacles' && req.method === 'POST') return handleEdit(req, res, isNewTentacle, createTentacle);
+    if (url.pathname === '/api/tentacle-rename' && req.method === 'POST') return handleEdit(req, res, isTentacleRename, renameTentacle);
+    if (url.pathname === '/api/tentacle-archive' && req.method === 'POST') return handleEdit(req, res, isTentacleArchive, archiveTentacle);
     if (url.pathname === '/api/file-body' && req.method === 'POST') return handleEdit(req, res, isRawEdit, saveRawFile);
     if (url.pathname === '/api/entry-field' && req.method === 'POST') return handleEdit(req, res, isFieldEdit, saveEntryField);
     if (url.pathname === '/api/entry-task' && req.method === 'POST') return handleEdit(req, res, isEntryTask, saveEntryTask);
@@ -489,6 +494,7 @@ async function route(req, res) {
       return table ? sendJson(res, 200, table) : sendJson(res, 404, { error: 'No such inventory table.' });
     }
     if (url.pathname === '/api/inventory-overview') return sendJson(res, 200, await inventoryOverview());
+    if (url.pathname === '/api/inventory-report') return sendJson(res, 200, await inventoryReport(url.searchParams.get('month') || ''));
     if (url.pathname === '/api/timeline') {
       // A tentacle page's Timeline has only its own projects, and no event or release lines.
       const tentacle = url.searchParams.get('tentacle');
@@ -601,7 +607,7 @@ async function route(req, res) {
     }
     if (url.pathname.startsWith('/images/')) return serveImage(res, url.pathname, '/images/', at().IMAGES_DIR);
     if (url.pathname.startsWith('/shared-images/')) return serveImage(res, url.pathname, '/shared-images/', SHARED_IMAGES_DIR);
-    // The tab and taskbar icon is public/favicon.ico, the colour logo (dev/make-icons.js), as the
+    // The tab and taskbar icon is public/favicon.ico, the app icon (dev/make-icons.js), as the
     // menu's white logo disappears on light taskbars.
     return serveStatic(req, res, url.pathname);
   } catch (err) {

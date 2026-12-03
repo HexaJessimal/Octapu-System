@@ -1,4 +1,6 @@
-Date Added,Supplier ID,Name,Links,Notes
-2025-11-20,S001,Kraken Pressing Plant,https://krakenpressing.example,Vinyl and cassettes. Six weeks for a pressing.
-2025-11-20,S002,Seabed Print Co,https://seabedprint.example,"Sleeves, posters and tote printing"
-2025-11-22,S003,Barnacle Post,"https://barnaclepost.example,https://barnaclepost.example/trade",Mailers in packs of 100
+Date Added,Supplier ID,Type,Name,Links,Notes
+2025-11-20,S001,Material,Kraken Pressing Plant,https://krakenpressing.example,Vinyl and cassettes. Six weeks for a pressing.
+2025-11-20,S002,Material,Seabed Print Co,https://seabedprint.example,"Sleeves, posters and tote printing"
+2025-11-22,S003,Material,Barnacle Post,"https://barnaclepost.example,https://barnaclepost.example/trade",Mailers in packs of 100
+2025-11-25,S004,Product,Driftwood Merch,https://driftwoodmerch.example,Ready-made totes and posters
+2026-06-20,S005,Service,Tidewave Hosting,https://tidewave.example,Website hosting

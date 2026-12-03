@@ -10,11 +10,13 @@
     <link rel="stylesheet" href="css/style.css" />
     <link rel="stylesheet" href="api/colours.css" />
   </head>
-  <body>
+  <body class="tentacle-page">
     <div class="shell">
       <nav class="nav-sidebar" id="main-nav" aria-label="Main menu"></nav>
       <main class="wrap">
         <div class="view-bar">
+          <button type="button" class="plain-button" id="rename-tentacle" hidden>Rename</button>
+          <button type="button" class="plain-button archive-button" id="archive-tentacle" hidden>Archive</button>
           <div class="toggle" role="group" aria-label="View mode">
             <button type="button" data-view="overview" aria-pressed="true">Overview</button>
             <button type="button" data-view="scratchpad" aria-pressed="false">Scratchpad</button>

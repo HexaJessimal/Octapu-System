@@ -4,9 +4,9 @@
 
 const path = require('path');
 const { toStoredDate, formatDate, STORAGE_FORMAT } = require('../todos');
-const { TABLES, TABLE_NAMES, parseTable, records, nextId, editInventoryCsv, inventoryFigures, recurringEstimates } = require('../inventory');
+const { TABLES, TABLE_NAMES, parseTable, records, nextId, editInventoryCsv, inventoryFigures, recurringEstimates, monthlyReport, reportMonths } = require('../inventory');
 const { at, disk, readIfExists } = require('./context');
-const { readTentacles, tentacleTree, readDateFormat, writeFileSafely } = require('./store');
+const { readTentacles, readArchivedTentacleIds, tentacleTree, readDateFormat, writeFileSafely } = require('./store');
 
 const tablePath = (name) => path.join(at().INVENTORY_DIR, TABLES[name].file);
 
@@ -17,9 +17,10 @@ async function readTables() {
 }
 
 // What each dropdown offers. Items are labelled with their names, so M1 reads "M1 · Sand Buns".
+// Suppliers carry their Type, as some dropdowns only offer one Type.
 function choicesOf(tables, tentacles) {
   const list = (name, idName) =>
-    records(tables[name], name).filter((r) => r[idName]).map((r) => ({ value: r[idName], label: r.Name ? `${r[idName]} · ${r.Name}` : r[idName] }));
+    records(tables[name], name).filter((r) => r[idName]).map((r) => ({ value: r[idName], label: r.Name ? `${r[idName]} · ${r.Name}` : r[idName], ...(r.Type ? { type: r.Type } : {}) }));
   return {
     suppliers: list('suppliers', 'Supplier ID'),
     materials: list('materials', 'Mat ID'),
@@ -83,6 +84,16 @@ async function readInventory(name) {
   };
 }
 
+// The Report tab's month (YYYY-MM): this month or one of the REPORT_MONTHS before it, and the
+// last whole month when none is asked for or the one asked for isn't offered.
+async function inventoryReport(month) {
+  const [tables, tentacles, dateFormat] = await Promise.all([readTables(), readTentacles(), readDateFormat()]);
+  const tree = tentacleTree(tentacles);
+  const offered = reportMonths();
+  const chosen = offered.includes(month) ? month : offered[1];
+  return Object.assign(monthlyReport(tables, tree, chosen), { dateFormat });
+}
+
 async function inventoryOverview() {
   const [tables, tentacles, dateFormat] = await Promise.all([readTables(), readTentacles(), readDateFormat()]);
   return Object.assign(inventoryFigures(tables, tentacleTree(tentacles)), {
@@ -117,7 +128,9 @@ async function saveInventoryRow(body) {
     if (to === null) return badDate(body.column);
     edit = Object.assign({}, body, { to });
   }
-  const tentacleIds = tentacles.map((t) => t.id);
+  // A row from before a tentacle was archived can still be edited; a new one needs a live tentacle.
+  const archived = body.action === 'update' ? await readArchivedTentacleIds() : [];
+  const tentacleIds = tentacles.map((t) => t.id).concat(archived);
   const result = editInventoryCsv(text, name, edit, tables, tentacleIds);
   if (result.error) return { code: result.code || 400, body: { error: result.error } };
   if (text !== null) {
@@ -140,5 +153,6 @@ module.exports = {
   tablePath,
   readInventory,
   inventoryOverview,
+  inventoryReport,
   saveInventoryRow,
 };

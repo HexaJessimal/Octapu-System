@@ -145,3 +145,45 @@ Radio plugging.
 
 
 ---
+
+## Leads
+
+### Shelly Conch
+---
+
+**Contact Details**
+shelly@conchbookings.example
+
+**Links**
+https://conchbookings.example
+
+**Events & Associations**
+Booking agent for harbour festivals.
+
+**Notes**
+Met at Harbour Days. Interested in Coral Static for next summer.
+
+**Tasks**
+- [ ] TODO Send Shelly the Reef Tour dates
+
+---
+
+### The Driftwood Club
+---
+
+**Contact Details**
+bookings@driftwood.example
+
+**Links**
+https://driftwood.example
+
+**Events & Associations**
+Small venue on the pier.
+
+**Notes**
+Might suit an acoustic Tidepools night.
+
+**Tasks**
+
+
+---

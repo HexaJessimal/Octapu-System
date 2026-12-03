@@ -1,4 +1,4 @@
-// Makes the program's icons from the colour logo, on Windows:
+// Makes the program's icons from the app icon, on Windows:
 //   node _Dashboard/dev/make-icons.js [picture]
 // The picture (packaging/icon.png unless another is named; the menu's white logo would vanish
 // on light backgrounds) is scaled onto clear squares of
@@ -6,7 +6,7 @@
 //   packaging/windows/octapu.ico   every size in one icon, for Octapu.exe, its shortcuts and the installer
 //   packaging/linux/octapu.png     the 256 pixel square, for the Linux menu entry
 //   public/favicon.ico             the same icon, for the app's window, browser tabs and the taskbar
-//   public/img/app-icon-192.png and app-icon-512.png, for public/manifest.webmanifest, so a browser
+//   public/img/app-icon-192.png, -512.png and -1024.png, for public/manifest.webmanifest, so a browser
 //                                  installing or pinning the app has a large logo to use
 // Both are kept in the project, so builds elsewhere (such as GitHub's) don't need to remake them.
 // Run it again after changing packaging/icon.png.
@@ -18,8 +18,8 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const DASHBOARD_DIR = path.resolve(__dirname, '..');
-const SIZES = [16, 24, 32, 48, 64, 128, 192, 256, 512];
-// An .ico holds up to 256 pixels; 192 and 512 are for the app manifest.
+const SIZES = [16, 24, 32, 48, 64, 128, 192, 256, 512, 1024];
+// An .ico holds up to 256 pixels; 192, 512 and 1024 are for the app manifest.
 const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256];
 
 // Each size as a PNG, centred on a clear square so a wide logo keeps its shape.
@@ -81,9 +81,9 @@ function main() {
     const icoImages = images.filter((i) => ICO_SIZES.includes(i.size));
     fs.writeFileSync(ico, icoOf(icoImages));
     fs.writeFileSync(path.join(DASHBOARD_DIR, 'public', 'favicon.ico'), icoOf(icoImages));
-    for (const size of [192, 512]) fs.writeFileSync(path.join(DASHBOARD_DIR, 'public', 'img', `app-icon-${size}.png`), images.find((i) => i.size === size).png);
+    for (const size of [192, 512, 1024]) fs.writeFileSync(path.join(DASHBOARD_DIR, 'public', 'img', `app-icon-${size}.png`), images.find((i) => i.size === size).png);
     fs.writeFileSync(png, images.find((i) => i.size === 256).png);
-    console.log('Made ' + path.relative(DASHBOARD_DIR, ico) + ' (' + ICO_SIZES.join(', ') + ' pixels), public/favicon.ico, public/img/app-icon-192.png and -512.png, and ' + path.relative(DASHBOARD_DIR, png));
+    console.log('Made ' + path.relative(DASHBOARD_DIR, ico) + ' (' + ICO_SIZES.join(', ') + ' pixels), public/favicon.ico, public/img/app-icon-192.png, -512.png and -1024.png, and ' + path.relative(DASHBOARD_DIR, png));
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }

@@ -6,7 +6,8 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { writeFileSafely, cleanDependencies, SWITCH_OPTIONS } = require('../lib/store');
+const { writeFileSafely, cleanDependencies, SWITCH_OPTIONS, NETWORKING, isNetworkingField, eventProgress, oldBookingStatus } = require('../lib/store');
+const { parseEntries } = require('../document-edits');
 const { waitingRenames } = require('../lib/renames');
 const { dataPaths } = require('../lib/context');
 
@@ -71,4 +72,29 @@ test('cleanDependencies checks each choice and tidies its milestones', () => {
 test('the parts of the dashboard that can be hidden are shown unless switched off', () => {
   for (const key of ['CONTACTS', 'EVENTS', 'CATALOGS', 'FINANCEINVENTORY', 'TIMEMANAGEMENT']) assert.equal(SWITCH_OPTIONS[key], 'TRUE', key);
   for (const key of ['SHOWARCHIVED', 'SYNCCONFLICTS', 'MULTIUSER']) assert.equal(SWITCH_OPTIONS[key], 'FALSE', key);
+});
+
+test('Booking Status, and what the old Yes/No fields become', () => {
+  const event = (fields) => {
+    const md = ['## Upcoming', '', '#### Gig', '---', '', ...fields.flatMap((f) => [f, '']), '---'].join('\n');
+    return parseEntries(md, 4, isNetworkingField(NETWORKING.events))[0].entries[0];
+  };
+  const today = '2026-12-02';
+  const old = (applied, booked, date) => event([`**Event Date**: ${date}`, `**Application Submitted**: ${applied}`, `**Booking Confirmed**: ${booked}`]);
+  assert.equal(oldBookingStatus(old('No', 'No', '2027-01-01'), today), 'Proposed');
+  assert.equal(oldBookingStatus(old('Yes', 'No', '2027-01-01'), today), 'Applied');
+  assert.equal(oldBookingStatus(old('Yes', 'No', '2026-08-15'), today), 'Declined');
+  assert.equal(oldBookingStatus(old('Yes', 'Yes', '2026-08-15'), today), 'Booked');
+  // An event of several days is over once its last day has gone.
+  assert.equal(oldBookingStatus(old('Yes', 'No', '2026-11-30 to 2026-12-03'), today), 'Applied');
+  // Booking Status wins over any old fields still there, and is read in any case; none is Proposed.
+  assert.equal(eventProgress(event(['**Booking Status**: declined', '**Booking Confirmed**: Yes']), today), 'declined');
+  assert.equal(eventProgress(old('Yes', 'No', '2026-08-15'), today), 'declined');
+  assert.equal(eventProgress(event(['**Event Date**: 2027-01-01']), today), 'proposed');
+});
+
+test('a hand-typed Event Date is read when working out the old Booking Status', () => {
+  const md = ['## Upcoming', '', '#### Gig', '---', '', '**Date**: 11-13.09.26', '', '**Application Submitted**: Yes', '', '**Booking Confirmed**: No', '', '---'].join('\n');
+  const entry = parseEntries(md, 4, isNetworkingField(NETWORKING.events))[0].entries[0];
+  assert.equal(oldBookingStatus(entry, '2026-12-02'), 'Declined');
 });

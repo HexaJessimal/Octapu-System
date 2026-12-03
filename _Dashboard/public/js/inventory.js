@@ -314,6 +314,12 @@
           // Closed, a single typed line's item shows; expanded, each line shows its own.
           if (!expanded && typed.length === 1) content = cellHtml(heading, lines[typed[0][1]][i], lines[typed[0][1]], group[typed[0][1]].index);
           else if (!expanded && typed.length > 1 && column.name === 'Type') content = escapeHtml(new Set(typed.map(([r]) => r.Type.toLowerCase())).size === 1 ? typed[0][0].Type : 'Mixed');
+        } else if (column.kind === 'ref') {
+          // A transaction's supplier: the one its lines share, or Mixed when they differ.
+          const named = [...new Set(records.map((r) => String(r[column.name] || '').trim()).filter(Boolean).map((v) => v.toUpperCase()))];
+          const at = records.findIndex((r) => String(r[column.name] || '').trim());
+          if (!expanded && named.length === 1) content = cellHtml(heading, lines[at][i], lines[at], group[at].index);
+          else if (!expanded && named.length > 1) content = escapeHtml('Mixed');
         } else if (column.name === 'Status') {
           content = statuses.length === 1 ? cellHtml(heading, records[0].Status || 'Approved', first, group[0].index) : component('inventory-status', { state: 'pending', text: 'Part pending' });
         } else if (column.name === 'Notes') {
@@ -468,8 +474,11 @@
   // A dropdown's choices for a column, given the rest of the row, or null for a text box. A
   // column that can be empty starts with a blank choice.
   function optionsFor(column, row) {
-    const list = column.kind === 'choice' ? column.choices.map((c) => ({ value: c, label: c })) : listFor(column, row);
-    if (!list) return null;
+    const all = column.kind === 'choice' ? column.choices.map((c) => ({ value: c, label: c })) : listFor(column, row);
+    if (!all) return null;
+    // A column for one Type of supplier, such as Materials' Supplier, offers only those. One
+    // chosen before that isn't of that Type stays selectable (fieldHtml), so it isn't lost.
+    const list = column.only ? all.filter((o) => same(o.type, column.only)) : all;
     return (column.required ? [] : [{ value: '', label: '' }]).concat(list);
   }
 
@@ -582,7 +591,7 @@
 
   // A blank row at the bottom of the table, with the next ID and today's date filled in. Given
   // `group`, the index of a grouped row, it's another line of that row instead, placed after the
-  // group's last line, with its ID fixed and its date, tentacle or product copied.
+  // group's last line, with its ID fixed and its date, supplier, tentacle or product copied.
   function startAdding(group) {
     const { columns } = data;
     const idName = idColumn();
@@ -602,7 +611,7 @@
     }
     const body = contentEl.querySelector('tbody');
     body.querySelectorAll('td.empty').forEach((el) => el.closest('tr').remove()); // "No rows yet."
-    const copied = source ? Object.fromEntries(['Date Added', 'Tentacle', 'Cat ID'].map((h) => [h, source[h] || ''])) : {};
+    const copied = source ? Object.fromEntries(['Date Added', 'Supplier ID', 'Tentacle', 'Cat ID'].map((h) => [h, source[h] || ''])) : {};
     const today = new Date();
     const todayText = displayDate([today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-'));
     const row = element('inventory-new-row', {

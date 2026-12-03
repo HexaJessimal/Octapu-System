@@ -4,12 +4,12 @@
 const path = require('path');
 const { createMatcher, scanLines, dateError, formatDate, toStoredDate, STORAGE_FORMAT } = require('../todos');
 const {
-  parseBlocks, parseEntries, setEntryField, addEntryField, addEntryTask, addEntry, removeEntry, eventTiming,
+  parseBlocks, parseEntries, setEntryField, addEntryField, addEntryTask, addEntry, ensureEntrySection, removeEntry, eventTiming,
   eventDateValue, setInlineField,
 } = require('../document-edits');
 const { at, readIfExists } = require('./context');
 const {
-  NETWORKING_PREFIX, NETWORKING, YES_NO, isValidEventValue, eventDateOf, eventProgress,
+  NETWORKING_PREFIX, NETWORKING, bookingStatus, isValidEventValue, eventDateOf, eventProgress,
   isNetworkingField, readStatuses, readDateFormat, updateProjectFile, networkingPage, addNamed,
 } = require('./store');
 const { networkingScope } = require('./tasks');
@@ -119,9 +119,11 @@ function saveNewEntry(body) {
   if (page.section && !page.section.test(body.section)) return { code: 400, body: { error: 'Invalid request' } };
   // An entry goes under a `##` heading, so a file with none can't take one yet.
   if (!body.section) return { code: 400, body: { error: `${page.file} needs a ## heading to add ${page.noun}s under.` } };
-  // Fields with their own controls start on one line, with Yes/No ones set to No.
-  const labels = page.fields.map((f) => (f.kind ? { line: f.kind === 'yesno' ? `**${f.label}**: No` : `**${f.label}**:` } : f.label));
-  return addNamed(body, body.title, (content, text) => addEntry(content, page.level, body.section, text, labels));
+  // Fields with their own controls start on one line, with Booking Status on Proposed.
+  const labels = page.fields.map((f) => (f.kind ? { line: f.kind === 'choice' ? `**${f.label}**: Proposed` : `**${f.label}**:` } : f.label));
+  // A listed section the file hasn't got yet, such as ## Leads, is added first.
+  const withSection = (content) => (page.section ? ensureEntrySection(content, page.level, body.section, (title) => page.section.test(title)) : content);
+  return addNamed(body, body.title, (content, text) => addEntry(withSection(content), page.level, body.section, text, labels));
 }
 
 function deleteEntry({ folder, file, line, title }) {
@@ -137,7 +139,7 @@ function eventFieldTarget(at) {
   return { label: fields[at].label, matches: (label) => fields[at].match.test(label), before: (label) => earlier.some((f) => f.match.test(label)) };
 }
 
-// Saves an event's date or Yes/No field, on one line. Dates arrive in the DATEFORMAT and are
+// Saves an event's date or Booking Status, on one line. Dates arrive in the DATEFORMAT and are
 // stored as YYYY-MM-DD. Only Event Date can have an end date, for an event of several days.
 async function saveEventField({ line, title, label, start = '', end = '', value = '' }) {
   const page = NETWORKING.events;
@@ -145,8 +147,9 @@ async function saveEventField({ line, title, label, start = '', end = '', value 
   if (at === -1) return { code: 400, body: { error: 'Invalid request' } };
   const { kind } = page.fields[at];
   let text = value;
-  if (kind === 'yesno') {
-    if (!YES_NO.includes(value)) return { code: 400, body: { error: 'Choose Yes or No.' } };
+  if (kind === 'choice') {
+    text = bookingStatus(value);
+    if (!text) return { code: 400, body: { error: 'Choose Proposed, Applied, Booked or Declined.' } };
   } else {
     const format = await readDateFormat();
     const first = start.trim();

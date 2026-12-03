@@ -12,9 +12,7 @@
 
 **Event Date**: 2027-02-13 to 2027-02-14
 
-**Application Submitted**: Yes
-
-**Booking Confirmed**: Yes
+**Booking Status**: Booked
 
 **Venue**
 The Pier Pavilion

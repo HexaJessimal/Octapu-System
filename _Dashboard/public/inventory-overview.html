@@ -14,10 +14,19 @@
     <div class="shell">
       <nav class="nav-sidebar" id="main-nav" aria-label="Main menu"></nav>
       <main class="wrap">
+        <div class="view-bar">
+          <div class="toggle" role="group" aria-label="Financial Overview section">
+            <button type="button" data-tab="overview" aria-pressed="true">Overview</button>
+            <button type="button" data-tab="report" aria-pressed="false">Report</button>
+          </div>
+        </div>
         <header class="topbar">
           <h1 id="page-title">Finances &amp; Inventory</h1>
         </header>
-        <div id="content"></div>
+        <div id="overview-panel">
+          <div id="content"></div>
+        </div>
+        <div id="report-panel" hidden></div>
       </main>
       <aside class="sidebar" id="todo-sidebar" aria-label="Todos"></aside>
     </div>
@@ -30,7 +39,10 @@
     <script src="js/markdown.js"></script>
     <script src="js/status.js"></script>
     <script src="js/nav.js"></script>
+    <script src="js/health-chart.js"></script>
+    <script src="js/report-file.js"></script>
     <script src="js/inventory-overview.js"></script>
+    <script src="js/inventory-report.js"></script>
     <script src="js/sidebar.js"></script>
   </body>
 </html>
