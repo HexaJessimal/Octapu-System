@@ -4194,6 +4194,8 @@ a.inventory-tentacle:hover {
   background: none;
 }
 .inventory-health-tip-note {
+  display: block;
+  max-width: 260px;
   margin-top: 4px;
   color: var(--text-soft);
 }
@@ -4346,6 +4348,7 @@ a.inventory-tentacle:hover {
 .multi-select-button,
 .options-form select,
 .gantt-group-by select,
+.finance-report-month select,
 .entry-choice {
   box-sizing: border-box;
   width: 100%;
@@ -4374,6 +4377,7 @@ a.inventory-tentacle:hover {
 .sidebar-controls select:hover,
 .options-form select:hover,
 .gantt-group-by select:hover,
+.finance-report-month select:hover,
 .entry-choice:hover {
   border-color: var(--accent);
 }
@@ -5384,4 +5388,51 @@ select optgroup {
 #login-fields {
   display: grid;
   gap: 12px;
+}
+
+/* ---------- the Financial Overview's Report tab ---------- */
+
+/* The month picker and Generate report, left out of the saved file. */
+.finance-report-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin-bottom: 16px;
+}
+.finance-report-bar .report-actions {
+  margin-bottom: 0;
+}
+.finance-report-month {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.finance-report-month select {
+  width: auto;
+  min-width: 180px;
+}
+.finance-report-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-soft);
+}
+/* A total's comparison with the month before sits under it in the Money card. */
+.summary .facts .report-delta {
+  margin-top: 2px;
+}
+/* The month's total under Monthly expenses stands out from the payments above it. */
+.label-table tr.finance-report-total th,
+.label-table tr.finance-report-total td {
+  border-top: 2px solid var(--caution);
+  background: color-mix(in srgb, var(--caution) 14%, transparent);
+  font-weight: 700;
+}
+.label-table tr.finance-report-total th {
+  text-align: right;
+}
+
+.report-delta-was {
+  white-space: nowrap;
 }

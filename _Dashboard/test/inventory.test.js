@@ -3,7 +3,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseTable, nextId, editInventoryCsv, inventoryFigures, recurringEstimates, headingProblems, fixHeadings, rowProblems } = require('../inventory');
+const { parseTable, nextId, editInventoryCsv, inventoryFigures, recurringEstimates, monthlyReport, reportMonths, headingProblems, fixHeadings, rowProblems } = require('../inventory');
 const { formatMoney, formatQuantity, inventoryView, stockWarning } = require('../public/js/rules');
 
 const FILES = {
@@ -371,4 +371,45 @@ test('stock warnings: none while in stock or on order, low when some could be ma
   assert.equal(stockWarning({ stock: 0, available: 2, onOrder: 0 }), 'low');
   assert.equal(stockWarning({ stock: -1, available: null, onOrder: 0 }), 'none');
   assert.equal(stockWarning({ stock: 0, onOrder: 0 }), 'none'); // a material
+});
+
+test("a month's report: day by day, against the month before, with products sold and money out by supplier", () => {
+  const files = Object.assign({}, FILES, {
+    suppliers: 'Date Added,Supplier ID,Type,Name,Links,Notes\r\n2026-07-20,S001,Material,Bob,,\r\n2026-07-20,S002,Service,Hosting Co,,\r\n',
+    transactions:
+      'Date Added,Transaction ID,Supplier ID,Tentacle,Amount,Type,Item,Quantity,Status,Notes\r\n' +
+      '2026-07-10,TRA0001,,LABEL,50.00,,,,Approved,July gig\r\n' +
+      '2026-08-14,TRA0002,,LABEL,4.54,Product,RLC001,-1,Approved,Web order\r\n' +
+      '2026-08-14,TRA0003,,LABEL,9.08,Product,RLC001,-2,Approved,Web order\r\n' +
+      '2026-08-20,TRA0004,S002,LABEL,-12.00,,,,Approved,Hosting\r\n' +
+      '2026-08-21,TRA0005,S001,LABEL,-10.00,Material,M1,10,Approved,Buns\r\n' +
+      '2026-08-23,TRA0008,S002,LABEL,-5.00,,,,Approved,Domain\r\n' +
+      '2026-08-24,TRA0009,,LABEL,-3.00,,,,Approved,Stamps\r\n' +
+      '2026-08-22,TRA0006,,MUSART,30.00,,,,Pending,Waiting\r\n' +
+      '2026-09-03,TRA0007,S002,LABEL,-12.00,,,,Approved,Hosting\r\n',
+  });
+  assert.deepEqual(reportMonths(new Date(2026, 8, 15)), ['2026-09', '2026-08', '2026-07', '2026-06', '2026-05', '2026-04', '2026-03']);
+  const r = monthlyReport(tables(files), TREE, '2026-08', new Date(2026, 8, 15));
+  assert.deepEqual([r.totals.in, r.totals.out, r.totals.health, r.totals.pendingIn], [13.62, 30, -16.38, 30]);
+  assert.deepEqual([r.previous.month, r.previous.in, r.previous.out], ['2026-07', 50, 0]);
+  // Every day of a whole month, the health carried on from July's £50.
+  assert.equal(r.days.length, 31);
+  assert.equal(r.overall.start, 50);
+  assert.equal(r.overall.values[13], 63.62); // 14 August
+  assert.equal(r.overall.values[30], 33.62);
+  assert.deepEqual(r.products, [{ id: 'RLC001', name: 'Sandburgers', tentacle: 'LABEL', quantity: 3, income: 13.62 }]);
+  // Every line of money out, added up by supplier, largest first, with no supplier as Other.
+  assert.deepEqual(r.expenses, [
+    { supplier: 'S002', supplierName: 'Hosting Co', out: 17 },
+    { supplier: 'S001', supplierName: 'Bob', out: 10 },
+    { supplier: '', supplierName: 'Other', out: 3 },
+  ]);
+  assert.equal(r.expenseTotal, 30);
+  assert.deepEqual(r.tentacles.map((t) => [t.id, t.in, t.out]), [['LABEL', 13.62, 30], ['MUSART', 0, 0]]);
+  assert.equal(r.projection, null); // a whole month has nothing left to project
+  // This month runs to today, then a projection carries on to its end.
+  const now = monthlyReport(tables(files), TREE, '2026-09', new Date(2026, 8, 15));
+  assert.equal(now.days.length, 15);
+  assert.equal(now.projection.days.length, 15);
+  assert.equal(now.projection.days[14].date, '2026-09-30');
 });

@@ -4,7 +4,7 @@
 
 const path = require('path');
 const { toStoredDate, formatDate, STORAGE_FORMAT } = require('../todos');
-const { TABLES, TABLE_NAMES, parseTable, records, nextId, editInventoryCsv, inventoryFigures, recurringEstimates } = require('../inventory');
+const { TABLES, TABLE_NAMES, parseTable, records, nextId, editInventoryCsv, inventoryFigures, recurringEstimates, monthlyReport, reportMonths } = require('../inventory');
 const { at, disk, readIfExists } = require('./context');
 const { readTentacles, readArchivedTentacleIds, tentacleTree, readDateFormat, writeFileSafely } = require('./store');
 
@@ -84,6 +84,16 @@ async function readInventory(name) {
   };
 }
 
+// The Report tab's month (YYYY-MM): this month or one of the REPORT_MONTHS before it, and the
+// last whole month when none is asked for or the one asked for isn't offered.
+async function inventoryReport(month) {
+  const [tables, tentacles, dateFormat] = await Promise.all([readTables(), readTentacles(), readDateFormat()]);
+  const tree = tentacleTree(tentacles);
+  const offered = reportMonths();
+  const chosen = offered.includes(month) ? month : offered[1];
+  return Object.assign(monthlyReport(tables, tree, chosen), { dateFormat });
+}
+
 async function inventoryOverview() {
   const [tables, tentacles, dateFormat] = await Promise.all([readTables(), readTentacles(), readDateFormat()]);
   return Object.assign(inventoryFigures(tables, tentacleTree(tentacles)), {
@@ -143,5 +153,6 @@ module.exports = {
   tablePath,
   readInventory,
   inventoryOverview,
+  inventoryReport,
   saveInventoryRow,
 };

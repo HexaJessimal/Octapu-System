@@ -524,22 +524,33 @@ function monthsFrom(year, month, count, step) {
     return year + '-' + String(month).padStart(2, '0');
   });
 }
-function projectionOf(start, history, today, series = []) {
-  const pennies = (n) => Math.round(n * 100) / 100 || 0;
-  const [year, month] = [today.getFullYear(), today.getMonth() + 1];
-  const names = monthsFrom(year, month, PROJECTION_MONTHS, 1);
-  // A month with no lines is a month with no profit, so it still counts towards the average.
+// The average monthly profit (in less out) over the PROFIT_MONTHS whole months before `month`
+// of `year`, and the share of it a projected month adds. A month with no lines is a month with
+// no profit, so it still counts towards the average.
+function recentProfit(history, year, month) {
   const profitOf = (name) => {
     const m = history.find((h) => h.month === name);
     return m ? m.in - m.out : 0;
   };
   const averageProfit = monthsFrom(year, month, PROFIT_MONTHS, -1).reduce((sum, name) => sum + profitOf(name), 0) / PROFIT_MONTHS;
-  const growth = averageProfit * PROFIT_SHARE;
+  return { averageProfit, growth: averageProfit * PROFIT_SHARE };
+}
+
+// The same month a year before `name` (YYYY-MM), and its money in and out ({ in: 0, out: 0 } if none).
+function sameMonthLastYear(history, name) {
+  const lastYear = Number(name.slice(0, 4)) - 1 + name.slice(4);
+  return { lastYear, before: history.find((m) => m.month === lastYear) || { in: 0, out: 0 } };
+}
+
+function projectionOf(start, history, today, series = []) {
+  const pennies = (n) => Math.round(n * 100) / 100 || 0;
+  const [year, month] = [today.getFullYear(), today.getMonth() + 1];
+  const names = monthsFrom(year, month, PROJECTION_MONTHS, 1);
+  const { averageProfit, growth } = recentProfit(history, year, month);
   const due = recurringByMonth(series, names);
   let value = start;
   const months = names.map((name, i) => {
-    const lastYear = (Number(name.slice(0, 4)) - 1) + name.slice(4);
-    const before = history.find((m) => m.month === lastYear) || { in: 0, out: 0 };
+    const { lastYear, before } = sameMonthLastYear(history, name);
     const moneyIn = before.in + Math.max(growth, 0) + due[i].in;
     const moneyOut = before.out + Math.max(-growth, 0) + due[i].out;
     value += moneyIn - moneyOut;
@@ -676,6 +687,147 @@ function healthHistory(lines, tentacles, tree) {
   };
 }
 
+// ---------- a month's report ----------
+
+// How many months before this one the report can show.
+const REPORT_MONTHS = 6;
+// The months the report offers, newest first: this one (to `today`, a Date) and those before it.
+function reportMonths(today = new Date()) {
+  const thisMonth = isoDate(today).slice(0, 7);
+  const [year, month] = thisMonth.split('-').map(Number);
+  return [thisMonth].concat(monthsFrom(year, month, REPORT_MONTHS, -1));
+}
+
+// The Financial Overview's Report tab: one month (`month`, YYYY-MM) day by day, from Approved
+// lines: its money in and out beside the month before's, the overall health each day, each
+// tentacle's own money, the products sold, and the money out by supplier. While it's this month
+// (`today`, a Date), the days run to today and a projection carries the health on to its end: as the Overview's projection, last year's same
+// month plus 10% of the recent average profit, spread evenly over the days left, with each
+// repeating payment on its due date.
+function monthlyReport(tables, tree, month, today = new Date()) {
+  const pennies = (n) => Math.round(n * 100) / 100 || 0;
+  const todayIso = isoDate(today);
+  const thisMonth = todayIso.slice(0, 7);
+  const months = reportMonths(today);
+  const [y, m] = month.split('-').map(Number);
+  const previous = monthsFrom(y, m, 1, -1)[0];
+  const daysIn = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const dayList = Array.from({ length: daysIn }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
+  const current = month === thisMonth;
+  const shownDays = current ? dayList.filter((d) => d <= todayIso) : dayList;
+
+  const lines = records(tables.transactions, 'transactions').map((r) => Object.assign(r, { amount: readNumber(r.Amount), quantity: readNumber(r.Quantity) }));
+  const dated = lines.filter((r) => r.amount !== null && /^\d{4}-\d{2}-\d{2}$/.test(r['Date Added'] || ''));
+  const ok = dated.filter(approved);
+  const within = (list, prefix) => list.filter((r) => r['Date Added'].startsWith(prefix));
+  const inOf = (list) => pennies(sum(list.filter((r) => r.amount > 0).map((r) => r.amount)));
+  const outOf = (list) => pennies(-sum(list.filter((r) => r.amount < 0).map((r) => r.amount)));
+  const moneyOf = (list) => ({ in: inOf(list), out: outOf(list), health: pennies(inOf(list) - outOf(list)) });
+
+  const monthLines = within(ok, month);
+  const waiting = within(dated.filter(pending), month);
+  const totals = Object.assign(moneyOf(monthLines), { pendingIn: inOf(waiting), pendingOut: outOf(waiting) });
+
+  // The health at the end of each day shown, carried on from where it stood when the month began.
+  const running = (list) => {
+    let health = sum(list.filter((r) => r['Date Added'] < month + '-01').map((r) => r.amount));
+    const start = pennies(health);
+    const values = shownDays.map((day) => pennies((health += sum(list.filter((r) => r['Date Added'] === day).map((r) => r.amount)))));
+    return { start, values };
+  };
+  const days = shownDays.map((day) => Object.assign({ date: day }, moneyOf(monthLines.filter((r) => r['Date Added'] === day))));
+  const overall = running(ok);
+
+  // Each tentacle's own money this month, in menu order, then any not in Tentacles.csv.
+  const unknown = [...new Set(monthLines.map((r) => r.Tentacle).filter((id) => id && !tree.some((t) => same(t.id, id))))];
+  const tentacles = tree
+    .map((t) => Object.assign({ id: t.id, name: t.name, level: t.level }, moneyOf(monthLines.filter((r) => same(r.Tentacle, t.id)))))
+    .concat(unknown.map((id) => Object.assign({ id, name: id, level: 0, unknown: true }, moneyOf(monthLines.filter((r) => same(r.Tentacle, id))))));
+
+  // Products sold: Approved product lines taking stock out, with what they brought in.
+  const productList = records(tables.products, 'products');
+  const sold = new Map();
+  monthLines
+    .filter((r) => same(r.Type, 'product') && r.quantity !== null && r.quantity < 0)
+    .forEach((r) => {
+      const key = r.Item.toLowerCase();
+      const entry = sold.get(key) || { id: r.Item, quantity: 0, income: 0 };
+      entry.quantity -= r.quantity;
+      if (r.amount > 0) entry.income += r.amount;
+      sold.set(key, entry);
+    });
+  const products = [...sold.values()]
+    .map((p) => {
+      const found = productList.find((row) => same(row['Cat ID'], p.id)) || {};
+      return { id: found['Cat ID'] || p.id, name: found.Name || '', tentacle: found.Tentacle || '', quantity: p.quantity, income: pennies(p.income) };
+    })
+    .sort((a, b) => b.quantity - a.quantity || a.id.localeCompare(b.id));
+
+  // The month's money out, added up for each supplier, largest first; lines with no supplier are
+  // Other, last. A Supplier ID not in Suppliers.csv keeps its own group, without a name.
+  const supplierList = records(tables.suppliers, 'suppliers');
+  const paid = new Map();
+  monthLines
+    .filter((r) => r.amount < 0)
+    .forEach((r) => {
+      const id = (r['Supplier ID'] || '').trim();
+      const key = id.toLowerCase();
+      if (!paid.has(key)) {
+        const found = id && supplierList.find((s) => same(s['Supplier ID'], id));
+        paid.set(key, { supplier: found ? found['Supplier ID'] : id, supplierName: id ? (found && found.Name) || '' : 'Other', out: 0 });
+      }
+      paid.get(key).out -= r.amount;
+    });
+  const expenses = [...paid.values()]
+    .map((e) => Object.assign(e, { out: pennies(e.out) }))
+    .sort((a, b) => !a.supplier - !b.supplier || b.out - a.out || a.supplier.localeCompare(b.supplier));
+
+  // This month's projection, from the day after today to the month's end.
+  let projection = null;
+  const left = current ? dayList.filter((d) => d > todayIso) : [];
+  if (left.length) {
+    const history = healthHistory(lines, tree, tree);
+    const series = recurringSeries(lines, todayIso);
+    const project = (start, monthsList, own) => {
+      const { growth } = recentProfit(monthsList, y, m);
+      const { before } = sameMonthLastYear(monthsList, month);
+      const dailyIn = (before.in + Math.max(growth, 0)) / daysIn;
+      const dailyOut = (before.out + Math.max(-growth, 0)) / daysIn;
+      // Each repeating payment on the days it falls due.
+      const dueOn = (day) => own.flatMap((s) => {
+        const hits = [];
+        for (let date = s.due; date <= day; date = addPeriod(date, s.months, 'M')) if (date === day) hits.push(s.amount);
+        return hits;
+      });
+      let value = start;
+      return left.map((day) => {
+        const due = dueOn(day);
+        const moneyIn = dailyIn + sum(due.filter((a) => a > 0));
+        const moneyOut = dailyOut - sum(due.filter((a) => a < 0));
+        value += moneyIn - moneyOut;
+        return { date: day, in: pennies(moneyIn), out: pennies(moneyOut), value: pennies(value) };
+      });
+    };
+    const last = overall.values.length ? overall.values[overall.values.length - 1] : overall.start;
+    projection = { days: project(last, history.months, series) };
+  }
+
+  return {
+    month,
+    months,
+    thisMonth,
+    previous: Object.assign({ month: previous }, moneyOf(within(ok, previous))),
+    totals,
+    days,
+    overall,
+    tentacles,
+    products,
+    expenses,
+    expenseTotal: pennies(sum(expenses.map((e) => e.out))),
+    projection,
+  };
+}
+
 // ---------- compatibility ----------
 
 // Old headings, and what they're called now.
@@ -772,6 +924,8 @@ module.exports = {
   usesOf,
   editInventoryCsv,
   inventoryFigures,
+  monthlyReport,
+  reportMonths,
   recurringSeries,
   recurringEstimates,
   headingProblems,

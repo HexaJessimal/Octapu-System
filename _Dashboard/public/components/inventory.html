@@ -170,3 +170,73 @@
 <template name="inventory-health-tip-note"><div class="chart-tip-row inventory-health-tip-note">{{text}}</div></template>
 
 <template name="inventory-stock"><span class="inventory-stock{{#if warning}} is-{{{warning}}}{{/if}}">{{text}}</span></template>
+
+<!-- The Financial Overview's Report tab: one month day by day. Everything but the bar at the top
+     goes into the file Generate report saves. -->
+<template name="inventory-report">
+  <div class="finance-report-bar">
+    <label class="finance-report-month"><span class="finance-report-label">Month</span><select data-report-month>{{{months}}}</select></label>
+    <div class="report-actions">
+      <button type="button" class="primary-button" data-generate-report>Generate report</button>
+      <span class="report-actions-note" role="status" data-report-message>A single HTML file of this month's report, to keep, send or print.</span>
+      <a class="visually-hidden" data-report-download tabindex="-1" aria-hidden="true">Save the report</a>
+    </div>
+  </div>
+  <section class="card summary">
+    <h2>{{title}}</h2>
+    <dl class="facts">{{{facts}}}</dl>
+    <div class="inventory-health" data-report-chart></div>
+    <p class="inventory-note">{{note}}</p>
+  </section>
+  <div class="section-row"><h2 class="section-title">Tentacles</h2></div>
+  {{{tentacles}}}
+  <div class="section-row"><h2 class="section-title">Products sold</h2></div>
+  {{{products}}}
+  <div class="section-row"><h2 class="section-title">Monthly expenses</h2></div>
+  {{{expenses}}}
+</template>
+
+<template name="inventory-report-month"><option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option></template>
+
+<!-- A total against the month before: `tone` is good or bad. -->
+<template name="inventory-report-change"><span class="report-delta{{#if tone}} is-{{{tone}}}{{/if}}">{{text}} <span class="report-delta-was">({{was}})</span></span></template>
+
+<template name="inventory-report-chart">
+  <header class="inventory-health-head">
+    <h3>Financial health by day</h3>
+    <div class="chart-legend">{{{legend}}}</div>
+  </header>
+  <div class="chart" data-chart>
+    {{{svg}}}
+    <div class="chart-tip" role="status" hidden></div>
+  </div>
+</template>
+
+<!-- A legend entry that only names a line: the report shows them all. -->
+<template name="inventory-report-key"><span class="chart-key"><span class="chart-key-line inventory-health-key {{{style}}}" style="--series:{{{colour}}}"></span>{{label}}</span></template>
+
+<!-- The saved report: a complete page whose stylesheet link carries the dashboard's styles as
+     a data address, so it opens anywhere without the dashboard running. -->
+<template name="finance-report-document"><!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{title}}</title>
+    <link rel="stylesheet" href="{{{stylesheet}}}">
+  </head>
+  <body class="report-document inventory-page">
+    <main class="wrap">
+      <header class="report-document-head">
+        <h1>{{title}}</h1>
+        <p>{{entity}} · generated {{generated}}</p>
+      </header>
+      <section class="report-document-part">
+        {{{report}}}
+      </section>
+    </main>
+  </body>
+</html></template>
+
+<!-- The month's total under the expenses, highlighted. -->
+<template name="inventory-report-total"><tr class="finance-report-total"><th scope="row" colspan="{{{span}}}">{{label}}</th><td class="is-number">{{{value}}}</td></tr></template>

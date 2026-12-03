@@ -141,7 +141,7 @@ function prepareDataFolder(dir) {
 // Before there's a data folder, a small page on the port asks for one (public/first-run.html).
 // It closes once one is chosen, and the app starts in its place on the same port.
 function firstRun(port) {
-  const STATIC = { '/': 'first-run.html', '/first-run.html': 'first-run.html', '/js/first-run.js': 'js/first-run.js', '/css/style.css': 'css/style.css', '/favicon.ico': 'favicon.ico', '/manifest.webmanifest': 'manifest.webmanifest', '/img/app-icon-192.png': 'img/app-icon-192.png', '/img/app-icon-512.png': 'img/app-icon-512.png' };
+  const STATIC = { '/': 'first-run.html', '/first-run.html': 'first-run.html', '/js/first-run.js': 'js/first-run.js', '/css/style.css': 'css/style.css', '/favicon.ico': 'favicon.ico', '/manifest.webmanifest': 'manifest.webmanifest', '/img/app-icon-192.png': 'img/app-icon-192.png', '/img/app-icon-512.png': 'img/app-icon-512.png', '/img/app-icon-1024.png': 'img/app-icon-1024.png' };
   const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.ttf': 'font/ttf', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
   const send = (res, code, body, type = 'application/json; charset=utf-8') => {
     res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });

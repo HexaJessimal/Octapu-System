@@ -36,7 +36,7 @@ const {
   incompatibleInventory,
 } = require('./lib/compatibility');
 const { renameTentacle, archiveTentacle, fixOrMoveProject } = require('./lib/retag');
-const { readInventory, inventoryOverview, saveInventoryRow } = require('./lib/inventory');
+const { readInventory, inventoryOverview, inventoryReport, saveInventoryRow } = require('./lib/inventory');
 const { isApp, quitApp, changeDataFolder } = require('./lib/app');
 const { TABLES: INVENTORY_TABLES } = require('./inventory');
 const { collectTimeline, tentacleTimeline, timelineGroups, timelineEvents, timelineReleases } = require('./lib/timeline');
@@ -494,6 +494,7 @@ async function route(req, res) {
       return table ? sendJson(res, 200, table) : sendJson(res, 404, { error: 'No such inventory table.' });
     }
     if (url.pathname === '/api/inventory-overview') return sendJson(res, 200, await inventoryOverview());
+    if (url.pathname === '/api/inventory-report') return sendJson(res, 200, await inventoryReport(url.searchParams.get('month') || ''));
     if (url.pathname === '/api/timeline') {
       // A tentacle page's Timeline has only its own projects, and no event or release lines.
       const tentacle = url.searchParams.get('tentacle');
@@ -606,7 +607,7 @@ async function route(req, res) {
     }
     if (url.pathname.startsWith('/images/')) return serveImage(res, url.pathname, '/images/', at().IMAGES_DIR);
     if (url.pathname.startsWith('/shared-images/')) return serveImage(res, url.pathname, '/shared-images/', SHARED_IMAGES_DIR);
-    // The tab and taskbar icon is public/favicon.ico, the colour logo (dev/make-icons.js), as the
+    // The tab and taskbar icon is public/favicon.ico, the app icon (dev/make-icons.js), as the
     // menu's white logo disappears on light taskbars.
     return serveStatic(req, res, url.pathname);
   } catch (err) {
