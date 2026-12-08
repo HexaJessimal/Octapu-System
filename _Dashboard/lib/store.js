@@ -10,12 +10,15 @@ const {
 } = require('../todos');
 const { ARCHIVE_FIELDS, parseNamedEntries, parseEventDate, readOldEventDate, milestoneTitles } = require('../document-edits');
 const { isDateColumn, parseCatalogFileName, parseCatalog, nextCatalogNumber } = require('../catalogs');
+const { RECORDS_FILE, STATUS_PREFIX, recordedStatuses, updateRecords } = require('../project-records');
 const { RENAMED } = require('./renames');
-const { diffLines, logName, appendToLog, isConflictCopy } = require('../changes');
+const { diffLines, logName, appendToLog, isConflictCopy, conflictOriginal } = require('../changes');
 const {
   DEVICE, requestContext, DASHBOARD_DIR, ROOT_DIR, dataPaths, readText, readDir, disk,
-  currentRoot, at, isInside, readIfExists,
+  currentRoot, at, isInside, readIfExists, forgetReads,
 } = require('./context');
+const { history, isKept, noteVersion } = require('./history');
+const { isBehind } = require('./syncthing');
 
 const AGENDA_HEADER = 'Type,Item,Checked';
 const ARCHIVE_PREFIX = 'archive:'; // a Timeline row for an entry in _Archive.md
@@ -115,7 +118,6 @@ const ARCHIVED_FOLDER = /^\d{4}[.\-_]\d{2}[.\-_]\d{2}/;
 // A project is archived once its folder starts with a date or it has a Date Closed. Either
 // way it's hidden from the dashboard, even when SHOWARCHIVED is on.
 const isArchived = (project) => ARCHIVED_FOLDER.test(project.name) || project.closed;
-const STATUS_PREFIX = /^(\+|-|\d{4}[.\-_]\d{2}[.\-_]\d{2}_?)/;
 
 async function listMarkdown(dir) {
   const entries = await readDir(dir);
@@ -157,6 +159,8 @@ const readProjectDirs = async () => parseProjectDirs(await readOptions()).filter
 
 // The projects in one directory. A folder with no markdown in it holds something else, such
 // as images, so it isn't a project. A project with no usable Project Type shows as Milestone.
+// Its `status` is the one recorded in the directory's _Projects.csv, or else `folderStatus`,
+// what its folder's prefix says (null without one). isArchived comes before either.
 async function listDirectory(directory) {
   let entries;
   try {
@@ -176,7 +180,10 @@ async function listDirectory(directory) {
     }))
   );
   const projects = listed.filter((p) => p.files.length);
+  const recorded = recordedStatuses(await readIfExists(recordsPath(directory.fullPath)), projects.map((p) => p.name));
   for (const project of projects) {
+    project.folderStatus = { '+': 'active', '-': 'inactive' }[project.name[0]] || null;
+    project.status = recorded.get(project.name) || project.folderStatus || 'unknown';
     project.files = mainFirst(project.files, pickPrimary(project.name, project.files));
     const { projectType, dates } = parseHeader(await readProjectFile(project, primaryFile(project)), []);
     project.ongoing = Boolean(projectType) && projectType.known === 'Ongoing';
@@ -190,6 +197,56 @@ async function listProjects(type) {
   const all = (await Promise.all((await readProjectDirs()).map(listDirectory))).flat();
   return type ? all.filter((p) => p.ongoing === (type === 'ongoing')) : all;
 }
+
+const isActive = (project) => project.status === 'active';
+const recordsPath = (dir) => path.join(dir, RECORDS_FILE);
+
+// A directory's _Projects.csv and its text with every project there in it, or `updated` null
+// when it's up to date. A new row's Status is the folder's, or INACTIVE without a + or -, and an
+// archived project's is always INACTIVE. `set` changes one, as { folder name: 'ACTIVE' }.
+async function recordChanges(directory, set = {}) {
+  const tentacles = await readTentacles();
+  const projects = [];
+  for (const project of await listDirectory(directory)) {
+    const rest = project.name.replace(STATUS_PREFIX, '');
+    const status = isArchived(project) ? 'INACTIVE' : set[project.name];
+    projects.push({
+      Directory: project.name,
+      Tentacle: rest.includes('_') ? await projectTentacleId(project, tentacles) : '',
+      Name: projectTitle(project.name) || rest,
+      Status: status || (project.folderStatus === 'active' ? 'ACTIVE' : 'INACTIVE'),
+      force: Boolean(status),
+    });
+  }
+  // In a fixed order, so computers that add the same projects write the same text.
+  projects.sort((a, b) => (a.Directory < b.Directory ? -1 : 1));
+  const full = recordsPath(directory.fullPath);
+  const text = await readIfExists(full);
+  return { full, text, updated: projects.length ? updateRecords(text, projects) : null };
+}
+
+// Brings the directory's records up to date. Only inside enqueueWrite, as every edit is.
+async function saveProjectRecords(directory, set) {
+  const { full, text, updated } = await recordChanges(directory, set);
+  if (updated === null) return;
+  if (text === null) await disk.writeFile(full, updated, { encoding: 'utf8', flag: 'wx' });
+  else await writeFileSafely(full, updated);
+}
+
+// The same after another change, or while a page loads, neither of which a record that can't
+// be saved should stop.
+const noteProjectRecords = (directory, set) => saveProjectRecords(directory, set).catch((err) => console.error(`Could not update ${directory.name}/${RECORDS_FILE}:`, err.message));
+
+// Viewing a projects list or a project adds any project the directory's records lack. Not while
+// another computer's version is waiting or still arriving, as that would add to the conflict.
+async function syncProjectRecords(directory) {
+  if (isBehind() || (await readDir(directory.fullPath)).some((e) => conflictOriginal(e.name) === RECORDS_FILE)) return;
+  if ((await recordChanges(directory)).updated === null) return;
+  await enqueueWrite(() => requestContext.run(Object.assign({}, requestContext.getStore(), { cache: new Map() }), () => noteProjectRecords(directory)));
+  forgetReads();
+}
+
+const directoryOf = async (project) => (await readProjectDirs()).find((d) => d.name === project.directory);
 
 const primaryFile = (project) => pickPrimary(project.name, project.files);
 const readProjectFile = (project, file) => readText(path.join(project.fullPath, file));
@@ -464,10 +521,12 @@ async function renameOver(from, to) {
 }
 
 // Writes to a temp file then renames, so a crash can't leave a half-written markdown file.
-// A markdown file's change is added to its change log while MULTIUSER is on.
+// What it replaces and what it writes both go into this computer's history, and a markdown
+// file's change is added to its change log while MULTIUSER is on.
 async function writeFileSafely(full, data) {
   const { mode } = await fs.promises.stat(full);
-  const before = isMarkdown(full) ? await fs.promises.readFile(full, 'utf8') : null;
+  const before = isKept(path.basename(full)) ? await fs.promises.readFile(full) : null;
+  if (before !== null) await noteVersion(full, before, 'outside'); // unless it's already the newest
   const temp = `${full}.${process.pid}.tmp`;
   try {
     await disk.writeFile(temp, data, { encoding: 'utf8', mode });
@@ -476,13 +535,38 @@ async function writeFileSafely(full, data) {
     await disk.rm(temp, { force: true });
     throw err;
   }
-  if (before !== null) await recordChange(full, before, data);
+  if (before === null) return;
+  await noteVersion(full, Buffer.from(data), 'dashboard', currentUser());
+  await recordChange(full, String(before), String(data));
+}
+
+const currentUser = () => (requestContext.getStore() || {}).user;
+
+// Settles a Syncthing conflict copy: 'keep' deletes it, 'use' puts it in place of the original
+// first. Both sides go into the history before anything changes, or else nothing does.
+async function settleCopy(original, copy, action) {
+  const read = (full) => fs.promises.readFile(full).catch((err) => (err.code === 'ENOENT' ? null : Promise.reject(err)));
+  const [other, current] = [await read(copy), await read(original)];
+  if (other === null) return { code: 404, body: { error: 'That conflict copy was not found.' } };
+  try {
+    await history.add(original, other, 'conflict');
+    if (current !== null) await history.add(original, current, 'outside');
+  } catch (err) {
+    return { code: 500, body: { error: `Nothing was changed, as the two versions couldn't be kept in the history (${err.message}).` } };
+  }
+  if (action === 'use' && current === null) await disk.writeFile(original, other, { flag: 'wx' });
+  else if (action === 'use') await writeFileSafely(original, other);
+  await disk.rm(copy, { force: true });
+  return { code: 200, body: { ok: true } };
 }
 
 const isMarkdown = (full) => full.toLowerCase().endsWith('.md');
 
-// Logs a new markdown file as every one of its lines added.
-const recordCreated = (full, content) => recordChange(full, '', content);
+// Keeps a new markdown file's first version, and logs it as every one of its lines added.
+async function recordCreated(full, content) {
+  await noteVersion(full, Buffer.from(content), 'dashboard', currentUser());
+  await recordChange(full, '', content);
+}
 
 // Adds an entry to this machine's log for the file, naming the logged-in user, and drops
 // entries older than twice ROUNDUP. A failed log write is reported but never undoes the edit.
@@ -490,11 +574,10 @@ async function recordChange(full, before, after) {
   if (!isMarkdown(full) || before === after || !(await readSwitch('MULTIUSER'))) return;
   const hunks = diffLines(before, after);
   if (!hunks.length) return; // only line endings changed
-  const { user } = requestContext.getStore() || {};
   const log = path.join(path.dirname(full), logName(path.basename(full), DEVICE));
   try {
     const existing = await readIfExists(log);
-    const text = appendToLog(existing, { time: new Date(), user: user || 'Unknown', device: DEVICE, hunks }, await changelogCutoff());
+    const text = appendToLog(existing, { time: new Date(), user: currentUser() || 'Unknown', device: DEVICE, hunks }, await changelogCutoff());
     const temp = `${log}.${process.pid}.tmp`;
     await disk.writeFile(temp, text, 'utf8');
     await renameOver(temp, log);
@@ -609,7 +692,7 @@ async function listCatalogs() {
     if (err.code === 'ENOENT') return [];
     throw err;
   }
-  return names.map(parseCatalogFileName).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+  return names.filter((name) => !isConflictCopy(name)).map(parseCatalogFileName).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 const readCatalogFile = (catalog) => readText(path.join(at().CATALOGS_DIR, catalog.file));
@@ -697,6 +780,12 @@ module.exports = {
   readProjectDirs,
   listDirectory,
   listProjects,
+  isActive,
+  recordsPath,
+  saveProjectRecords,
+  noteProjectRecords,
+  syncProjectRecords,
+  directoryOf,
   primaryFile,
   readProjectFile,
   splitTaskLists,
@@ -736,6 +825,8 @@ module.exports = {
   tentacleFiles,
   enqueueWrite,
   writeFileSafely,
+  currentUser,
+  settleCopy,
   recordCreated,
   changelogCutoff,
   editableFile,

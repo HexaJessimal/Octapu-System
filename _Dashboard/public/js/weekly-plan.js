@@ -198,6 +198,7 @@
     e.preventDefault();
     const error = e.target.querySelector('.form-error');
     error.hidden = true;
+    if (!(await status.syncCheck())) return;
     try {
       // In the order shown, each with how many of its focused ancestors it sits under.
       const items = focusGroups().flatMap(({ entries, nest }) => entries.map(({ row }) => ({ folder: row.folder, text: row.editText, depth: Number(nest(row).depth) })));

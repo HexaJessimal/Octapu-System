@@ -10,7 +10,7 @@ const { parseBlocks, milestoneRows, lastReviewDate, parseFocus, parseEntries } =
 const { readText, at, readIfExists } = require('./context');
 const {
   TENTACLE_PREFIX, NETWORKING_PREFIX, field, NETWORKING, isNetworkingField, isArchived,
-  listProjects, readProjectFile, projectTitle, readStatuses, readTentacles,
+  listProjects, isActive, readProjectFile, projectTitle, readStatuses, readTentacles,
   readDateFormat, tentaclePlace, tentacleFiles, updateProjectFile, projectTentacleId,
   projectTentacleName, topTentacleName, networkingPage, readFeatures,
 } = require('./store');
@@ -42,7 +42,7 @@ async function collectTodos(find = findTodos) {
   const items = [];
   for (const project of await listProjects()) {
     if (isArchived(project)) continue;
-    const active = project.name.startsWith('+');
+    const active = isActive(project);
     const focused = await folderFocusNames(project.folder, focus, tentacles);
     const tentacleName = topTentacleName(tentacles, await projectTentacleId(project, tentacles));
     for (const file of project.files) {
@@ -119,7 +119,7 @@ async function folderFocusNames(folder, focus, tentacles) {
   }
   const project = (await listProjects()).find((p) => p.folder === folder);
   // The focus only ever lists projects with milestones.
-  return project && project.name.startsWith('+') && !project.ongoing ? focusNames(project, focus, tentacles) : null;
+  return project && isActive(project) && !project.ongoing ? focusNames(project, focus, tentacles) : null;
 }
 
 // How the focus colours a file's items: 'milestone' when the item, or the milestone it's in,
@@ -152,7 +152,7 @@ async function liveProjectFiles() {
     if (isArchived(project)) continue;
     for (const file of project.files) {
       const full = path.join(project.fullPath, file);
-      files.push({ folder: project.folder, name: project.name, ongoing: project.ongoing, file, full, content: await readText(full) });
+      files.push({ folder: project.folder, name: project.name, active: isActive(project), ongoing: project.ongoing, file, full, content: await readText(full) });
     }
   }
   return files;

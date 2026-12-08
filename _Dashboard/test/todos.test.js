@@ -172,3 +172,23 @@ test('editEntityCsv adds, refuses duplicates and keeps the last row', () => {
   assert.match(todos.editEntityCsv(csv, { action: 'add', name: 'Again', dir: 'label' }, ok).error, /already uses/);
   assert.match(todos.editEntityCsv(csv, { action: 'delete', from: 'Label' }, ok).error, /at least one/);
 });
+
+test('findMentions finds a leader\'s tag, but not where it names a Leader', () => {
+  const text = [
+    '# INK Album',
+    '**Leader** : #Quacken',
+    'Ask #quacken, then #Quackenbush.',
+    '- [ ] TODO Ring #Quacken',
+    'See [[Contacts#Quacken]], [[#Quacken]], https://example.com/#Quacken and `#Quacken`',
+    '```',
+    '#Quacken',
+    '```',
+    '(#Quacken) **#Quacken**',
+  ].join('\n');
+  assert.deepEqual(todos.findMentions(text, '#Quacken'), [
+    { line: 3, text: 'Ask #quacken, then #Quackenbush.' },
+    { line: 4, text: 'TODO Ring #Quacken' },
+    { line: 9, text: '(#Quacken) **#Quacken**' },
+  ]);
+  assert.equal(todos.findMentions('#Ann Squid, #AnnSquid and #Ann_Squid\n#Ann', '#Ann Squid').length, 1);
+});

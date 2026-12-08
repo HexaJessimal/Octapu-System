@@ -3,7 +3,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseTable, nextId, editInventoryCsv, inventoryFigures, recurringEstimates, monthlyReport, reportMonths, headingProblems, fixHeadings, rowProblems } = require('../inventory');
+const { parseTable, nextId, editInventoryCsv, inventoryFigures, topReleases, recurringEstimates, monthlyReport, reportMonths, headingProblems, fixHeadings, rowProblems } = require('../inventory');
 const { formatMoney, formatQuantity, inventoryView, stockWarning } = require('../public/js/rules');
 
 const FILES = {
@@ -177,13 +177,14 @@ test('figures: tentacles below the third level count towards their third-level a
 test('Compatibility: old headings are named and fixed, and Direction becomes signed amounts', () => {
   const old = 'Date Added,Transaction ID,Entity,Direction,Amount,Type,Item,Quantity,Notes\r\n2026-08-14,TRA0001,LABEL,Out,1.54,,,,Postage\r\n2026-08-14,TRA0002,LABEL,In,4.00,,,,Sale\r\n';
   const problems = headingProblems(parseTable(old, 'transactions').columns, 'transactions').map((p) => p.text);
-  // The missing Supplier ID, the Entity column, the missing Status, and Direction.
-  assert.equal(problems.length, 4);
+  // The missing Supplier ID, Release and Status, the Entity column, and Direction.
+  assert.equal(problems.length, 5);
+  assert.ok(problems.some((p) => /no Release column/.test(p)));
   assert.match(problems[0], /no Supplier ID column/);
   assert.match(problems[1], /Entity column should be called Tentacle/);
   assert.equal(
     fixHeadings(old, 'transactions'),
-    'Date Added,Transaction ID,Supplier ID,Tentacle,Amount,Type,Item,Quantity,Status,Notes\r\n2026-08-14,TRA0001,,LABEL,-1.54,,,,Approved,Postage\r\n2026-08-14,TRA0002,,LABEL,4.00,,,,Approved,Sale\r\n'
+    'Date Added,Transaction ID,Supplier ID,Tentacle,Release,Amount,Type,Item,Quantity,Status,Notes\r\n2026-08-14,TRA0001,,LABEL,,-1.54,,,,Approved,Postage\r\n2026-08-14,TRA0002,,LABEL,,4.00,,,,Approved,Sale\r\n'
   );
 });
 
@@ -412,4 +413,43 @@ test("a month's report: day by day, against the month before, with products sold
   assert.equal(now.days.length, 15);
   assert.equal(now.projection.days.length, 15);
   assert.equal(now.projection.days[14].date, '2026-09-30');
+});
+
+// RLC001 is a product and a release; RLC002 is only a product; CAT9 is only a release.
+const RELEASES = [{ id: 'RLC001', title: 'Sandburgers' }, { id: 'CAT8', title: 'Quiet' }, { id: 'CAT9', title: 'Loud' }];
+const SALES =
+  'Date Added,Transaction ID,Supplier ID,Tentacle,Release,Amount,Type,Item,Quantity,Status,Notes\r\n' +
+  '2026-08-01,TRA0001,,LABEL,,10.00,Product,RLC001,-2,Approved,No Release so its Item counts\r\n' +
+  '2026-08-02,TRA0002,,LABEL,CAT9,30.00,Product,RLC002,-1,Approved,Merch for a release\r\n' +
+  '2026-08-03,TRA0003,,LABEL,CAT9,0.00,Product,RLC002,-1,Approved,Promo copy\r\n' +
+  '2026-08-04,TRA0004,,LABEL,CAT9,5.00,Product,RLC002,3,Approved,Stock came in\r\n' +
+  '2026-08-05,TRA0005,,LABEL,RLC001,4.50,Digital,,,Approved,Downloads\r\n' +
+  '2026-08-06,TRA0006,,LABEL,RLC001,-1.00,Digital,,,Approved,Refund\r\n' +
+  '2026-08-07,TRA0007,,LABEL,,99.00,Digital,,,Approved,No release\r\n' +
+  '2026-08-08,TRA0008,,LABEL,RLC001,99.00,Digital,,,Pending,Not paid yet\r\n' +
+  '2026-08-09,TRA0009,,LABEL,CAT8,99.00,,,,Approved,Not a sale\r\n';
+const withReleases = (files) => Object.assign(tables(files), { releases: RELEASES });
+
+test('top releases: paid sales only, physical when stock goes out, digital with a release', () => {
+  const top = topReleases(withReleases(Object.assign({}, FILES, { transactions: SALES })));
+  assert.deepEqual(top, [
+    { id: 'CAT9', title: 'Loud', digital: { sales: 0, income: 0 }, physical: { sold: 1, income: 30 }, total: 30 },
+    { id: 'RLC001', title: 'Sandburgers', digital: { sales: 1, income: 4.5 }, physical: { sold: 2, income: 10 }, total: 14.5 },
+  ]);
+  assert.equal(topReleases(withReleases(Object.assign({}, FILES, { transactions: SALES })), 1).length, 1);
+});
+
+test('a Digital line has no item or quantity, and a Release must be in a catalog', () => {
+  const all = withReleases(Object.assign({}, FILES, { transactions: SALES }));
+  const add = (values) => editInventoryCsv(SALES, 'transactions', { action: 'add', values: Object.assign({ Tentacle: 'LABEL', Amount: '3', Type: 'digital' }, values) }, all, TENTACLES);
+  assert.ok(add({ Release: 'cat9' }).text.includes('LABEL,CAT9,3.00,Digital,,,Approved,'));
+  assert.ok(add({}).text);
+  assert.match(add({ Item: 'RLC001', Quantity: '-1' }).error, /no Item or Quantity/);
+  assert.match(add({ Release: 'NOPE' }).error, /NOPE isn't in a catalog/);
+  // A release since taken out of its catalog doesn't stop the rest of the line being edited.
+  const gone = Object.assign({}, all, { releases: [] });
+  const update = (column, to) => editInventoryCsv(SALES, 'transactions', { action: 'update', index: 4, id: 'TRA0005', column, to }, gone, TENTACLES);
+  assert.ok(update('Notes', 'Changed').text.includes('RLC001,4.50,Digital,,,Approved,Changed'));
+  assert.match(update('Release', 'CAT9').error, /isn't in a catalog/);
+  assert.ok(rowProblems(gone, TENTACLES).transactions.some((p) => /TRA0005.*RLC001 isn't in a catalog/.test(p)));
 });

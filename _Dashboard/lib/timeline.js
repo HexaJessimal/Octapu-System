@@ -8,7 +8,7 @@ const { parseCatalog } = require('../catalogs');
 const { at, readIfExists } = require('./context');
 const {
   ARCHIVE_PREFIX, NETWORKING, eventValue, eventProgress, isNetworkingField, isArchived,
-  listProjects, primaryFile, readProjectFile, readArchive, resolveDependencies, readTentacles,
+  listProjects, isActive, primaryFile, readProjectFile, readArchive, resolveDependencies, readTentacles,
   readArchiveMode, readShowArchived, projectTentacleId, listCatalogs, readCatalogFile,
   tentacleTree,
 } = require('./store');
@@ -43,9 +43,9 @@ async function collectTimeline() {
     const header = parseHeader(content, []);
     const parsed = parseTimeframes(header.timeframe.value, STORAGE_FORMAT);
     const dependencies = rowDependencies(header.dependency.value, projects, archive);
-    const kind = archived ? 'archive' : project.name.startsWith('+') ? 'active' : 'inactive';
+    const kind = archived ? 'archive' : isActive(project) ? 'active' : 'inactive';
     const chain = tentacleChain(tentacles, await projectTentacleId(project, tentacles));
-    rows.push(Object.assign({ folder: project.folder, file, content, dependencies, kind, chain }, parsed));
+    rows.push(Object.assign({ folder: project.folder, status: project.status, file, content, dependencies, kind, chain }, parsed));
   }
   if (!fullArchive && showArchived) {
     for (const { title, fields } of archive) {

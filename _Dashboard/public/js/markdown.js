@@ -136,10 +136,13 @@
       .replace(/(^|[^\w])_(?=\S)([^_]*?\S)_(?!\w)/g, em);
   }
 
+  // Marks a line's HTML with where it came from, on pages that edit or link to lines.
+  const marked = (text, no, ctx) => (ctx.marks ? component('md-source', { src: no - ctx.firstLine, at: no, text }) : text);
+
   // Formats a document line, adding the status control if the scanner found a status there.
   function lineInline(text, no, ctx) {
     const item = ctx.todos.get(no);
-    return inline(text, item && item.status && ctx.badge ? { name: item.status, html: ctx.badge(item) } : null);
+    return marked(inline(text, item && item.status && ctx.badge ? { name: item.status, html: ctx.badge(item) } : null), no, ctx);
   }
 
   // ---------- lists ----------
@@ -237,7 +240,7 @@
     if (scanned && ctx.rowMenu) body += ctx.rowMenu(scanned);
     for (const c of it.cont) {
       body += RE.meta.test(c.text)
-        ? component('md-item-meta', { text: global.PMS.displayDates(esc(c.text)) })
+        ? component('md-item-meta', { text: marked(global.PMS.displayDates(esc(c.text)), c.no, ctx) })
         : component('md-item-cont', { text: lineInline(c.text, c.no, ctx) });
     }
     body += it.children.map((l) => renderList(l, ctx)).join('');
@@ -277,6 +280,7 @@
   // opts.editAttrs:   builds attributes that make an item's text editable
   // opts.rowMenu:     builds the grey menu at the end of a task's row
   // opts.lineNumbers: source line number of each line in `md`, when md is an excerpt
+  // opts.marks:       marks each line with its source line
   // opts.titleLine, opts.titleHtml: replaces the contents of the page title
   // opts.lineHtml:    { line, html } replaces a paragraph line with HTML
   // opts.appendTo:    Map of source line -> HTML to add to the end of that paragraph line
@@ -284,7 +288,10 @@
   function render(md, opts) {
     const o = opts || {};
     const lines = normalise(md).split('\n');
+    const nos = o.lineNumbers || lines.map((_, i) => i + 1);
     const ctx = {
+      marks: o.marks,
+      firstLine: nos[0],
       todos: o.todos || new Map(),
       badge: o.badge,
       checkbox: o.checkbox,
@@ -297,7 +304,7 @@
       appendTo: o.appendTo || new Map(),
       insertAfter: o.insertAfter || new Map(),
     };
-    return renderLines(lines, o.lineNumbers || lines.map((_, i) => i + 1), ctx);
+    return renderLines(lines, nos, ctx);
   }
 
   function renderLines(lines, nos, ctx) {
@@ -317,17 +324,18 @@
         const marker = fence[1];
         const lang = fence[2].trim();
         const code = [];
+        const no = nos[i];
         i++;
         while (i < lines.length && !lines[i].trim().startsWith(marker)) code.push(lines[i++]);
         i++; // closing fence
-        out.push(component('md-pre', { lang: lang ? esc(lang) : '', code: esc(code.join('\n')) }));
+        out.push(component('md-pre', { lang: lang ? esc(lang) : '', code: esc(code.join('\n')), src: no - ctx.firstLine, at: ctx.marks ? no : '' }));
         continue;
       }
 
       const h = line.match(RE.heading);
       if (h) {
         const level = h[1].length;
-        const inner = nos[i] === ctx.titleLine && ctx.titleHtml ? ctx.titleHtml : lineInline(h[2], nos[i], ctx);
+        const inner = nos[i] === ctx.titleLine && ctx.titleHtml ? marked(ctx.titleHtml, nos[i], ctx) : lineInline(h[2], nos[i], ctx);
         out.push(component('md-heading', { level, id: slug(h[2]), inner }));
         if (ctx.insertAfter.has(nos[i])) out.push(component('md-paragraph', { inner: ctx.insertAfter.get(nos[i]) }));
         i++;
@@ -367,7 +375,7 @@
           while (i < lines.length && RE.meta.test(lines[i].trim())) i++; // its CLOSED line and so on
           continue;
         }
-        const content = nos[i] === ctx.lineHtml.line ? ctx.lineHtml.html : lineInline(lines[i].trim(), nos[i], ctx);
+        const content = nos[i] === ctx.lineHtml.line ? marked(ctx.lineHtml.html, nos[i], ctx) : lineInline(lines[i].trim(), nos[i], ctx);
         para.push(content + (ctx.appendTo.get(nos[i]) || ''));
         if (ctx.insertAfter.has(nos[i])) para.push(ctx.insertAfter.get(nos[i]));
         i++;

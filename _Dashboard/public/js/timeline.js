@@ -72,7 +72,7 @@
     const { archive } = row;
     const archived = row.kind === 'archive';
     // A Date Closed archives a project whatever its folder is called.
-    const info = archive ? { title: archive.title, status: 'archived' } : Object.assign(parseFolder(row.folder), archived ? { status: 'archived' } : {});
+    const info = archive ? { title: archive.title, status: 'archived' } : Object.assign(parseFolder(row.folder, row.status), archived ? { status: 'archived' } : {});
     const href = archive ? dependencyHref(row.folder) : 'project.html?folder=' + encodeURIComponent(row.folder) + '&file=' + encodeURIComponent(row.file);
     const bars = assignLanes(row.bars);
     const lanes = Math.max(...bars.map((b) => b.lane)) + 1;

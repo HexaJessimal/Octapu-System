@@ -2,7 +2,7 @@
 // health, and each product's costs, stock and sales, all worked out from the Inventory CSVs.
 (function () {
   'use strict';
-  const { component, getJson, loadError, escapeHtml, rules, setDateFormat, displayDate } = window.PMS;
+  const { component, getJson, loadError, escapeHtml, markdown: md, rules, setDateFormat, displayDate } = window.PMS;
   const { H, PAD, TREND_COLOUR, r1, dayOf, tickMoney, barPath, niceScale, trendOf, colourOf: colourIn } = window.PMS.healthChart;
 
   const contentEl = document.getElementById('content');
@@ -57,7 +57,7 @@
       component('inventory-row', {
         cells: [
           cell(component('inventory-ref', { id: p.id, ink: INKS.products, href: 'inventory.html?table=products&id=' + encodeURIComponent(p.id) })),
-          cell(escapeHtml(p.name)),
+          cell(md.inline(p.name)),
           cell(p.tentacle ? component('inventory-ref', { id: p.tentacle, ink: INKS.tentacle, href: known(p.tentacle) ? tentacleHref(p.tentacle) : '' }) : ''),
           cell(escapeHtml(money(p.unitCost, true) + (p.incomplete ? '*' : '')), true, p.incomplete ? 'Something in its recipe has no cost yet, so this leaves it out.' : p.unitCost === null ? 'No recipe yet' : ''),
           cell(escapeHtml(quantity(p.produced)), true),
@@ -71,6 +71,27 @@
         ].join(''),
       })
     );
+  }
+
+  // The best-selling releases: the money from each kind of sale, with how many in brackets.
+  // Nothing while Catalogs is switched off in Options.
+  function releasesTable(releases) {
+    if ((window.PMS_FEATURES || {}).catalogs === false) return '';
+    const sales = (income, count, noun) => (count ? escapeHtml(money(income)) + component('inventory-sales-count', { text: '(' + quantity(count) + ' ' + noun + ')' }) : '—');
+    const rows = releases.map((r) =>
+      component('inventory-row', {
+        cells: [
+          cell(component('inventory-ref', { id: r.id, ink: INKS.releases, href: rules.releaseHref(r.file, r.id) })),
+          cell(md.inline(r.title)),
+          cell(sales(r.digital.income, r.digital.sales, r.digital.sales === 1 ? 'sale' : 'sales'), true),
+          cell(sales(r.physical.income, r.physical.sold, 'sold'), true),
+          cell(escapeHtml(money(r.total)), true),
+        ].join(''),
+      })
+    );
+    return component('inventory-top-releases', {
+      table: table([['Release'], ['Title'], ['Digital sales', true], ['Physical sales', true], ['Total income', true]], rows, 'No release has sold anything yet.'),
+    });
   }
 
   // ---------- health over time ----------
@@ -419,6 +440,7 @@
         tentacleRows(data.tentacles),
         'No tentacles yet.'
       ),
+      releases: releasesTable(data.topReleases),
       products: table(
         [['Cat ID'], ['Name'], ['Tentacle'], ['Cost per unit', true], ['Produced', true], ['Sold', true], ['Stock', true], ['On order', true], ['Material spend', true], ['Income', true], ['Profit', true]],
         productRows(data.products, data.tentacles),

@@ -1,7 +1,7 @@
 // The interactive status controls: a status name with a caret, and the checkbox.
 (function (global) {
   'use strict';
-  const { parseFolder, STATUS_LABELS, statusLabel, presentTypes, badgeClass, displayDate, displayDates, component, element, UNREACHABLE, postJson, showFormError, tentacleHref, openDialog, formDialog, dependencyPicker, readDependencyPicker } = global.PMS;
+  const { parseFolder, STATUS_LABELS, statusLabel, presentTypes, badgeClass, displayDate, displayDates, component, element, UNREACHABLE, getJson, postJson, showFormError, tentacleHref, openDialog, formDialog, dependencyPicker, readDependencyPicker } = global.PMS;
 
   // What an untagged checkbox's mark looks like.
   const MARK_TYPES = { ' ': 'UNASSIGNED', x: 'DONE', '/': 'ASSIGNED', '-': 'WAITING' };
@@ -129,9 +129,22 @@
 
   // The status tag beside a project's title. Only active and inactive projects can be switched.
   function projectStatusControl(project) {
-    const info = parseFolder(project.folder);
+    const info = parseFolder(project.folder, project.archived ? 'archived' : project.status);
     if (!SWITCHABLE[info.status]) return component('pill', { status: info.status, label: statusLabel(info) });
     return component('control-project-status', { attrs: documentAttrs(project, 'status', info.status), status: info.status, label: STATUS_LABELS[info.status] });
+  }
+
+  // Under the status tag when the project's folder starts with the other status's + or -, with a
+  // button to change its record in _Projects.csv to match.
+  function folderStatusNote(project) {
+    const { status, folderStatus } = project;
+    if (project.archived || !folderStatus || folderStatus === status) return '';
+    return component('folder-status-note', {
+      attrs: documentAttrs(project, 'status', status),
+      to: folderStatus,
+      label: STATUS_LABELS[folderStatus].toLowerCase(),
+      prefix: folderStatus === 'active' ? '+' : '-',
+    });
   }
 
   // Milestone or Ongoing, with a menu to change it.
@@ -333,19 +346,14 @@
     }
   }
 
-  // The status is part of the folder's name, so the project's address changes with it.
-  async function moveProject(ctrl, status) {
+  // Changes the project's record. The menu and Todos depend on it too, so everything reloads.
+  async function switchProject(ctrl, status) {
     if (busy) return;
     busy = true;
     try {
       const result = await postJson('api/project-status', { folder: ctrl.dataset.folder, status });
-      if (result.ok) {
-        const query = new URLSearchParams(location.search);
-        query.set('folder', result.body.folder);
-        location.replace('?' + query.toString());
-      } else {
-        toast(result.error || 'Could not change the status.');
-      }
+      if (!result.ok) toast(result.error || 'Could not change the status.');
+      await reloadAndRefocus(ctrl, ctrl.closest('#content'));
     } catch (_) {
       toast(UNREACHABLE);
     } finally {
@@ -407,9 +415,9 @@
 
   // There's no undo in the dashboard, so deleting a row asks first.
   // `action` names the button that goes ahead, for confirmations that aren't deletions.
-  function confirmDelete(text, heading = 'Delete this row?', action = 'Delete') {
+  function confirmDelete(text, heading = 'Delete this row?', action = 'Delete', cancel = 'Keep it') {
     return new Promise((resolve) => {
-      const dialog = element('confirm-dialog', { heading, text: text || '(no text)', action });
+      const dialog = element('confirm-dialog', { heading, text: text || '(no text)', action, cancel });
       let confirmed = false;
       dialog.querySelector('form').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -419,6 +427,23 @@
       dialog.addEventListener('close', () => resolve(confirmed));
       openDialog(dialog);
     });
+  }
+
+  // Before a change that touches many files: asks first if this computer may not have everyone
+  // else's latest changes, as both sides changing a file is what makes a sync conflict.
+  async function syncCheck() {
+    let state;
+    try {
+      state = await getJson('api/sync-state');
+    } catch (_) {
+      return true; // the change itself will say if the server can't be reached
+    }
+    const { conflicts, syncthing } = state;
+    const reasons = [];
+    if (['behind', 'disconnected', 'error'].includes(syncthing.state)) reasons.push(syncthing.text);
+    if (conflicts) reasons.push(conflicts + (conflicts === 1 ? ' sync conflict needs' : ' sync conflicts need') + ' settling on the Sync page.');
+    if (!reasons.length) return true;
+    return confirmDelete(reasons.join(' ') + ' If someone else has changed the same files, the two versions could clash.', 'Not everything is in sync', 'Continue anyway', 'Cancel');
   }
 
   async function rowAction(ctrl, action) {
@@ -640,6 +665,11 @@
       openCalendar(calendar);
       return;
     }
+    const match = target.closest('[data-match-folder]');
+    if (match) {
+      switchProject(match.closest('.folder-status-note'), match.dataset.matchFolder);
+      return;
+    }
     const choice = target.closest('.status-menu[role="menu"] button');
     if (choice && menu) {
       const ctrl = menu.control;
@@ -654,7 +684,7 @@
         return;
       }
       if (choice.dataset.priority) changePriority(ctrl, choice.dataset.priority);
-      else if (choice.dataset.projectStatus) moveProject(ctrl, choice.dataset.projectStatus);
+      else if (choice.dataset.projectStatus) switchProject(ctrl, choice.dataset.projectStatus);
       else if (choice.dataset.projectType) sendEdit(ctrl, 'api/project-type', { type: choice.dataset.projectType });
       else if (choice.dataset.tentacle) sendEdit(ctrl, 'api/tentacle-tag', { from: ctrl.dataset.status || null, to: choice.dataset.tentacle });
       else if (choice.dataset.leader) sendEdit(ctrl, 'api/leader', { from: ctrl.dataset.status, to: choice.dataset.leader });
@@ -735,5 +765,5 @@
     true
   );
 
-  global.PMS.status = { iconOf, itemLink, setStatuses, setHeaderOptions, onChange, refresh, toast, confirmDelete, control, checkbox, rowMenu, setMilestones, onMilestoneAction, reviewedValue, dateInput, tentacleControl, leaderControl, projectStatusControl, projectTypeControl, timeframeControl, timeframeEntryControl, editTimeframe, dateControl, dependencyControl };
+  global.PMS.status = { iconOf, itemLink, setStatuses, setHeaderOptions, onChange, refresh, toast, confirmDelete, syncCheck, control, checkbox, rowMenu, setMilestones, onMilestoneAction, reviewedValue, dateInput, tentacleControl, leaderControl, projectStatusControl, folderStatusNote, projectTypeControl, timeframeControl, timeframeEntryControl, editTimeframe, dateControl, dependencyControl };
 })(window);

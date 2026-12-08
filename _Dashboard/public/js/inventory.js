@@ -43,6 +43,7 @@
   const listFor = (column, row) => {
     if (column.kind === 'tentacle') return data.choices.tentacles;
     if (column.kind === 'ref') return data.choices[column.table];
+    if (column.kind === 'release') return data.choices.releases;
     if (column.kind === 'item') return data.choices[ITEM_TABLES[String(row[column.by] || '').toLowerCase()]] || [];
     return null;
   };
@@ -70,6 +71,7 @@
     [
       ['materials', 'Materials', (r) => same(r.Type, 'material')],
       ['products', 'Products', (r) => same(r.Type, 'product')],
+      ['digital', 'Digital', (r) => same(r.Type, 'digital')],
       ['recurring', 'Recurring', (r) => same(r.Type, 'monthly') || same(r.Type, 'annual')],
       ['other', 'Other', (r) => !String(r.Type || '').trim()],
     ],
@@ -173,6 +175,11 @@
     const record = asObject(row);
     const name = nameOf(listFor(column, record), value);
     if (column.kind === 'tentacle') return component('inventory-ref', { id: value, title: name, ink: INKS.tentacle, href: name ? 'tentacle.html?id=' + encodeURIComponent(value) : '' });
+    if (column.kind === 'release') {
+      const release = data.choices.releases.find((r) => same(r.value, value));
+      const linked = release && (window.PMS_FEATURES || {}).catalogs !== false;
+      return component('inventory-ref', { id: value, title: name, ink: INKS.releases, href: linked ? rules.releaseHref(release.file, release.value) : '' });
+    }
     if (['ref', 'item'].includes(column.kind)) {
       const table = column.kind === 'ref' ? column.table : ITEM_TABLES[String(record[column.by] || '').toLowerCase()];
       return component('inventory-ref', { id: value, name, ink: INKS[table], href: name ? rowHref(table, value) : '' });
@@ -314,8 +321,8 @@
           // Closed, a single typed line's item shows; expanded, each line shows its own.
           if (!expanded && typed.length === 1) content = cellHtml(heading, lines[typed[0][1]][i], lines[typed[0][1]], group[typed[0][1]].index);
           else if (!expanded && typed.length > 1 && column.name === 'Type') content = escapeHtml(new Set(typed.map(([r]) => r.Type.toLowerCase())).size === 1 ? typed[0][0].Type : 'Mixed');
-        } else if (column.kind === 'ref') {
-          // A transaction's supplier: the one its lines share, or Mixed when they differ.
+        } else if (['ref', 'release'].includes(column.kind)) {
+          // A transaction's supplier or release: the one its lines share, or Mixed when they differ.
           const named = [...new Set(records.map((r) => String(r[column.name] || '').trim()).filter(Boolean).map((v) => v.toUpperCase()))];
           const at = records.findIndex((r) => String(r[column.name] || '').trim());
           if (!expanded && named.length === 1) content = cellHtml(heading, lines[at][i], lines[at], group[at].index);

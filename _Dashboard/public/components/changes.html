@@ -1,4 +1,4 @@
-<!-- Syncthing conflict warnings, the Changelog view and the login page. -->
+<!-- Syncthing conflict warnings, the Changelog view, earlier versions and the login page. -->
 
 <!-- One line of a diff. `kind` is add, remove, from (changed from) or to (changed to). -->
 <template name="diff-line"><div class="diff-line diff-{{{kind}}}"><span class="diff-num">{{{line}}}</span><span class="diff-mark" aria-hidden="true">{{{mark}}}</span><span class="visually-hidden">{{label}}: </span><code>{{text}}</code></div></template>
@@ -8,15 +8,15 @@
 <template name="diff-lines"><div class="diff">{{{lines}}}</div></template>
 
 <template name="conflict-warning">
-  <section class="card conflict-warning" role="alert" data-conflict="{{name}}">
+  <section class="card conflict-warning" role="alert" data-conflict="{{name}}"{{#if path}} data-path="{{path}}"{{/if}}>
     <header>
-      <h2>Sync conflict</h2>
+      <h2>{{#if original}}{{original}}{{else}}Sync conflict{{/if}}</h2>
       <span class="ms-count">{{when}} · device {{device}}</span>
     </header>
-    <p class="conflict-note">Syncthing found two versions of this file and kept the other one as <code>{{name}}</code>. <span class="diff-key diff-remove">−</span> lines are only in this file, <span class="diff-key diff-add">+</span> lines are only in the conflict copy.</p>
+    {{#if missing}}<p class="conflict-note">This file is no longer here, but Syncthing kept a changed copy of it as <code>{{name}}</code>. <strong>Use this version</strong> brings it back.</p>{{else}}<p class="conflict-note">Syncthing found two versions of this file and kept the other one as <code>{{name}}</code>. <span class="diff-key diff-remove">−</span> lines are only in this file, <span class="diff-key diff-add">+</span> lines are only in the conflict copy.</p>{{/if}}
     {{#if diff}}{{{diff}}}{{else}}<p class="no-tasks">The two versions are the same apart from line endings.</p>{{/if}}
     <div class="inline-actions">
-      <button type="button" class="primary-button" data-conflict-action="keep">Keep current</button>
+      <button type="button" class="primary-button" data-conflict-action="keep">{{#if missing}}Delete the copy{{else}}Keep current{{/if}}</button>
       <button type="button" class="plain-button" data-conflict-action="use">Use this version</button>
     </div>
   </section>
@@ -33,6 +33,30 @@
     {{{diff}}}
   </section>
 </template>
+
+<!-- A file's earlier versions, kept on this computer. Opening one loads how it differs from the
+     file as it is now. -->
+<template name="file-history">
+  <div class="file-history">
+    <p class="changelog-note">Versions of <strong>{{path}}</strong> kept on this computer for 90 days, newest first. Open one to compare it: <span class="diff-key diff-remove">−</span> lines are only in the file as it is now, <span class="diff-key diff-add">+</span> lines are only in that version.</p>
+    {{{versions}}}
+    {{#if more}}<button type="button" class="plain-button" data-more-versions>Show {{{more}}} older</button>{{/if}}
+  </div>
+</template>
+
+<template name="file-version">
+  <details class="file-version" data-version="{{{hash}}}">
+    <summary><span class="file-version-when">{{when}}</span><span class="file-version-by">{{by}}</span>{{#if current}}<span class="release-current">Current</span>{{/if}}</summary>
+    <div data-version-body></div>
+  </details>
+</template>
+
+<template name="file-version-body">
+  {{#if diff}}{{{diff}}}{{else}}<p class="no-tasks">This is the same as the file now, apart from any line endings.</p>{{/if}}
+  {{#if restorable}}<div class="inline-actions"><button type="button" class="primary-button" data-restore>Restore this version</button></div>{{/if}}
+</template>
+
+<template name="document-history"><section class="card document-history"><h2>Earlier versions</h2><div data-document-history></div></section></template>
 
 <template name="nav-user">
   <div class="nav-user">

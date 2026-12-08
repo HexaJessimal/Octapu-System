@@ -23,9 +23,11 @@ function readConfig(file = configPath()) {
   }
 }
 
+// Only for this user to read, as it can hold Syncthing's API key.
 function writeConfig(config, file = configPath()) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\n', { encoding: 'utf8', mode: 0o600 });
+  fs.chmodSync(file, 0o600); // the mode above only applies to a new file
 }
 
 // The folder a new user is offered: Octapu in their Documents.

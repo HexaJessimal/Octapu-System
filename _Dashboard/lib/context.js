@@ -88,13 +88,19 @@ const readText = (full) => remembered('file:' + full, () => fs.promises.readFile
 // A copy each time, as callers sort and filter what they get.
 const readDir = async (dir) => (await remembered('dir:' + dir, () => fs.promises.readdir(dir, { withFileTypes: true }))).slice();
 const existsNow = (full) => remembered('exists:' + full, () => fs.existsSync(full));
+// Told the paths of each change made to the disk (lib/syncthing.js).
+const diskListeners = [];
+const onDiskChange = (listener) => diskListeners.push(listener);
+const TWO_PATHS = ['rename', 'copyFile'];
 // Every change to the disk goes through these, which forget the request's reads before and after.
 const disk = Object.fromEntries(
   ['writeFile', 'rename', 'rm', 'rmdir', 'unlink', 'mkdir', 'copyFile'].map((name) => [
     name,
-    (...args) => {
+    async (...args) => {
       forgetReads();
-      return fs.promises[name](...args).finally(forgetReads);
+      const result = await fs.promises[name](...args).finally(forgetReads);
+      diskListeners.forEach((listener) => listener(args.slice(0, TWO_PATHS.includes(name) ? 2 : 1)));
+      return result;
     },
   ])
 );
@@ -195,6 +201,7 @@ module.exports = {
   readDir,
   existsNow,
   disk,
+  onDiskChange,
   currentRoot,
   at,
   entityDirError,
@@ -205,4 +212,5 @@ module.exports = {
   selectedEntity,
   isInside,
   readIfExists,
+  forgetReads,
 };

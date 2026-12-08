@@ -172,7 +172,7 @@ async function incompatibleProjects() {
       // main file's row offers the folder's files to choose from.
       const missing = file === main && missingMainFile(project);
       if (missing) problems.unshift(missing);
-      if (problems.length) rows.push({ folder, directory, file, additional: file !== main, archived: isArchived(project), files: missing && missing.kind === 'fixable' ? project.files : undefined, problems });
+      if (problems.length) rows.push({ folder, status: project.status, directory, file, additional: file !== main, archived: isArchived(project), files: missing && missing.kind === 'fixable' ? project.files : undefined, problems });
     }
   }
   for (const dir of parseProjectDirs(await readOptions())) {

@@ -80,7 +80,7 @@
   }
 
   function timeframeRow(entry) {
-    const p = parseFolder(entry.folder);
+    const p = parseFolder(entry.folder, entry.status);
     return projectRow(p, { label: STATUS_LABELS[p.status], timeframes: entry.timeframes, progress: progressBar(markdown.parseMilestones(entry.content).milestones) });
   }
 

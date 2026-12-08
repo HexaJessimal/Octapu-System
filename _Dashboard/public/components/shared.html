@@ -91,7 +91,7 @@
       <h2>{{heading}}</h2>
       <p class="modal-text">{{text}}</p>
       <div class="modal-actions">
-        <button type="button" class="plain-button" data-cancel>Keep it</button>
+        <button type="button" class="plain-button" data-cancel>{{cancel}}</button>
         <button type="submit" class="primary-button danger-button">{{action}}</button>
       </div>
     </form>
@@ -114,6 +114,11 @@
 <!-- A date written into the file as typed, so the calendar fills it in as YYYY-MM-DD. -->
 <template name="inline-input-stored-date"><input class="inline-field" data-stored-date placeholder="YYYY-MM-DD"></template>
 
-<template name="inline-textarea"><textarea class="inline-field" rows="{{{rows}}}"></textarea></template>
+<!-- Markdown edited in place, one element per line (text-editor.js). -->
+<template name="inline-markdown"><div class="inline-field source-editor" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Markdown" spellcheck="true"></div></template>
+<template name="source-holder"><div>{{{line}}}</div></template>
+<template name="source-line"><div class="src-line src-{{{kind}}}"{{#if hang}} style="--hang: {{{hang}}}"{{/if}}>{{#if body}}{{{body}}}{{else}}<br>{{/if}}</div></template>
+<template name="source-span"><span class="src-{{{kind}}}">{{text}}</span></template>
+<template name="source-marked"><span class="src-{{{kind}}}"><span class="src-mark">{{mark}}</span>{{text}}<span class="src-mark">{{mark}}</span></span></template>
 
 <template name="toast"><div class="status-toast" role="alert">{{message}}</div></template>

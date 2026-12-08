@@ -22,6 +22,7 @@
       checkbox: status.checkbox,
       rowMenu: (item) => status.rowMenu(item, Object.assign({ blockable, blockExists: blocks.has(key(item.editText)), childable: true }, where)),
       lineNumbers,
+      marks: true,
     };
   }
 
@@ -245,13 +246,15 @@
     }
   });
 
-  // Outlines the task on `line`, from a Todos link, opening its milestone if it's closed.
-  // Returns false if the page doesn't show that task.
+  // Outlines the task or other text on `line` of the file, from a link in the Todos sidebar,
+  // opening its milestone or block if it's closed. Returns false if the page doesn't show it.
   function goToLine(contentEl, line) {
     // A task's own controls, not a milestone header's menu, which also names its line.
     const control = contentEl.querySelector('li .status-control[data-line="' + line + '"]');
-    if (!control) return false;
-    const card = control.closest('.milestone.is-collapsed');
+    const found = control || contentEl.querySelector('[data-at="' + line + '"]');
+    if (!found) return false;
+    showBlock(found.closest('.scratch-block[data-block-key]'));
+    const card = found.closest('.milestone.is-collapsed');
     if (card) {
       card.classList.remove('is-collapsed');
       const button = card.querySelector('[data-collapse]');
@@ -259,7 +262,7 @@
       if (global.PMS.milestoneControls) global.PMS.milestoneControls.expand(card.dataset.title);
     }
     contentEl.querySelectorAll('.is-target').forEach((el) => el.classList.remove('is-target'));
-    const row = control.closest('li') || control;
+    const row = found.closest('li') || found;
     row.classList.add('is-target', 'is-target-row');
     row.scrollIntoView({ block: 'center' });
     // Things above it, such as a tentacle's Timeline, can still be loading, so it's brought
@@ -268,6 +271,15 @@
       if (row.isConnected) row.scrollIntoView({ block: 'center' });
     }, 700);
     return true;
+  }
+
+  // The same on a page with several views, opening the first that shows the line.
+  function goToLineInViews(contentEl, line, currentView, setView) {
+    for (const view of ['overview', 'scratchpad', 'raw']) {
+      if (currentView() !== view) setView(view);
+      if (goToLine(contentEl, line)) return;
+    }
+    setView('overview');
   }
 
   // A section's flag button and its review date, for its heading at `line`. `reviewed` is
@@ -351,5 +363,5 @@
     clearDropMarks();
   });
 
-  global.PMS.documentView = { sectionReview, goToLine, folderButton, addButton, renderOptions, renderScratchpad, showBlock, fileTabs, renderRaw, headerOptions, progressMeter, taskRows, renderTaskLists, fact, titleSpan };
+  global.PMS.documentView = { sectionReview, goToLine, goToLineInViews, folderButton, addButton, renderOptions, renderScratchpad, showBlock, fileTabs, renderRaw, headerOptions, progressMeter, taskRows, renderTaskLists, fact, titleSpan };
 })(window);

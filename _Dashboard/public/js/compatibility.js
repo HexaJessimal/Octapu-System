@@ -20,7 +20,7 @@
     if (row.archiveLine) return { name: row.name, href: 'archive.html', pill: '' };
     if (!row.folder) return { name: row.name, href: null, pill: '' }; // a directory named in Options.csv
     // A Date Closed archives a project whatever its folder is called.
-    const project = Object.assign(parseFolder(row.folder), row.archived ? { status: 'archived' } : {});
+    const project = Object.assign(parseFolder(row.folder, row.status), row.archived ? { status: 'archived' } : {});
     return {
       name: project.title,
       href: 'project.html?folder=' + encodeURIComponent(row.folder),
@@ -132,10 +132,15 @@
     }
   }
 
+  // Moving or archiving a project changes every file that names it.
+  const canFix = async (bodies) => !bodies.some((b) => b.tentacle) || window.PMS.status.syncCheck();
+
   async function fix(button) {
     const { status } = window.PMS;
+    const body = bodyOf(button);
+    if (!(await canFix([body]))) return;
     button.disabled = true;
-    const error = await send(bodyOf(button));
+    const error = await send(body);
     if (error) status.toast(error);
     await load();
     status.refresh(); // a new tentacle file changes what the sidebars can list
@@ -147,10 +152,11 @@
 
   async function fixAll(button) {
     const { status } = window.PMS;
-    button.disabled = true;
     const bodies = Array.from(contentEl.querySelectorAll('[data-fix]'))
       .map(bodyOf)
       .sort((a, b) => lineOf(b) - lineOf(a));
+    if (!(await canFix(bodies))) return;
+    button.disabled = true;
     const errors = [];
     for (const body of bodies) {
       const error = await send(body);

@@ -14,7 +14,7 @@ const {
 const { readText, disk, at, readIfExists } = require('./context');
 const {
   AGENDA_HEADER, ARCHIVE_FOLDER, INCUBATOR_FOLDER, TENTACLE_PREFIX, NETWORKING_PREFIX, NETWORKING, field,
-  isArchived, readProjectDirs, listProjects, primaryFile, readProjectFile, projectTitle,
+  isArchived, isActive, readProjectDirs, listProjects, primaryFile, readProjectFile, projectTitle,
   projectName, dependencyKey, readStatuses, readTentacles, readRoundupDays, readDateFormat,
   shiftDate, tentaclePlace, primaryTentacleFile, tentacleFiles, writeFileSafely, recordCreated,
   updateProjectFile, projectTentacleName, networkingPage, editLabelFile, collectCatalogs,
@@ -159,8 +159,7 @@ async function agendaCard(rule, { tentacles, live, dirs, events, today }) {
     }
     case 'Active':
     case 'Inactive': {
-      const prefix = rule.group === 'Active' ? '+' : '-';
-      return { title, entries: live.filter(({ project }) => project.name.startsWith(prefix)).map(projectEntry) };
+      return { title, entries: live.filter(({ project }) => project.status === rule.group.toLowerCase()).map(projectEntry) };
     }
     case 'Scheduled':
       return { title, entries: live.filter(({ project, content }) => !project.ongoing && runningTimeframes(content, today).length).map(projectEntry) };
@@ -434,7 +433,7 @@ async function measureReport(statuses, lastReview, today, wins) {
     if (!project.ongoing && scheduledBetween(content, from, today)) scheduled++;
     if (!isArchived(project)) liveContents.push(content);
   }
-  const active = projects.filter((p) => !isArchived(p) && p.name.startsWith('+'));
+  const active = projects.filter((p) => !isArchived(p) && isActive(p));
   // Only rows with a status: an untagged checkbox in a note isn't a task until it's given one.
   const open = todos.items.filter(isIncomplete);
   const ofType = (type) => countOf(open, (item) => item.type === type);

@@ -49,7 +49,7 @@
       href: item.href,
       current: itemIsCurrent(item),
       label: item.label,
-      counts: (item.counts || []).map(countBadge).join(''),
+      counts: (item.counts || []).map(countBadge).join('') + (item.light || ''),
       note: item.note,
     });
   }
@@ -141,6 +141,28 @@
     };
   }
 
+  // The Sync page, with a count of the conflicts and, once Syncthing is connected, a light.
+  const syncLink = ({ conflicts, syncthing } = {}) =>
+    link({
+      href: 'sync.html',
+      label: 'Sync',
+      counts: conflicts ? [{ value: conflicts, className: 'nav-count-issues', label: 'Sync conflicts' }] : [],
+      light: syncthing && syncthing.connected ? component('sync-light', { state: syncthing.state, text: syncthing.text }) : '',
+    });
+
+  // The light changes by itself, so it's looked at again every so often.
+  const SYNC_EVERY = 15 * 1000;
+  setInterval(async () => {
+    const current = root.querySelector('a[href="sync.html"]');
+    if (document.hidden || !current) return;
+    try {
+      const html = syncLink(await window.PMS.getJson('api/sync-state?last=1'));
+      if (current.isConnected) current.outerHTML = html;
+    } catch (_) {
+      // The server has stopped: leave the menu as it was.
+    }
+  }, SYNC_EVERY);
+
   function render(data) {
     const byTitle = (a, b) => a.title.localeCompare(b.title);
     // One section per project directory: its list, then a link to each active project.
@@ -149,7 +171,7 @@
         directory.name.toLowerCase(),
         directory.name,
         [{ href: 'projects.html?dir=' + encodeURIComponent(directory.name), label: 'All projects', className: 'nav-all' }].concat(
-          directory.projects.map(parseFolder).filter((p) => p.status === 'active').sort(byTitle).map(projectLink)
+          directory.projects.map((folder) => parseFolder(folder)).sort(byTitle).map(projectLink)
         ),
         ''
       );
@@ -206,6 +228,7 @@
         compatibilityLink('core', 'Core files', data.compatibility),
         on.financeInventory && compatibilityLink('inventory', 'Inventory', data.compatibility),
       ].filter(Boolean), '') +
+      syncLink(data.sync) +
       link({ href: 'options.html', label: 'Options' }) +
       link({ href: 'help.html', label: 'Help Guide', className: data.helpUnread ? 'nav-unread' : '' }) +
       link({ href: 'about.html', label: 'About' }) +

@@ -40,6 +40,7 @@ function pagesFor(nav) {
     'options.html?tab=agenda',
     'help.html',
     'about.html',
+    'sync.html',
   ].filter(Boolean);
 }
 

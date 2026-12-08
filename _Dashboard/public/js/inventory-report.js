@@ -92,7 +92,7 @@
       component('inventory-row', {
         cells: [
           cell(component('inventory-ref', { id: p.id, ink: INKS.products, href: p.name ? rowHref('products', p.id) : '' })),
-          cell(escapeHtml(p.name || '—')),
+          cell(window.PMS.markdown.inline(p.name || '—')),
           cell(p.tentacle ? component('inventory-ref', { id: p.tentacle, ink: INKS.tentacle, href: known(p.tentacle) ? tentacleHref(p.tentacle) : '' }) : ''),
           cell(escapeHtml(formatQuantity(p.quantity)), true),
           cell(escapeHtml(money(p.income)), true),
