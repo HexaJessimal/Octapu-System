@@ -21,6 +21,14 @@
   </span>
 </template>
 
+<!-- A project whose folder's + or - disagrees with its record. -->
+<template name="folder-status-note">
+  <p class="folder-status-note" {{{attrs}}}>
+    <span>The system has flagged this project as {{label}}, as its folder starts with {{prefix}}. Update the record to match?</span>
+    <button type="button" data-match-folder="{{{to}}}">Change to {{label}}</button>
+  </p>
+</template>
+
 <template name="control-project-type">
   <span class="project-type-label">Project type</span>
   <span class="status-control type-control" {{{attrs}}}>

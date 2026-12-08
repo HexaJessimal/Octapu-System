@@ -13,6 +13,7 @@ const { catalogText } = require('./catalogs');
 //   any supplier is accepted, so a choice made before still saves.
 //   item: an ID from the table its `by` column names.
 //   tentacle: a Tentacles.csv ID.  choice: one of `choices`.
+//   release: a catalog number from any of the entity's catalogs (`tables.releases`).
 // A `shared` column is the same on every line of a group, so the page shows it once.
 //   money: GBP, + in and - out.  price: GBP, £0 or more.  quantity: + in and - out.
 //   amount: a positive quantity.
@@ -81,7 +82,8 @@ const TABLES = {
     ],
   },
   // A transaction is every line with its Transaction ID, such as a sale and its postage. A
-  // Monthly or Annual line is a payment that repeats: see recurringSeries.
+  // Monthly or Annual line is a payment that repeats: see recurringSeries. A Digital line is
+  // money from downloads or streams, with no stock: see topReleases.
   transactions: {
     title: 'Transactions',
     noun: 'transaction line',
@@ -94,8 +96,9 @@ const TABLES = {
       { name: 'Transaction ID', kind: 'id' },
       { name: 'Supplier ID', kind: 'ref', table: 'suppliers' },
       { name: 'Tentacle', kind: 'tentacle', required: true },
+      { name: 'Release', kind: 'release' },
       { name: 'Amount', kind: 'money', required: true },
-      { name: 'Type', kind: 'choice', choices: ['Material', 'Product', 'Monthly', 'Annual'] },
+      { name: 'Type', kind: 'choice', choices: ['Material', 'Product', 'Digital', 'Monthly', 'Annual'] },
       { name: 'Item', kind: 'item', by: 'Type' },
       { name: 'Quantity', kind: 'quantity' },
       { name: 'Status', kind: 'choice', choices: ['Pending', 'Approved'], required: true, fallback: 'Approved' },
@@ -179,10 +182,10 @@ const listText = (items) => (items.length > 1 ? items.slice(0, -1).join(', ') + 
 
 // ---------- checking a row ----------
 
-// The IDs each dropdown offers: suppliers, materials, products and tentacles.
+// The IDs each dropdown offers: suppliers, materials, products, releases and tentacles.
 function idSets(tables, tentacleIds) {
   const ids = (name) => records(tables[name], name).map((r) => r[idColumn(name)]).filter(Boolean);
-  return { suppliers: ids('suppliers'), materials: ids('materials'), products: ids('products'), tentacles: tentacleIds };
+  return { suppliers: ids('suppliers'), materials: ids('materials'), products: ids('products'), releases: (tables.releases || []).map((r) => r.id), tentacles: tentacleIds };
 }
 
 // A product's recipe uses another product: true if that one's recipe leads back to `catId`.
@@ -225,6 +228,10 @@ function rowError(name, row, others, tables, tentacleIds) {
       if (!known(ids[column.table], value)) return `${value} isn't in ${TABLES[column.table].title}.`;
       value = known(ids[column.table], value);
     }
+    if (column.kind === 'release') {
+      if (!known(ids.releases, value)) return `${value} isn't in a catalog.`;
+      value = known(ids.releases, value);
+    }
     if (['money', 'price', 'quantity', 'amount'].includes(column.kind)) {
       const n = readNumber(value);
       if (n === null) return `${column.name} needs a number.`;
@@ -242,6 +249,8 @@ function rowError(name, row, others, tables, tentacleIds) {
   if (name === 'transactions' && recurringMonths(row.Type)) {
     if (row.Item || row.Quantity) return `A ${row.Type} line has no Item or Quantity.`;
     if ('Notes' in row && !row.Notes) return `Name a ${row.Type} line in its Notes, such as Studio rent.`;
+  } else if (name === 'transactions' && same(row.Type || '', 'digital')) {
+    if (row.Item || row.Quantity) return 'A Digital line has no Item or Quantity. Choose its Release instead.';
   } else if (item && item.name in row) {
     const from = typeTable(row[item.by]);
     if (row[item.by] && !row[item.name]) return `Choose the ${row[item.by].toLowerCase()} for ${item.name}.`;
@@ -342,7 +351,10 @@ function editInventoryCsv(text, name, body, tables, tentacleIds) {
   // A recipe is for one product, so changing one line's product changes them all.
   const group = name === 'recipes' && key === 'Cat ID' ? others.filter((r) => r[idName] === target[idName]) : [];
   const checked = others.filter((r) => !group.includes(r));
-  const error = rowError(name, row, checked, tables, tentacleIds);
+  // Catalog rows can be deleted or renumbered while a line names them, so a release the line
+  // already had is kept, and the rest of the line can still be edited.
+  const kept = target.Release ? Object.assign({}, tables, { releases: (tables.releases || []).concat({ id: target.Release }) }) : tables;
+  const error = rowError(name, row, checked, kept, tentacleIds);
   if (error) return { error };
   const out = rows.slice();
   out[body.index] = asRow(row);
@@ -507,6 +519,35 @@ function inventoryFigures(tables, tree, today = new Date()) {
   return { totals: money(lines), tentacles, materials, products, recipes: recipeLines, history };
 }
 
+// The releases that have made the most from sales, best first, from Approved lines with money in:
+//   physical: a Product line with stock going out. It's for the line's Release or, without one,
+//   its Item when the product's Cat ID is also a catalog number.
+//   digital: a Digital line with a Release.
+// Releases with no sales, and any not in a catalog (`tables.releases`), are left out.
+const TOP_RELEASES = 3;
+function topReleases(tables, count = TOP_RELEASES) {
+  const pennies = (n) => Math.round(n * 100) / 100;
+  const paid = records(tables.transactions, 'transactions')
+    .map((r) => Object.assign(r, { amount: readNumber(r.Amount), quantity: readNumber(r.Quantity) }))
+    .filter((r) => approved(r) && r.amount > 0);
+  const physical = paid.filter((r) => same(r.Type, 'product') && r.quantity < 0);
+  const digital = paid.filter((r) => same(r.Type, 'digital'));
+  return (tables.releases || [])
+    .map((release) => {
+      const discs = physical.filter((r) => same(r.Release || r.Item, release.id));
+      const downloads = digital.filter((r) => same(r.Release, release.id));
+      const income = (list) => pennies(sum(list.map((r) => r.amount)));
+      return Object.assign({}, release, {
+        digital: { sales: downloads.length, income: income(downloads) },
+        physical: { sold: -sum(discs.map((r) => r.quantity)) || 0, income: income(discs) },
+        total: income(discs.concat(downloads)),
+      });
+    })
+    .filter((r) => r.total > 0)
+    .sort((a, b) => b.total - a.total)
+    .slice(0, count);
+}
+
 // A rough projection of the six months after this one: each month's money in and out are the
 // same month's of last year (from `history`, the { month, in, out } list), plus 10% of the
 // average monthly profit over the six whole months before this one (`growth`: as money in when
@@ -597,7 +638,7 @@ function recurringSeries(lines, today) {
       const months = recurringMonths(r.Type);
       const due = addPeriod(r['Date Added'], months, 'M');
       const lapses = addPeriod(months === 1 ? r['Date Added'] : due, LAPSE_DAYS, 'D');
-      return { id: r['Transaction ID'], index: r.index, supplier: r['Supplier ID'] || '', tentacle: r.Tentacle, type: r.Type, notes: r.Notes, amount: r.amount, last: r['Date Added'], months, due, lapses };
+      return { id: r['Transaction ID'], index: r.index, supplier: r['Supplier ID'] || '', release: r.Release || '', tentacle: r.Tentacle, type: r.Type, notes: r.Notes, amount: r.amount, last: r['Date Added'], months, due, lapses };
     })
     .filter((s) => !today || today <= s.lapses);
 }
@@ -632,7 +673,7 @@ function recurringEstimates(tables, today, days = ESTIMATE_DAYS) {
       from: s.id,
       due: s.due,
       overdue: s.due < today,
-      values: { 'Date Added': s.due, 'Supplier ID': s.supplier, Tentacle: s.tentacle, Amount: s.amount.toFixed(2), Type: s.type, Notes: s.notes },
+      values: { 'Date Added': s.due, 'Supplier ID': s.supplier, Tentacle: s.tentacle, Release: s.release, Amount: s.amount.toFixed(2), Type: s.type, Notes: s.notes },
     }));
 }
 
@@ -924,6 +965,7 @@ module.exports = {
   usesOf,
   editInventoryCsv,
   inventoryFigures,
+  topReleases,
   monthlyReport,
   reportMonths,
   recurringSeries,

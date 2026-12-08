@@ -10,7 +10,7 @@ const path = require('path');
 const { at, disk } = require('./context');
 const {
   readTentacles, tentaclePlace, listProjects, readProjectDirs, writeFileSafely, folderTentacle, primaryFile, projectTitle,
-  STATUS_PREFIX, TENTACLE_ARCHIVE_DIR, TENTACLE_ARCHIVE_RECORD,
+  recordsPath, STATUS_PREFIX, TENTACLE_ARCHIVE_DIR, TENTACLE_ARCHIVE_RECORD,
 } = require('./store');
 const { tablePath } = require('./inventory');
 const { tentacleError, archiveProject } = require('./documents');
@@ -18,6 +18,7 @@ const { renameWithLogs, fixCompatibility } = require('./compatibility');
 const { isConflictCopy } = require('../changes');
 const { cleanName, formatDate, STORAGE_FORMAT } = require('../todos');
 const retag = require('../retag');
+const { renameRecord } = require('../project-records');
 
 // Every markdown file under `dir`, at any depth, leaving out Syncthing's conflict copies and
 // hidden folders (such as Obsidian's).
@@ -166,6 +167,8 @@ async function renameTentacle(body) {
       const renamed = retag.retagFolderName(project.name, prefix, id, newId);
       const to = path.join(path.dirname(project.fullPath), renamed);
       if (taken(project.fullPath, to)) return conflict(`A project folder called "${renamed}" is already there`);
+      // Its record is found by its folder's name, so it follows the rename to keep its status.
+      await changes.edit(recordsPath(path.dirname(project.fullPath)), (text) => renameRecord(text, project.name, renamed, newId));
       changes.renameFolder(project.fullPath, to);
     }
   }
@@ -250,6 +253,7 @@ async function moveProject(folder, to) {
     });
   }
   await changes.edit(at().AGENDA_FILE, (text) => retag.retagProject(text, names.from, names.to));
+  await changes.edit(recordsPath(path.dirname(project.fullPath)), (text) => renameRecord(text, project.name, renamed, to));
   changes.renameFolder(project.fullPath, target);
   const failed = await changes.apply();
   return failed ? { code: 500, body: { error: failed } } : { code: 200, body: { ok: true } };

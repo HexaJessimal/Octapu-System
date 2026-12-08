@@ -105,7 +105,7 @@ Use **Filter** to narrow the list, and **Sort** to change the order: **Project**
 
 ## Add notes to your tentacle document
 
-Open the **Scratchpad** tab and double-click the text in the **Notes** block. Type your notes and select **Save**. Pressing `Ctrl + Enter` also saves, and `Escape` cancels.
+Open the **Scratchpad** tab and double-click the text in the **Notes** block. The text stays the same size and style, with its markdown showing in grey, and the cursor goes where you clicked. Type your notes and select **Save**, which stays in view however long the text is. Pressing `Ctrl + Enter` also saves, and `Escape` cancels.
 
 Notes are markdown, so `###` at the start of a line makes a heading, for example.
 
@@ -143,7 +143,7 @@ This shows the whole file at once, nicely laid out. Archived items are left out 
 
 ## Edit the raw markdown
 
-Double-click anywhere on the Raw view to edit the file's markdown as plain text. Select **Save**, or press `Ctrl + Enter`. `Escape` cancels. If the file has been changed elsewhere since the page loaded, nothing is saved, so you can't overwrite newer work by accident.
+Double-click anywhere on the Raw view to edit the file's markdown, starting from where you clicked. Select **Save**, or press `Ctrl + Enter`. `Escape` cancels. If the file has been changed elsewhere since the page loaded, nothing is saved, so you can't overwrite newer work by accident.
 
 [[IMAGE#Screenshots/18-RawEdit.png]]
 
@@ -174,7 +174,7 @@ Choose the tentacle it belongs to, give it a title, and choose its leader. There
 
 [[IMAGE#Screenshots/22-ProjectFill.png]]
 
-Select **Create project** and the new project opens. The tag beside the title shows whether it's active or inactive, and you can change that with its caret. The project type at the top of the page can also be changed there. The folder button at the top right of the summary opens the project's folder in your computer's file browser, File Explorer on Windows or your usual one on Linux.
+Select **Create project** and the new project opens. The tag beside the title shows whether it's active or inactive, and you can change that with its caret, without renaming its folder. The project type at the top of the page can also be changed there. The folder button at the top right of the summary opens the project's folder in your computer's file browser, File Explorer on Windows or your usual one on Linux.
 
 The summary on a Milestone project is a grid. Leader and Project Dependency share the first row, Created and Reviewed the second, and Milestones and Closed the third, with Active Timeframe down the right-hand side.
 
@@ -550,7 +550,7 @@ Your files are organised like this:
 - `_Networking`: `Contacts.md` and `Events.md`.
 - `_Catalogs`: a CSV file per catalog, named with its tag and name, such as `INK_Inkwell_Records.csv`. [Keep a catalog of your releases](#keep-a-catalog-of-your-releases) shows how to use them.
 - `_Inventory`: your suppliers, materials, products, recipes and transactions, from [Keep track of your inventory and money](#keep-track-of-your-inventory-and-money).
-- `Projects`, and any other directory in `PROJECTS`: a folder per project.
+- `Projects`, and any other directory in `PROJECTS`: a folder per project, and `_Projects.csv`, which lists them all and whether each is active.
 - `_Images`: the pictures in this entity's notes and catalogs, such as its release covers.
 - `_Time_Management`: `Review.md`, `Plan.md` and the review agenda, `AgendaItems.csv`.
 - `_Incubator.md`: your ideas, from [Keep ideas in the Incubator](#keep-ideas-in-the-incubator).
@@ -561,7 +561,7 @@ A project's folder name holds its status, its tentacle and its title:
 
 [[IMAGE#Screenshots/52-ProjectFolder.png]]
 
-- It starts with `+` when active and `-` when inactive. The tag beside the project's title changes this for you.
+- It starts with `+` for an active project or `-` for an inactive one. This is only used until the project is listed in `_Projects.csv`, which happens the first time you open it or its projects list. After that, the tag beside its title changes the list, and the folder keeps its name. If the two disagree, a yellow note under the tag says so, with a button to change the list to match the folder.
 - To archive a project, rename its folder to start with the date, such as `2026-11-30_TIDE_Deep_Water_LP`.
 - Next comes the tentacle's ID, then an underscore, then the title with underscores for spaces.
 - The main markdown file inside is named after the title, such as `Deep Water LP.md`. If there isn't one, the dashboard uses the first file alphabetically and Compatibility asks which file it should be.
@@ -651,7 +651,7 @@ They only show while Finances & Inventory is switched on in Options.
 
 They work like a catalog. Select the plus button beside a table's title to add a row: the ID and today's date are filled in, and the boxes with a list, such as a material's supplier, offer what's already in the other tables. Press Return to save it and start another, and Escape when you're done. Double-click any value to change it, and use the minus button at the end of a row to delete it. Something another table uses, such as a supplier with materials, can't be deleted until nothing uses it.
 
-On **Transactions**, money in is a positive Amount and money out a negative one, such as `-34.32` for a delivery of materials. A positive Quantity is stock coming in, and a negative one stock going out, so selling one product is `-1`. Choose **Material** or **Product** as the Type to say what the line is for, or leave it blank for money only, such as postage. For a payment that repeats, such as rent or a subscription, choose **Monthly** or **Annual** and name it in **Notes**, such as `Studio rent`, leaving Item and Quantity empty. Mark a line **Pending** until the money or the stock has actually arrived. A transaction can have several lines, such as a sale and its postage. A transaction like that is shown as one row with the total of its lines, the first note and "(+ 1 more)". Click the row to open it and see each line under the total; click it again to close it. The plus button on a transaction's row adds another line to it, and its minus button deletes the whole transaction, after asking. Once it's open, the minus button on a line deletes just that line. Recipes work the same way, with one line for each material or product a recipe uses: a recipe is shown as one row with its product, how many items it has and what it costs in all, and clicking it shows each item with its own cost.
+On **Transactions**, money in is a positive Amount and money out a negative one, such as `-34.32` for a delivery of materials. A positive Quantity is stock coming in, and a negative one stock going out, so selling one product is `-1`. Choose **Material** or **Product** as the Type to say what the line is for, or leave it blank for money only, such as postage. For money from downloads or streams, choose **Digital**, leaving Item and Quantity empty. **Release** lists the numbers in your catalogs: choose the one a sale is for, so it counts towards that release. For a payment that repeats, such as rent or a subscription, choose **Monthly** or **Annual** and name it in **Notes**, such as `Studio rent`, leaving Item and Quantity empty. Mark a line **Pending** until the money or the stock has actually arrived. A transaction can have several lines, such as a sale and its postage. A transaction like that is shown as one row with the total of its lines, the first note and "(+ 1 more)". Click the row to open it and see each line under the total; click it again to close it. The plus button on a transaction's row adds another line to it, and its minus button deletes the whole transaction, after asking. Once it's open, the minus button on a line deletes just that line. Recipes work the same way, with one line for each material or product a recipe uses: a recipe is shown as one row with its product, how many items it has and what it costs in all, and clicking it shows each item with its own cost.
 
 [[IMAGE#Screenshots/93-Transactions.png]]
 
@@ -659,7 +659,7 @@ When a monthly or annual payment is due within the next seven days, a faded copy
 
 Each kind of ID has its own colour, matching its name in the menu: suppliers in orange, products in the project colour, materials in yellow, recipes in pink and transactions in the accent colour, with tentacles in the tentacle colour. Select a tentacle, supplier, product or material to go to it.
 
-Every table shows the newest rows first, 50 to a page, with page buttons underneath. Select the **Date Added** heading to show the oldest first instead. On Materials you can also sort by **Supplier**, and on Suppliers by **Supplier ID**. Type in the box under **Name** (or **Supplier** on Materials) to search the whole table, not just the page you're on. Dates have a calendar button beside them, and a **Notes** value can hold links written as on project pages, such as `[[TIDE Deep Water LP]]` or `[[Contacts#Coral Reyes]]`. On Transactions, the buttons above the table show or hide credits, debits, materials, products, recurring (monthly and annual) lines, other lines (with no Type), approved and pending lines, and are remembered until you change them.
+Every table shows the newest rows first, 50 to a page, with page buttons underneath. Select the **Date Added** heading to show the oldest first instead. On Materials you can also sort by **Supplier**, and on Suppliers by **Supplier ID**. Type in the box under **Name** (or **Supplier** on Materials) to search the whole table, not just the page you're on. Dates have a calendar button beside them, and a **Notes** value can hold links written as on project pages, such as `[[TIDE Deep Water LP]]` or `[[Contacts#Coral Reyes]]`. On Transactions, the buttons above the table show or hide credits, debits, materials, products, digital, recurring (monthly and annual) lines, other lines (with no Type), approved and pending lines, and are remembered until you change them.
 
 Each material shows what it cost per item at its last order, how many you have, and how many are on order. Each product shows what it costs to make, from its recipe and those latest prices, and how many you have. Give a product a **Sale Price** and it also shows the **Profit per sale**: the sale price less what it costs to make, with how much of the sale price that is in brackets, in red if you'd lose money on each one. **Potential** is what the product's stock would sell for, and **Available to produce** is how many more you could make from the materials you have. When there's none in stock and none on order, the stock, available to produce and on order figures turn yellow if more could be made, or red if not. In the example, the Deep Water LP has none in stock but 30 could be pressed, and the Lantern cassettes have sold out with no shells left to make more.
 
@@ -671,6 +671,10 @@ Select **Financial Overview** to see the money in and out, your financial health
 
 [[IMAGE#Screenshots/95-FinancialReport.png]]
 
+**Top releases**, under the tentacles, shows the three releases from your catalogs that have made the most from sales, with their digital sales, physical sales and total income. A physical sale is an approved **Product** line with money coming in and stock going out, so a free promo copy doesn't count. If its Release is blank, it counts for the product's own number when that's in a catalog. A digital sale is an approved **Digital** line with money coming in and a Release.
+
+If your Transactions file is from before the Release column, **Compatibility > Inventory** lists it, and **Fix issues** adds the column.
+
 Select **Report** at the top of the Financial Overview to look at one month on its own. It opens on the last whole month; choose another from the **Month** dropdown, back to six months ago, or this month so far. The Money card shows that month's money in, money out and financial health, each with how much more or less it is than the month before (green when that's good news, red when it isn't). Its chart goes day by day, with one line for the month's financial health, starting at £0 on the 1st, its trend, and a green or red bar for each day's money in or out. For this month, a dashed projection carries the line on to the month's end, worked out as on the Overview. Under it are each tentacle's money in, out and health for the month, every product sold that month with how many and what they brought in, and **Monthly expenses**: the month's money out added up for each supplier, with anything that has no supplier under **Other**, and the month's total highlighted. **Generate report** saves all of it as a single HTML file to keep, send or print, as the Dashboard's report does.
 
 [[IMAGE#Screenshots/92-FinancialOverview.png]]
@@ -679,26 +683,70 @@ If a file was made by hand with different column names, or a line looks wrong, s
 
 ## Work together as a team
 
-Octapu doesn't share files between computers itself. To work as a team, keep the Octapu-System folder in sync with [Syncthing](https://syncthing.net), and run the dashboard on each computer. Two options on the **General** tab of **Options** help with this.
+Octapu doesn't share files between computers itself. To work as a team, keep the Octapu-System folder in sync with [Syncthing](https://syncthing.net), and run the dashboard on each computer. The **Sync** page in the left menu, and two options on the **General** tab of **Options**, help with this.
 
-**SYNCCONFLICTS** watches for clashes. If two people change the same file before Syncthing has synced it, Syncthing keeps both versions and names one of them like `Deep Water LP.sync-conflict-20261117-101500-ABCDEF7.md`. With this ticked, a yellow **Sync conflict** box appears at the top of that project, tentacle, Contacts or Events page. It shows how the two versions differ: lines marked − are only in the current file, and lines marked + are only in the conflict copy.
+### Avoid clashes
+
+A clash happens when two people change the same file before Syncthing has passed either change on. It can always happen while you work on separate copies, so these habits help:
+
+- Before you start, let Syncthing finish, especially if your computer has been off or away from the network.
+- Agree who submits the Review and the Plan, as they change files everyone shares.
+- Connect Octapu to Syncthing on each computer, as below.
+
+### Connect to Syncthing
+
+This is optional, and each computer is set up separately.
+
+1. In Syncthing, open **Actions**, then **Settings**, and copy the **API Key** on the **General** tab.
+2. In Octapu, open **Sync** in the left menu, paste the key and select **Connect**. The address is already filled in for a normal Syncthing.
+
+Octapu then asks Syncthing to send each change as soon as you save it. A light beside **Sync** in the menu shows how things stand: filled green is up to date, filled yellow means other devices are still getting your changes, hollow yellow means someone else's changes are still arriving, and hollow orange means Syncthing is disconnected or has a problem. The key stays on your computer, and is never put in the shared folder.
+
+Before you submit a Review or Plan, rename or archive a tentacle, or archive a project or move it to another tentacle, Octapu checks whether changes are still arriving, no other device is connected or a conflict is waiting. If so it tells you, and you can **Cancel** or **Continue anyway**. Without the connection it can only check for conflicts.
+
+### Settle a conflict
+
+If two people do change the same file, Syncthing keeps both versions and names one of them like `Deep Water LP.sync-conflict-20261117-101500-ABCDEF7.md`. The **Sync** page lists every one, in all your entities and for every markdown and CSV file Octapu uses, and the menu shows how many there are in orange.
+
+[[IMAGE#Screenshots/96-Sync.png]]
+
+With **SYNCCONFLICTS** ticked, a yellow **Sync conflict** box also appears at the top of that project, tentacle, Contacts or Events page. Each box shows how the two versions differ: lines marked − are only in the current file, and lines marked + are only in the conflict copy.
 
 - **Keep current** keeps the file as it is, and deletes the conflict copy.
 - **Use this version** replaces the file with the conflict copy, then deletes the copy.
 
 [[IMAGE#Screenshots/70-SyncConflict.png]]
 
-Either way, copy anything you want from the other version first. Conflict copies are never listed as files of their own.
+Whichever you choose, both versions are kept in your computer's history, so you can still copy something from the other one. Conflict copies are never listed as files of their own.
+
+### Get back an earlier version
+
+Octapu keeps every version it sees of your markdown and CSV files for 90 days, including changes made in Obsidian or arriving from another computer while it's running. They're kept on your own computer, outside the shared folder, so each computer has its own history.
+
+- **For a document**, open the **Changelog** tab on its page. Open a version under **Earlier versions** to see how it differs from the file now, then select **Restore this version** to put it back.
+- **For any other file**, such as a catalog or the transactions, or one that's been deleted, find it under **File history** on the **Sync** page.
+
+The version you replace is kept too, so a restore can be undone the same way. Recordings, pictures and other files aren't kept, so turn on file versioning in Syncthing for those.
+
+### See who changed what
 
 **MULTIUSER** keeps track of who changed what. With this ticked, everyone is asked to log in the first time they open the dashboard, by choosing their name from **Leaders**. There are no passwords, because Octapu is meant for a team who trust each other. Your name and **Log out** then appear at the bottom of the left menu.
 
 [[IMAGE#Screenshots/68-Login.png]]
 
-Each project, tentacle, Contacts and Events page gets a **Changelog** tab. It lists every change made to that file through the dashboard, newest first, with who made it, which computer they used, and when. Added text is green and removed text is pink. For a changed line, the old text is shown crossed out in pink, with the new text in green below it.
+The **Changelog** tab on each project, tentacle, Contacts and Events page then also lists every change made to that file through the dashboard, newest first, with who made it, which computer they used, and when. Added text is green and removed text is pink. For a changed line, the old text is shown crossed out in pink, with the new text in green below it.
 
 [[IMAGE#Screenshots/69-Changelog.png]]
 
-Changes are saved next to each file, such as `Deep Water LP-change.LAPTOP.log`, with one log for each computer so that Syncthing never has two people writing to the same log. Changes are kept for twice the number of days set by `ROUNDUP`. Edits made in other apps, such as a text editor, aren't logged.
+### See where you've been tagged
+
+While you're logged in, **Mentions** at the bottom of the Todos list shows everywhere your tag has been written, such as `Ask #Quacken about the van`. Select the name above a mention to go to it. To tag someone, type their tag from **Leaders**, with its `#`, in any task, notes, contact, event, idea, catalog or inventory table.
+
+[[IMAGE#Screenshots/97-Mentions.png]]
+
+Being a project's **Leader** doesn't count as a mention. Finished tasks are faded, and archived projects and tasks, plans and reviews are left out. The Todos filters don't change this list. To clear a mention, take the tag out of the text.
+
+Changes are saved next to each file, such as `Deep Water LP-change.LAPTOP.log`, with one log for each computer so that Syncthing never has two people writing to the same log. Changes are kept for twice the number of days set by `ROUNDUP`. Edits made in other apps, such as a text editor, aren't logged, though they are in **Earlier versions**.
 
 [Archive a finished project](#archive-a-finished-project) describes the Syncthing setup we recommend, which also keeps archived projects off your computers.
 
@@ -719,9 +767,10 @@ What else happens depends on `ARCHIVEMODE` on the **General** tab of **Options**
 
 Octapu works best combined with Syncthing, especially in **HEADERS** mode. We recommend keeping the whole Octapu-System folder on a NAS drive or a local server, shared as the primary **Send & Receive** folder. On the NAS only, open the folder's **Ignore Patterns** in Syncthing and add the patterns below. Syncthing never sends a file it's told to ignore, so your computers only ever receive what the patterns allow, and don't need patterns of their own. Don't add them on the computers too. Connect each computer to the NAS rather than to each other, so everything goes through it.
 
-Sync every file of your active projects, but only the markdown files of inactive ones, to save disk space. If you have more than one projects directory, repeat these two lines for each, changing `Projects` to its name:
+Sync the list of projects, every file of projects whose folder starts with `+`, but only the markdown files of those starting with `-`, to save disk space. Syncthing only sees the folder's name, so after making a project inactive in the dashboard, rename its folder to start with `-` too if you want to save the space. If you have more than one projects directory, repeat these three lines for each, changing `Projects` to its name:
 
 ```
+!/Projects/_Projects*.csv
 !/Projects/+*
 !/Projects/-**.md
 ```
@@ -739,6 +788,12 @@ Finally, ignore everything else:
 ```
 
 Keep them in this order, with `*` last, as Syncthing uses the first pattern that matches.
+
+Three Syncthing settings make clashes rarer and losses easier to undo:
+
+- On every device, leave **Watch for Changes** ticked in the folder's **Advanced** settings, so changes are noticed within seconds.
+- Check that each computer reaches the NAS directly. A connection Syncthing shows as a relay is much slower, and usually means the NAS's address needs adding or its port opening.
+- On the NAS, turn on **File Versioning** for the folder, which keeps old copies of recordings and pictures too.
 
 Once a project has been archived, rename its folder **on the NAS** from `+TENTACLE_ProjectTitle` to the archive date followed by the rest of the name, such as `2026-11-30_TIDE_Deep_Water_LP`. The NAS then ignores it, so it's removed from your computers while the NAS keeps it, along with its record in `_Archive.md`. Don't rename it on your own computer: the NAS would take that as the project being deleted, and wouldn't receive it under its new name.
 

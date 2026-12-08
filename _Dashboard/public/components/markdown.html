@@ -37,7 +37,11 @@
 
 <template name="md-item-cont"><div class="item-cont">{{{text}}}</div></template>
 
-<template name="md-pre"><pre><code{{#if lang}} data-lang="{{{lang}}}"{{/if}}>{{{code}}}</code></pre></template>
+<!-- Which line of the text being drawn this is, and which line of its file, so a double-click
+     can put the cursor there and a link can jump to it. -->
+<template name="md-source"><span data-src="{{{src}}}" data-at="{{{at}}}">{{{text}}}</span></template>
+
+<template name="md-pre"><pre{{#if at}} data-src="{{{src}}}" data-at="{{{at}}}"{{/if}}><code{{#if lang}} data-lang="{{{lang}}}"{{/if}}>{{{code}}}</code></pre></template>
 
 <template name="md-heading"><h{{{level}}} id="{{{id}}}">{{{inner}}}</h{{{level}}}></template>
 

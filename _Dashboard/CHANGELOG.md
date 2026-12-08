@@ -2,6 +2,24 @@
 
 The broad changes in each version, newest first. The Help Guide and the README describe everything in full.
 
+## 0.10.1
+
+Released 2026-12-07
+
+- **Editing:** double-clicking notes, a contact's or event's fields, an idea or the Raw view keeps the text's size and style, puts the cursor where you clicked and keeps your place on the page.
+- **Mentions:** while you're logged in, everywhere your `#tag` has been written is listed below the Todos, apart from where you're a project's leader.
+- **Finances:** a link in a release's or product's name now works on the Financial Overview.
+
+## 0.10.0
+
+Released 2026-12-07
+
+- **History:** Octapu keeps each version of your markdown and CSV files on your own computer for 90 days, including changes made in Obsidian or arriving through Syncthing while it's running. Compare and restore them from a document's **Changelog** tab, now always shown, or find any file, even a deleted one, on the new **Sync** page.
+- **Sync conflicts:** the Sync page lists every conflict copy in all your entities, CSV files included, with a count in the menu. Both versions are kept in the history whichever you choose.
+- **Syncthing:** connect Octapu to the Syncthing on your computer to send each change as soon as it's saved, with a light in the menu showing whether you're up to date. Octapu warns you before a Review, a Plan or another far-reaching change if you're behind, disconnected or have conflicts waiting.
+- **Projects:** each projects directory has a `_Projects.csv` listing its projects and whether each is active. Making a project active or inactive changes that list rather than renaming the folder, and a note on the project offers to match the two when they disagree.
+- **Finances:** transactions can be **Digital** sales and can name the **Release** they're for. The Financial Overview has a Top releases table of physical and digital sales.
+
 ## 0.9.8
 
 Released 2026-12-02

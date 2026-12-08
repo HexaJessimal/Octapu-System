@@ -145,7 +145,8 @@
   // ---------- renaming and archiving ----------
 
   // The name and ID change separately. Changing either updates everything that names it.
-  function askToRename() {
+  async function askToRename() {
+    if (!(await status.syncCheck())) return;
     const form = formDialog({
       heading: 'Rename ' + org.name,
       fields: component('text-field', { label: 'Name', name: 'name' }) + component('text-field', { label: 'ID', name: 'id' }) + component('tentacle-rename-note'),
@@ -163,6 +164,7 @@
   // Its row leaves Tentacles.csv and its folder moves into _Tentacles/_Archive. Its projects are
   // then listed on Compatibility, to move to another tentacle or archive.
   async function archiveTentacle() {
+    if (!(await status.syncCheck())) return;
     const note = 'Its row is taken out of Tentacles.csv and its folder is moved to _Tentacles/_Archive, so the dashboard no longer shows it. Any projects named with ' + org.id + ' are listed on Compatibility, to move to another tentacle or archive.';
     if (!(await status.confirmDelete(note, 'Archive ' + org.name + '?', 'Archive'))) return;
     try {
@@ -221,12 +223,10 @@
 
   let firstLoad = true;
 
-  // A Todos link names the task's line, which is shown on the Overview.
+  // A link in the Todos sidebar names a line, which can be in any of the views.
   function goToTask() {
     const line = Number(params.get('line'));
-    if (!line) return;
-    if (view !== 'overview') setView('overview');
-    documentView.goToLine(contentEl, line);
+    if (line) documentView.goToLineInViews(contentEl, line, () => view, setView);
   }
 
   function load() {

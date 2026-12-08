@@ -7,7 +7,7 @@ const { createMatcher, scanLines, formatDate, STORAGE_FORMAT, parseHeader } = re
 const { parseBlocks, milestoneRows, lastReviewDate, addReview, rowParents, focusOutline } = require('../document-edits');
 const { HELP_FILE, SHARED_IMAGES_DIR, disk, at, readIfExists, currentRoot } = require('./context');
 const {
-  TENTACLE_PREFIX, NETWORKING_PREFIX, isArchived, readProjectDirs, listDirectory, listProjects,
+  TENTACLE_PREFIX, NETWORKING_PREFIX, isArchived, isActive, readProjectDirs, listDirectory, listProjects,
   primaryFile, readProjectFile, projectTitle, readStatuses, readTentacles, readRoundupDays,
   readDateFormat, dayNumber, tentaclePlace, writeFileSafely, recordCreated, projectTentacleName,
   networkingPage, listCatalogs, editableFile, tentacleTree, readLeaders,
@@ -17,6 +17,7 @@ const {
   currentPlan, allTentacleFiles, networkingFiles,
 } = require('./tasks');
 const { incompatibleEvents, incompatibleProjects, incompatibleCoreFiles, incompatibleTentacles, incompatibleInventory } = require('./compatibility');
+const { syncSummary } = require('./sync');
 const { collectToReview, waitingTasks, collectFlaggedSections, readLastReview, doneSinceReview } = require('./review');
 
 // The name of the logo in _Images/, whatever capitals it's written with, or null.
@@ -30,7 +31,7 @@ async function findLogo() {
 }
 
 // What the left-hand menu lists: top-level tentacles, each project directory with its
-// projects, and the Time Management pages' due dates and counts.
+// active projects, and the Time Management pages' due dates and counts.
 async function collectNav() {
   const tentacles = await readTentacles();
   const toReview = await collectToReview();
@@ -42,7 +43,7 @@ async function collectNav() {
     tentacles: tentacleTree(tentacles),
     catalogs: await listCatalogs(),
     directories: await Promise.all(
-      (await readProjectDirs()).map(async (d) => ({ name: d.name, projects: (await listDirectory(d)).filter((p) => !p.closed).map((p) => p.folder) }))
+      (await readProjectDirs()).map(async (d) => ({ name: d.name, projects: (await listDirectory(d)).filter((p) => isActive(p) && !isArchived(p)).map((p) => p.folder) }))
     ),
     roundup: {
       doneToReview: (await doneSinceReview(await readStatuses(), await readLastReview())).length,
@@ -61,6 +62,7 @@ async function collectNav() {
       core: (await incompatibleCoreFiles()).rows.length,
       inventory: (await incompatibleInventory()).rows.length,
     },
+    sync: syncSummary(),
   };
 }
 
@@ -121,7 +123,7 @@ async function collectHome() {
     if (!running.length) continue;
     // Its leader's tag, so the Dashboard can group the projects by leader.
     const leader = parseHeader(content, []).leader;
-    inTimeframe.push({ folder: project.folder, content, timeframes: running.map((r) => r.raw), leader: leader ? leader.value.trim() : '' });
+    inTimeframe.push({ folder: project.folder, status: project.status, content, timeframes: running.map((r) => r.raw), leader: leader ? leader.value.trim() : '' });
   }
 
   const tasks = todos.items
@@ -135,8 +137,8 @@ async function collectHome() {
     today,
     statuses: todos.statuses,
     dateFormat: todos.dateFormat,
-    active: live.filter((p) => p.name.startsWith('+')).length,
-    inactive: live.filter((p) => p.name.startsWith('-')).length,
+    active: live.filter(isActive).length,
+    inactive: live.filter((p) => p.status === 'inactive').length,
     inTimeframe,
     leaders,
     plan: await currentPlan(planned, planDays, interval),
@@ -182,8 +184,8 @@ async function collectWeeklyPlan() {
   const statuses = await readStatuses();
   const today = formatDate(new Date(), STORAGE_FORMAT);
   const projects = [];
-  for (const { folder, name, ongoing, file, content } of await liveProjectFiles()) {
-    if (ongoing || !name.startsWith('+')) continue;
+  for (const { folder, active, ongoing, file, content } of await liveProjectFiles()) {
+    if (ongoing || !active) continue;
     const found = milestoneRows(content, statuses).filter((row) => row.type !== 'ARCHIVED');
     const incomplete = new Map();
     found.filter(isIncomplete).forEach((row) => incomplete.set(row.milestone, (incomplete.get(row.milestone) || 0) + 1));

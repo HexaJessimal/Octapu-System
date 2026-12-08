@@ -3,6 +3,7 @@
 //   +TENTACLE_Project_Title          -> active
 //   -TENTACLE_Project_Title          -> inactive
 //   YYYY-MM-DD_TENTACLE_Project_Title -> archived (separator may be '-', '.' or '_')
+// The status recorded in the directory's _Projects.csv, which the server sends, comes before + or -.
 (function (global) {
   'use strict';
   const { splitTimeframe } = global.PMS.rules;
@@ -12,7 +13,7 @@
   // Inside the Review page's overlay, a page shows without its menu and sidebar.
   if (global.self !== global.top) document.documentElement.classList.add('embedded');
 
-  function parseFolder(folder) {
+  function parseFolder(folder, recorded) {
     let status = 'unknown';
     let archivedOn = null;
     // Outside the first project directory a folder is named "directory/folder".
@@ -33,6 +34,8 @@
         rest = rest.slice(m[0].length);
       }
     }
+
+    if (recorded && status !== 'archived') status = recorded;
 
     const parts = rest.split('_').filter(Boolean);
     const tentacle = parts.length > 1 ? parts[0] : '';
@@ -268,15 +271,17 @@
     return form;
   }
 
-  // Replaces `host` with a field and Save and Cancel buttons.
-  function inlineEditor({ host, field: fieldHtml, value, unchanged, send, onSaved, onCancel, submitsOn }) {
+  // Replaces `host` with a field and Save and Cancel buttons. `prepare` sets up a field that
+  // needs it, and that places its own cursor.
+  function inlineEditor({ host, field: fieldHtml, prepare, value, unchanged, send, onSaved, onCancel, submitsOn }) {
     const editor = element('inline-editor', { field: fieldHtml });
     const field = editor.querySelector('.inline-field');
     const error = editor.querySelector('.form-error');
+    if (prepare) prepare(field);
     field.value = value;
     host.innerHTML = '';
     host.appendChild(editor);
-    field.focus();
+    field.focus({ preventScroll: Boolean(prepare) });
 
     let saving = false;
     const submit = async () => {

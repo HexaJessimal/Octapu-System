@@ -210,10 +210,14 @@
     tentacle: 'ink ink-tentacle',
     suppliers: 'ink ink-supplier',
     products: 'ink ink-project',
+    releases: 'ink ink-project', // a release is often a product too, with the same number
     materials: 'ink ink-material',
     recipes: 'ink ink-recipe',
     transactions: 'ink ink-transaction',
   };
+
+  // A release's row in its catalog.
+  const releaseHref = (file, id) => 'catalog.html?file=' + encodeURIComponent(file) + '&id=' + encodeURIComponent(id);
 
   // How worried to be about a material's or product's stock, for colouring its Stock, Available
   // to produce and On order: '' while it's in stock or more is on order, 'low' (caution) when
@@ -287,6 +291,7 @@
     formatMoney,
     formatQuantity,
     INVENTORY_INKS,
+    releaseHref,
     stockWarning,
     inventoryView,
   };

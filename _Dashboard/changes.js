@@ -147,14 +147,16 @@ function appendToLog(existing, entry, cutoff) {
 // "Plan.sync-conflict-20261117-101500-ABCDEF7.md".
 const CONFLICT_PART = /\.sync-conflict-(\d{8})-(\d{6})-([A-Z0-9]+)(?=\.|$)/;
 const isConflictCopy = (name) => CONFLICT_PART.test(name);
+// The name of the file a conflict copy is of, or null if it isn't one.
+const conflictOriginal = (name) => (isConflictCopy(name) ? name.replace(CONFLICT_PART, '') : null);
 
 // The conflict copy's details if `name` is a copy of `file`, or else null.
 function conflictOf(file, name) {
   const match = CONFLICT_PART.exec(name);
-  if (!match || name.replace(CONFLICT_PART, '') !== file) return null;
+  if (!match || conflictOriginal(name) !== file) return null;
   const [, day, clock, device] = match;
   const when = `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)} ${clock.slice(0, 2)}:${clock.slice(2, 4)}:${clock.slice(4)}`;
   return { name, when, device };
 }
 
-module.exports = { diffLines, logName, isLogOf, cleanDevice, appendToLog, parseLog, isConflictCopy, conflictOf };
+module.exports = { diffLines, logName, isLogOf, cleanDevice, appendToLog, parseLog, isConflictCopy, conflictOriginal, conflictOf };

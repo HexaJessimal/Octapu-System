@@ -31,6 +31,7 @@
   let types = [];
   let priorities = [];
   let items = [];
+  let mentions = null; // where the person logged in has been #tagged: { tag, items }
   // The filter. `shown` holds the ticked status types, or null until the first load ticks
   // every type but ARCHIVED.
   let shown = null;
@@ -255,6 +256,16 @@
     });
   }
 
+  // Every mention is listed, whatever the filters are set to.
+  function renderMentions() {
+    if (!mentions || !mentions.items.length) return '';
+    const rows = mentions.items.map((item) => {
+      const { label, href } = item.href ? item : status.itemLink(item);
+      return component('todo-item', { ticked: item.ticked, href, location: item.line ? item.file + ', line ' + item.line : label, label, text: markdown.inline(item.text) });
+    });
+    return component('todo-mentions', { tag: mentions.tag, count: rows.length, items: rows.join('') });
+  }
+
   // The same todo in the collapsed rail, where only its icon shows.
   function railItem(item) {
     const { label, href } = status.itemLink(item);
@@ -278,9 +289,10 @@
     const done = list.filter((i) => isDone(i.type));
     root.querySelector('#todo-count').textContent = list.length;
     root.querySelector('#todo-rail').innerHTML = open.concat(done).map(railItem).join('');
-    root.querySelector('#todo-list').innerHTML = list.length
-      ? open.map(renderItem).join('') + (done.length ? component('todo-divider') + done.map(renderItem).join('') : '')
-      : component('empty-item', { message: 'Nothing here.' });
+    root.querySelector('#todo-list').innerHTML =
+      (list.length
+        ? open.map(renderItem).join('') + (done.length ? component('todo-divider') + done.map(renderItem).join('') : '')
+        : component('empty-item', { message: 'Nothing here.' })) + renderMentions();
   }
 
   const changed = () => {
@@ -370,6 +382,7 @@
         types = presentTypes(statuses);
         priorities = data.priorities || [];
         items = data.items;
+        mentions = data.mentions;
         status.setStatuses(statuses);
         validateChoices();
         if (shellReady) {

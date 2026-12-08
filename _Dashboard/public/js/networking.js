@@ -416,7 +416,7 @@
           goToTarget();
           // A Todos link also names the task's line, inside the entry just opened.
           const line = Number(params.get('line'));
-          if (line && isListView()) documentView.goToLine(contentEl, line);
+          if (line) documentView.goToLine(contentEl, line);
         }
         firstLoad = false;
       })

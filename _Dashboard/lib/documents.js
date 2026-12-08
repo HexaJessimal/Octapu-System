@@ -29,18 +29,21 @@ const {
   splitTaskLists, projectTitle, projectName, readArchive, dependableArchive, dependencyKey,
   resolveDependencies, dependencyChoices, cleanDependencies, mainFirst, readStatuses, readTentacles, readLeaders,
   readArchiveMode, readSwitch, readRoundupDays, readDateFormat, tentaclePlace, primaryTentacleFile,
-  tentacleFiles, writeFileSafely, recordCreated, changelogCutoff, editableFile, updateProjectFile,
-  isFolder, folderTentacle, lineError, addNamed, listCatalogs, readCatalogFile, findCatalog,
+  tentacleFiles, writeFileSafely, settleCopy, recordCreated, changelogCutoff, editableFile, updateProjectFile,
+  isFolder, folderTentacle, saveProjectRecords, noteProjectRecords, syncProjectRecords, directoryOf, lineError, addNamed, listCatalogs, readCatalogFile, findCatalog,
 } = require('./store');
 const { taskScope } = require('./tasks');
 const { pageOfFolder, NOT_FOUND } = require('./networking');
 
 // The folder must match an actual directory entry exactly, which blocks any path tricks.
 async function readProject(folder, requestedFile) {
+  const viewed = (await listProjects()).find((p) => p.folder === folder);
+  if (!viewed) return null;
+  await syncProjectRecords(await directoryOf(viewed));
   const projects = await listProjects();
   const project = projects.find((p) => p.folder === folder);
   if (!project) return null;
-  const { directory, ongoing } = project;
+  const { directory, ongoing, status, folderStatus } = project;
 
   const file = requestedFile && project.files.includes(requestedFile) ? requestedFile : primaryFile(project);
   const content = await readProjectFile(project, file);
@@ -48,7 +51,7 @@ async function readProject(folder, requestedFile) {
   const todos = scanLines(content, createMatcher(statuses, await taskScope())).map((t) => Object.assign(t, { folder, file }));
   const { title, timeframe, leader, dates, dependency, flagged } = parseHeader(content, tentacles);
   const blocks = parseBlocks(content);
-  const details = { folder, directory, ongoing, archived: isArchived(project), projectTypes: PROJECT_TYPES, file, files: project.files, content, statuses, todos, tentacles, leaders, dateFormat, title, timeframe, leader, dates, dependency, flagged };
+  const details = { folder, directory, ongoing, status, folderStatus, archived: isArchived(project), projectTypes: PROJECT_TYPES, file, files: project.files, content, statuses, todos, tentacles, leaders, dateFormat, title, timeframe, leader, dates, dependency, flagged };
   if (ongoing) return Object.assign(details, splitTaskLists(blocks), { dependencyOptions: [] });
   const planned = projects.filter((p) => !p.ongoing);
   const archive = await dependableArchive();
@@ -61,13 +64,14 @@ async function readProject(folder, requestedFile) {
 
 // One directory's projects with their main file's text, which the list uses to show progress.
 async function listProjectsWithContent(directory) {
+  await syncProjectRecords(directory);
   const projects = await listDirectory(directory);
   return Promise.all(
     projects.map(async (project) => {
-      const { folder, files, ongoing } = project;
+      const { folder, files, ongoing, status } = project;
       const content = await readProjectFile(project, primaryFile(project));
       // A Date Closed archives a project even if its folder hasn't been renamed.
-      return { folder, files, ongoing, content, closed: parseHeader(content, []).dates.closed.value || null };
+      return { folder, files, ongoing, status, content, closed: parseHeader(content, []).dates.closed.value || null };
     })
   );
 }
@@ -199,26 +203,15 @@ async function openFolder({ folder }) {
   return { code: 200, body: { ok: true } };
 }
 
-// Switches a project between active and inactive by changing its folder's prefix, which is
-// where the status is kept. Archiving isn't done this way.
+// Switches a project between active and inactive, in its directory's _Projects.csv only, so its
+// folder and files keep their names. Archiving isn't done this way.
 async function changeProjectStatus({ folder, status }) {
-  const prefix = { active: '+', inactive: '-' }[status];
-  if (!prefix || !Object.hasOwn({ active: 1, inactive: 1 }, status)) return { code: 400, body: { error: 'Choose active or inactive.' } };
+  if (!['active', 'inactive'].includes(status)) return { code: 400, body: { error: 'Choose active or inactive.' } };
   const project = (await listProjects()).find((p) => p.folder === folder);
   if (!project) return NOT_FOUND;
-  if (!/^[+-]/.test(project.name)) return { code: 400, body: { error: 'Only active and inactive projects can be changed here.' } };
-  if (project.name.startsWith(prefix)) return { code: 200, body: { ok: true, folder } };
-
-  const renamed = prefix + project.name.slice(1);
-  const target = path.join(path.dirname(project.fullPath), renamed);
-  if (await isFolder(target)) return { code: 409, body: { error: `A folder called "${renamed}" already exists, so nothing was changed.` } };
-  try {
-    await disk.rename(project.fullPath, target);
-  } catch (err) {
-    if (!['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY', 'EEXIST'].includes(err.code)) throw err;
-    return { code: 409, body: { error: 'The project folder is in use by another program, so its status couldn\'t be changed. Close anything using it and try again.' } };
-  }
-  return { code: 200, body: { ok: true, folder: folder.slice(0, folder.length - project.name.length) + renamed } };
+  if (isArchived(project)) return { code: 400, body: { error: 'Only active and inactive projects can be changed here.' } };
+  await saveProjectRecords(await directoryOf(project), { [project.name]: status.toUpperCase() });
+  return { code: 200, body: { ok: true } };
 }
 
 // Each entry in _Archive.md, for the Archived filter of the first directory's projects list.
@@ -356,6 +349,7 @@ async function archiveProject({ folder }) {
       dependency: header.dependency.value,
       leader: header.leader ? header.leader.value : '',
     }));
+    await noteProjectRecords(await directoryOf(project));
     return { code: 200, body: { ok: true } };
   }
   try {
@@ -364,6 +358,8 @@ async function archiveProject({ folder }) {
     if (!['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY', 'EEXIST'].includes(err.code)) throw err;
     // The Date Closed already archives it, so only the folder name is left to change.
     return { code: 200, body: { ok: true, warning: "The project is archived, but its folder is in use by another program so it couldn't be renamed. Close anything using it and rename it by hand." } };
+  } finally {
+    await noteProjectRecords(await directoryOf(project));
   }
   return { code: 200, body: { ok: true } };
 }
@@ -831,6 +827,7 @@ async function makeProject(body, header = {}, milestones = []) {
     throw err;
   }
   await recordCreated(path.join(dir, spec.file), spec.content);
+  await noteProjectRecords(directory, { [spec.folder]: 'ACTIVE' });
   return { code: 200, body: { ok: true, folder: directory.prefix + spec.folder } };
 }
 
@@ -916,12 +913,7 @@ async function readConflicts(folder, file) {
 async function settleConflict({ folder, file, name, action }) {
   const full = await editableFile(folder, file);
   if (!full || !conflictOf(path.basename(full), name)) return { code: 404, body: { error: 'That conflict copy was not found.' } };
-  const copy = path.join(path.dirname(full), name);
-  const text = await readIfExists(copy);
-  if (text === null) return { code: 404, body: { error: 'That conflict copy was not found.' } };
-  if (action === 'use') await writeFileSafely(full, text);
-  await disk.rm(copy, { force: true });
-  return { code: 200, body: { ok: true } };
+  return settleCopy(full, path.join(path.dirname(full), name), action);
 }
 
 module.exports = {

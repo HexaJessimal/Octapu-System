@@ -1,28 +1,28 @@
-Date Added,Transaction ID,Supplier ID,Tentacle,Amount,Type,Item,Quantity,Status,Notes
-2026-01-12,TRA0001,S001,EIGHT,-90.00,Material,M1,30,Approved,Paper
-2026-01-12,TRA0001,S001,EIGHT,-30.00,Material,M2,30,Approved,Tubes
-2026-01-14,TRA0002,,EIGHT,0.00,Product,ART001,25,Approved,Printed
-2026-01-14,TRA0002,S001,EIGHT,0.00,Material,M1,-25,Approved,Used
-2026-01-14,TRA0002,S001,EIGHT,0.00,Material,M2,-25,Approved,Used
-2026-01-01,TRA0003,,EIGHT,-30.00,,,,Approved,Design software
-2026-02-01,TRA0004,,EIGHT,-30.00,,,,Approved,Design software
-2026-02-18,TRA0005,,EIGHT,75.00,Product,ART001,-3,Approved,Print sales
-2026-03-01,TRA0006,,EIGHT,-30.00,,,,Approved,Design software
-2026-03-25,TRA0007,,REEF,1800.00,,,,Approved,Invoice paid
-2026-04-01,TRA0008,,EIGHT,-30.00,,,,Approved,Design software
-2026-04-25,TRA0009,,REEF,1200.00,,,,Approved,Invoice paid
-2026-05-01,TRA0010,,EIGHT,-30.00,,,,Approved,Design software
-2026-05-18,TRA0011,,EIGHT,100.00,Product,ART001,-4,Approved,Print sales
-2026-06-01,TRA0012,,EIGHT,-30.00,,,,Approved,Design software
-2026-06-25,TRA0013,,REEF,900.00,,,,Approved,Invoice paid
-2026-07-01,TRA0014,,EIGHT,-30.00,,,,Approved,Design software
-2026-07-25,TRA0015,,KELP,650.00,,,,Approved,Invoice paid
-2026-08-01,TRA0016,,EIGHT,-30.00,,,,Approved,Design software
-2026-08-25,TRA0017,,KELP,400.00,,,,Approved,Invoice paid
-2026-09-01,TRA0018,,EIGHT,-30.00,,,,Approved,Design software
-2026-09-18,TRA0019,,EIGHT,100.00,Product,ART001,-4,Approved,Print sales
-2026-10-01,TRA0020,,EIGHT,-30.00,,,,Approved,Design software
-2026-10-25,TRA0021,,CLAM,300.00,,,,Approved,Invoice paid
-2026-11-01,TRA0022,,EIGHT,-30.00,,,,Approved,Design software
-2026-11-25,TRA0023,,CLAM,700.00,,,,Approved,Invoice paid
-2026-11-30,TRA0024,,CLAM,450.00,,,,Pending,Menu deposit invoiced
+Date Added,Transaction ID,Supplier ID,Tentacle,Release,Amount,Type,Item,Quantity,Status,Notes
+2026-01-12,TRA0001,S001,EIGHT,,-90.00,Material,M1,30,Approved,Paper
+2026-01-12,TRA0001,S001,EIGHT,,-30.00,Material,M2,30,Approved,Tubes
+2026-01-14,TRA0002,,EIGHT,,0.00,Product,ART001,25,Approved,Printed
+2026-01-14,TRA0002,S001,EIGHT,,0.00,Material,M1,-25,Approved,Used
+2026-01-14,TRA0002,S001,EIGHT,,0.00,Material,M2,-25,Approved,Used
+2026-01-01,TRA0003,,EIGHT,,-30.00,,,,Approved,Design software
+2026-02-01,TRA0004,,EIGHT,,-30.00,,,,Approved,Design software
+2026-02-18,TRA0005,,EIGHT,,75.00,Product,ART001,-3,Approved,Print sales
+2026-03-01,TRA0006,,EIGHT,,-30.00,,,,Approved,Design software
+2026-03-25,TRA0007,,REEF,,1800.00,,,,Approved,Invoice paid
+2026-04-01,TRA0008,,EIGHT,,-30.00,,,,Approved,Design software
+2026-04-25,TRA0009,,REEF,,1200.00,,,,Approved,Invoice paid
+2026-05-01,TRA0010,,EIGHT,,-30.00,,,,Approved,Design software
+2026-05-18,TRA0011,,EIGHT,,100.00,Product,ART001,-4,Approved,Print sales
+2026-06-01,TRA0012,,EIGHT,,-30.00,,,,Approved,Design software
+2026-06-25,TRA0013,,REEF,,900.00,,,,Approved,Invoice paid
+2026-07-01,TRA0014,,EIGHT,,-30.00,,,,Approved,Design software
+2026-07-25,TRA0015,,KELP,,650.00,,,,Approved,Invoice paid
+2026-08-01,TRA0016,,EIGHT,,-30.00,,,,Approved,Design software
+2026-08-25,TRA0017,,KELP,,400.00,,,,Approved,Invoice paid
+2026-09-01,TRA0018,,EIGHT,,-30.00,,,,Approved,Design software
+2026-09-18,TRA0019,,EIGHT,,100.00,Product,ART001,-4,Approved,Print sales
+2026-10-01,TRA0020,,EIGHT,,-30.00,,,,Approved,Design software
+2026-10-25,TRA0021,,CLAM,,300.00,,,,Approved,Invoice paid
+2026-11-01,TRA0022,,EIGHT,,-30.00,,,,Approved,Design software
+2026-11-25,TRA0023,,CLAM,,700.00,,,,Approved,Invoice paid
+2026-11-30,TRA0024,,CLAM,,450.00,,,,Pending,Menu deposit invoiced

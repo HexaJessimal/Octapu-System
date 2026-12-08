@@ -98,7 +98,7 @@
         if (kind === 'timeframe') return timeframeFact();
         return fact(k, factValue(v, kind), factWidth(kind));
       });
-    return component('summary-card', { corner: documentView.folderButton(project), title: (project.title ? titleHtml() : md.inline(meta.title || info.title)) + status.projectStatusControl(project), facts: rows.join(''), grid, footer });
+    return component('summary-card', { corner: documentView.folderButton(project), title: (project.title ? titleHtml() : md.inline(meta.title || info.title)) + status.projectStatusControl(project), note: status.folderStatusNote(project), facts: rows.join(''), grid, footer });
   }
 
   function renderOverview() {
@@ -217,6 +217,7 @@
   };
 
   async function archiveProject() {
+    if (!(await status.syncCheck())) return;
     const note = ARCHIVE_NOTES[window.PMS_ARCHIVE_MODE] || ARCHIVE_NOTES.HEADERS;
     if (!(await status.confirmDelete(note + ' It will be hidden from the dashboard and Timeline.', 'Archive this project?', 'Archive'))) return;
     try {
@@ -263,12 +264,10 @@
   window.addEventListener('hashchange', goToTarget);
   let firstLoad = true;
 
-  // A Todos link names the task's line, which is shown on the Overview.
+  // A link in the Todos sidebar names a line, which can be in any of the views.
   function goToTask() {
     const line = Number(params.get('line'));
-    if (!line) return;
-    if (view !== 'overview') setView('overview');
-    documentView.goToLine(contentEl, line);
+    if (line) documentView.goToLineInViews(contentEl, line, () => view, setView);
   }
 
   function showError(msg) {

@@ -100,7 +100,7 @@
       document.title = directory.name + ' · Octapu System';
       // A Date Closed archives a project whatever its folder is called.
       const withStatus = (d) => {
-        const p = parseFolder(d.folder);
+        const p = parseFolder(d.folder, d.status);
         return d.closed && p.status !== 'archived' ? Object.assign(p, { status: 'archived', archivedOn: d.closed }) : p;
       };
       projects = data.projects

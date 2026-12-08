@@ -82,6 +82,9 @@
   </li>
 </template>
 
+<!-- Where the person logged in has been #tagged, below a line after all the todos. -->
+<template name="todo-mentions"><li class="todo-divider" role="separator"></li><li class="todo-mentions-head"><h3>Mentions of {{tag}}</h3><span class="count">{{{count}}}</span></li>{{{items}}}</template>
+
 <template name="todo-divider"><li class="todo-divider" role="separator"></li></template>
 
 <template name="sidebar-shell">

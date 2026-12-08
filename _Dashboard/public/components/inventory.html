@@ -103,9 +103,17 @@
   </section>
   <div class="section-row"><h2 class="section-title">Tentacles</h2></div>
   {{{tentacles}}}
+  {{{releases}}}
   <div class="section-row"><h2 class="section-title">Products</h2></div>
   {{{products}}}
 </template>
+
+<template name="inventory-top-releases">
+  <div class="section-row"><h2 class="section-title">Top releases</h2></div>
+  {{{table}}}
+</template>
+
+<template name="inventory-sales-count"> <span class="inventory-margin">{{text}}</span></template>
 
 <template name="inventory-total"><span class="inventory-money{{#if out}} is-out{{/if}}{{#if health}} is-health{{/if}}">{{text}}</span>{{#if pending}}<small class="inventory-pending">{{pending}} pending</small>{{/if}}</template>
 

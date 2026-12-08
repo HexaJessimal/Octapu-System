@@ -1,0 +1,32 @@
+<!-- The Sync page: this computer's Syncthing, conflict copies and earlier versions of every file. -->
+
+<!-- Whether Syncthing is up to date, beside the menu's Sync link and on the page. -->
+<template name="sync-light"><span class="sync-light is-{{{state}}}" role="img" aria-label="{{text}}" title="{{text}}"></span></template>
+
+<template name="sync-page">
+  <section class="card sync-card">
+    <h2>Syncthing {{{light}}}</h2>
+    <p class="setup-note">{{#if connected}}{{text}} Each change you save is sent straight away.{{else}}Connect Octapu to the Syncthing on this computer to send each change straight away and to be told when someone else's changes are still arriving. It's optional, and each computer is set up separately.{{/if}}</p>
+    <form class="about-folder" id="syncthing-form">
+      <label>Address <input name="url" value="{{url}}" autocomplete="off" spellcheck="false" required /></label>
+      <label>API key <input name="key" type="password" autocomplete="off" spellcheck="false" placeholder="{{#if connected}}Saved. Leave blank to keep it{{else}}In Syncthing: Actions, Settings, General{{/if}}" /></label>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="modal-actions">{{#if connected}}<button type="button" class="plain-button" data-forget>Disconnect</button>{{/if}}<button type="submit" class="primary-button">{{#if connected}}Save{{else}}Connect{{/if}}</button></div>
+    </form>
+  </section>
+  <h2 class="sync-heading">Conflicts</h2>
+  {{{conflicts}}}
+  <section class="card sync-card">
+    <h2>File history</h2>
+    <p class="setup-note">Octapu keeps each version of your markdown and CSV files on this computer for 90 days, outside the data folder. Versions from before a file or folder was renamed are under its old name.</p>
+    <input type="search" class="sync-search" data-file-search placeholder="Find a file" aria-label="Find a file" />
+    <div data-file-list></div>
+  </section>
+</template>
+
+<template name="sync-file">
+  <details class="file-version sync-file" data-file="{{path}}">
+    <summary><span class="sync-file-name">{{path}}</span>{{#if missing}}<span class="sync-file-missing">No longer there</span>{{/if}}<span class="file-version-by">{{when}}</span></summary>
+    <div data-file-body></div>
+  </details>
+</template>

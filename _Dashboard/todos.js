@@ -469,6 +469,22 @@ function editLine(markdown, lineNo, edit) {
   return bom + parts.join('');
 }
 
+// The lines that tag someone, as { line, text }: their tag from Leaders.csv, such as #Quacken, in
+// any case, with the spaces in a longer name optional. A line naming a Leader isn't a mention,
+// nor is a # inside a link, code or a comment.
+const LEADER_LINE = /^\s*\*\*\s*(?:leader|owner)\s*(?:\*\*\s*:|:\s*\*\*)/i;
+function mentionPattern(tag) {
+  const words = tag.replace(/^#/, '').trim().split(/\s+/); // letters and numbers only (leaderTag)
+  return new RegExp('(?<![\\p{L}\\p{N}_#/&[|])#' + words.map((w) => w.replace(/[^\p{L}\p{N}\p{M}]/gu, '.')).join('[ _-]?') + '(?![\\p{L}\\p{N}_-])', 'iu');
+}
+function findMentions(markdown, tag) {
+  const pattern = mentionPattern(tag);
+  return stripComments(markdown).flatMap((line, i) => {
+    if (LEADER_LINE.test(line) || !pattern.test(line.replace(/(`+)[^`]*\1/g, ' '))) return [];
+    return [{ line: i + 1, text: line.replace(/^\s*(?:>\s*)*(?:#{1,6}\s+|(?:[-*+]|\d+[.)])\s+(?:\[.\]\s*)?)?/, '').trim() }];
+  });
+}
+
 // Only the lines that start with a named status.
 function findTodos(markdown, match) {
   return scanLines(markdown, match).filter((i) => i.status);
@@ -1232,6 +1248,8 @@ module.exports = {
   parseStatuses,
   parseTentacles,
   parseLeaders,
+  mentionPattern,
+  findMentions,
   parseColours,
   themeStylesheet,
   renameColourRows,

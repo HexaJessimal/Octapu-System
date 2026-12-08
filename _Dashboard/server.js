@@ -49,12 +49,15 @@ const {
   readEntityTable, saveEntityRow, readStatusTable, readLeaderTable, readColourTable, coloursCss, saveStatusRow,
   saveLeaderRow, saveColourRow, saveOptions, setupState, saveSetup,
 } = require('./lib/settings');
+const { collectMentions } = require('./lib/mentions');
+const { startSync, syncSummary, syncState, readSync, settleSyncConflict, readFileHistory, restoreVersion } = require('./lib/sync');
+const { saveSyncthing } = require('./lib/syncthing');
 const {
   findLogo, collectNav, readHistory, splitHelp, setHelpRead, collectHome, collectWeeklyPlan,
   submitWeeklyFocus,
 } = require('./lib/nav');
 
-const VERSION = '0.9.8';
+const VERSION = '0.10.1';
 const APP_NAME = 'Octapu System';
 const HOST = process.env.PMS_HOST || '127.0.0.1';
 const PORT = Number(process.env.PMS_PORT) || 4173;
@@ -305,6 +308,9 @@ const isDateEdit = (body) => inFile(body) && typeof body.value === 'string' && b
 const isNewProject = ({ tentacle, title, leader, notes, type, dir }) =>
   [tentacle, title, leader, notes, type].every((v) => typeof v === 'string') && (dir === undefined || typeof dir === 'string');
 const isConflictAction = (body) => inFile(body) && typeof body.name === 'string' && ['keep', 'use'].includes(body.action);
+const isSyncConflict = (body) => typeof body.path === 'string' && ['keep', 'use'].includes(body.action);
+const isRestore = (body) => typeof body.path === 'string' && typeof body.hash === 'string' && (body.current === null || typeof body.current === 'string');
+const isSyncthing = (body) => body.forget === true || (typeof body.url === 'string' && typeof body.key === 'string');
 const isOptionsEdit = ({ values }) =>
   typeof values === 'object' && values !== null && Object.values(values).every((v) => typeof v === 'string');
 
@@ -466,6 +472,9 @@ async function route(req, res) {
     if (url.pathname === '/api/options' && req.method === 'POST') return handleEdit(req, res, isOptionsEdit, saveOptions);
     if (url.pathname === '/api/setup' && req.method === 'POST') return handleEdit(req, res, isSetup, saveSetup);
     if (url.pathname === '/api/conflict' && req.method === 'POST') return handleEdit(req, res, isConflictAction, settleConflict);
+    if (url.pathname === '/api/sync-conflict' && req.method === 'POST') return handleEdit(req, res, isSyncConflict, settleSyncConflict);
+    if (url.pathname === '/api/history-restore' && req.method === 'POST') return handleEdit(req, res, isRestore, restoreVersion);
+    if (url.pathname === '/api/syncthing' && req.method === 'POST') return handleEdit(req, res, isSyncthing, saveSyncthing);
     if (url.pathname === '/api/login' && req.method === 'POST') return handleLogin(req, res);
     if (url.pathname === '/api/logout' && req.method === 'POST') return handleLogout(req, res);
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
@@ -477,6 +486,14 @@ async function route(req, res) {
       const read = url.pathname === '/api/changelog' ? readChangelog : readConflicts;
       const result = await read(url.searchParams.get('folder') || '', url.searchParams.get('file') || '');
       return result ? sendJson(res, 200, result) : sendJson(res, 404, { error: 'File not found.' });
+    }
+
+    // The Sync page, and how things stand: checked now, or as last seen for the menu's light.
+    if (url.pathname === '/api/sync') return sendJson(res, 200, await readSync());
+    if (url.pathname === '/api/sync-state') return sendJson(res, 200, url.searchParams.has('last') ? syncSummary() : await syncState());
+    if (url.pathname === '/api/file-history') {
+      const result = await readFileHistory(Object.fromEntries(url.searchParams));
+      return result ? sendJson(res, 200, result) : sendJson(res, 404, { error: 'No versions of that file are kept.' });
     }
 
     if (url.pathname === '/api/options') {
@@ -597,7 +614,9 @@ async function route(req, res) {
       });
     }
     if (url.pathname === '/api/todos') {
-      return sendJson(res, 200, await collectTodos());
+      // With logins on, where the person looking has been #tagged is listed below the todos.
+      const user = (await readSwitch('MULTIUSER')) ? await loggedInUser(req) : null;
+      return sendJson(res, 200, Object.assign(await collectTodos(), { mentions: user ? await collectMentions(user) : null }));
     }
     if (url.pathname === '/api/project') {
       const folder = url.searchParams.get('folder') || '';
@@ -696,6 +715,7 @@ const ready = new Promise((resolve, reject) => {
         console.log(`${APP_NAME} ${VERSION} running at http://${HOST}:${PORT}`);
         console.log('Data folder: ' + ROOT_DIR);
         readEntities().then((entities) => console.log('Entities: ' + entities.map((e) => `${e.name} (${e.dir || 'main folder'})`).join(', ')));
+        startSync();
         resolve({ host: HOST, port: PORT });
       });
     });

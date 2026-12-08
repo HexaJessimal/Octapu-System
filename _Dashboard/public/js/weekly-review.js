@@ -260,6 +260,7 @@
     const form = e.target;
     const error = form.querySelector('.form-error');
     error.hidden = true;
+    if (!(await status.syncCheck())) return;
     try {
       const result = await postJson('api/weekly-review', { wins: form.elements.wins.value });
       if (!result.ok) return showFormError(error, result.error || 'Could not log the review.');

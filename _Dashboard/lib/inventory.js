@@ -4,27 +4,49 @@
 
 const path = require('path');
 const { toStoredDate, formatDate, STORAGE_FORMAT } = require('../todos');
-const { TABLES, TABLE_NAMES, parseTable, records, nextId, editInventoryCsv, inventoryFigures, recurringEstimates, monthlyReport, reportMonths } = require('../inventory');
+const { parseCatalog } = require('../catalogs');
+const { TABLES, TABLE_NAMES, parseTable, records, nextId, editInventoryCsv, inventoryFigures, topReleases, recurringEstimates, monthlyReport, reportMonths } = require('../inventory');
 const { at, disk, readIfExists } = require('./context');
-const { readTentacles, readArchivedTentacleIds, tentacleTree, readDateFormat, writeFileSafely } = require('./store');
+const { readTentacles, readArchivedTentacleIds, tentacleTree, readDateFormat, writeFileSafely, listCatalogs, readCatalogFile } = require('./store');
 
 const tablePath = (name) => path.join(at().INVENTORY_DIR, TABLES[name].file);
 
-// Every table as its file has it. A missing file has no rows, and is made on the first add.
-async function readTables() {
-  const texts = await Promise.all(TABLE_NAMES.map((name) => readIfExists(tablePath(name))));
-  return Object.fromEntries(TABLE_NAMES.map((name, i) => [name, Object.assign(parseTable(texts[i], name), { missing: texts[i] === null })]));
+// Every numbered row of the entity's catalogs, for Transactions' Release column. A number in two
+// catalogs is the first one's.
+async function readReleases() {
+  const releases = new Map();
+  for (const catalog of await listCatalogs()) {
+    const { columns, rows } = parseCatalog(await readCatalogFile(catalog));
+    const titleAt = columns.findIndex((h) => /^title$/i.test(h));
+    rows.forEach((row) => {
+      const id = row[0].trim();
+      if (id && !releases.has(id.toLowerCase())) releases.set(id.toLowerCase(), { id, title: titleAt === -1 ? '' : row[titleAt].trim(), file: catalog.file });
+    });
+  }
+  return [...releases.values()];
 }
+
+// Every table as its file has it, and the catalogs' `releases`. A missing file has no rows, and
+// is made on the first add.
+async function readTables() {
+  const [releases, ...texts] = await Promise.all([readReleases(), ...TABLE_NAMES.map((name) => readIfExists(tablePath(name)))]);
+  const tables = Object.fromEntries(TABLE_NAMES.map((name, i) => [name, Object.assign(parseTable(texts[i], name), { missing: texts[i] === null })]));
+  return Object.assign(tables, { releases });
+}
+
+// A dropdown can't hold a link, so a [title](address) shows as its title there.
+const withoutLinks = (text) => text.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
 
 // What each dropdown offers. Items are labelled with their names, so M1 reads "M1 · Sand Buns".
 // Suppliers carry their Type, as some dropdowns only offer one Type.
 function choicesOf(tables, tentacles) {
   const list = (name, idName) =>
-    records(tables[name], name).filter((r) => r[idName]).map((r) => ({ value: r[idName], label: r.Name ? `${r[idName]} · ${r.Name}` : r[idName], ...(r.Type ? { type: r.Type } : {}) }));
+    records(tables[name], name).filter((r) => r[idName]).map((r) => ({ value: r[idName], label: r.Name ? `${r[idName]} · ${withoutLinks(r.Name)}` : r[idName], ...(r.Type ? { type: r.Type } : {}) }));
   return {
     suppliers: list('suppliers', 'Supplier ID'),
     materials: list('materials', 'Mat ID'),
     products: list('products', 'Cat ID'),
+    releases: tables.releases.map((r) => ({ value: r.id, label: r.title ? `${r.id} · ${withoutLinks(r.title)}` : r.id, file: r.file })),
     tentacles: tentacleTree(tentacles).map((t) => ({ value: t.id, label: `${t.id} · ${t.name}`, level: t.level })),
   };
 }
@@ -97,6 +119,7 @@ async function inventoryReport(month) {
 async function inventoryOverview() {
   const [tables, tentacles, dateFormat] = await Promise.all([readTables(), readTentacles(), readDateFormat()]);
   return Object.assign(inventoryFigures(tables, tentacleTree(tentacles)), {
+    topReleases: topReleases(tables),
     dateFormat,
     files: TABLE_NAMES.map((name) => ({ name, title: TABLES[name].title, count: tables[name].rows.length })),
   });

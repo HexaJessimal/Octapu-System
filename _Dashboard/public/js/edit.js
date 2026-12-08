@@ -1,7 +1,8 @@
 // Project page editing: double-click to edit in place, and what the plus buttons open.
 (function (global) {
   'use strict';
-  const { status, component, element, postJson, clearSelection, formDialog, inlineEditor } = global.PMS;
+  const { status, component, element, postJson, formDialog, inlineEditor } = global.PMS;
+  const { textEditor, sourceOffset } = global.PMS.textEditor;
 
   let getProject = () => null;
   let redraw = () => {};
@@ -49,31 +50,55 @@
     await status.refresh();
   }
 
-  function startEditing(target) {
+  // Once an editor closes, scrolls so the line its cursor was on is still where it was in the
+  // window. `line` is the line edited, `src` the cursor's line within the text, and `tops`
+  // where each line was.
+  function keepPlace({ edit, line, src, tops }) {
+    const target = Array.from(document.querySelectorAll('[data-edit="' + edit + '"]')).find((el) => el.dataset.line === line);
+    const marks = target ? Array.from(target.querySelectorAll('[data-src]')) : [];
+    const mark = marks.filter((el) => Number(el.dataset.src) <= src).pop() || marks[0];
+    if (mark) window.scrollBy(0, mark.getBoundingClientRect().top - tops[Math.min(Number(mark.dataset.src), tops.length - 1)]);
+  }
+
+  // The cursor goes where the double-click was, (x, y) in the window.
+  function startEditing(target, x, y) {
     const multiline = ['body', 'field', 'raw'].includes(target.dataset.edit);
     const from = target.dataset.from;
+    const offset = sourceOffset(target, from, x, y);
+    // Where the cursor is when the editor closes. A single line doesn't need it.
+    const place = () => multiline && { edit: target.dataset.edit, line: target.dataset.line, src: editor.value.slice(0, editor.caretOffset()).split('\n').length - 1, tops: Array.from(editor.children, (el) => el.getBoundingClientRect().top) };
     open = true;
     const editor = inlineEditor({
       host: target,
       // A date written as stored (data-date) gets the calendar, which fills it in that way too.
       field: multiline
-        ? component('inline-textarea', { rows: Math.min(30, Math.max(6, from.split('\n').length + 2)) })
+        ? component('inline-markdown')
         : 'date' in target.dataset
           ? global.PMS.dateField(component('inline-input-stored-date'), /^\d{4}-\d{2}-\d{2}$/.test(from.trim()) ? from.trim() : '')
           : component('inline-input'),
+      prepare: multiline ? textEditor : null,
       value: from,
       unchanged: (field) => (multiline ? field.value : field.value.trim()) === from,
       send: (field) => saveRequest(target, field.value),
-      onSaved: () => {
+      onSaved: async () => {
+        const kept = place();
         open = false;
-        return status.refresh();
+        await status.refresh();
+        if (kept) keepPlace(kept);
       },
       onCancel: () => {
+        const kept = place();
         open = false;
         redraw();
+        if (kept) keepPlace(kept);
       },
       submitsOn: (e) => !multiline || e.ctrlKey || e.metaKey,
     });
+    if (multiline) {
+      editor.setCaret(offset);
+      // The line clicked stays under the pointer, however the text above it has moved.
+      window.scrollBy(0, editor.caretTop() - (y - 10));
+    } else editor.setSelectionRange(offset, offset);
     if (target.dataset.edit === 'todo') {
       editor.addEventListener('keydown', (e) => {
         if (e.key !== 'Tab') return;
@@ -300,8 +325,7 @@
     if (open) return;
     const target = e.target.closest('[data-edit]') || rowText(e.target);
     if (!target || e.target.closest('button, a, input, textarea, select')) return;
-    clearSelection();
-    startEditing(target);
+    startEditing(target, e.clientX, e.clientY);
   });
 
   document.addEventListener('click', (e) => {
